@@ -4,12 +4,14 @@ const express = require('express');
 const cors = require('cors');
 const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
+const teaLandRoutes = require('./routes/tea-lands');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 app.use('/api/auth', authRoutes);
+app.use('/api/tea-lands', teaLandRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -21,7 +23,7 @@ app.get('/api/health', (req, res) => {
 app.use((error, _req, res, _next) => {
   console.error(error);
 
-  if (['22001', '23502', '23514'].includes(error.code)) {
+  if (['22001', '23502', '23503', '23514', '22P02'].includes(error.code)) {
     return res.status(400).json({
       success: false,
       message: 'Request validation failed.',

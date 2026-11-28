@@ -6,6 +6,7 @@ import { Alert, ImageBackground, Pressable, ScrollView, StyleSheet, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { createTeaLand } from '@/services/tea-land-api';
 
 type Form = {
   landName: string;
@@ -52,6 +53,7 @@ export default function FarmerRegisterTeaLandScreen() {
   const [form, setForm] = useState<Form>(initialForm);
   const [districtOpen, setDistrictOpen] = useState(false);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [sectors, setSectors] = useState<Sector[]>([]);
   const [sectorForm, setSectorForm] = useState(initialSectorForm);
   const [boundaryPoints, setBoundaryPoints] = useState<Sector['boundaryPoints']>([]);
@@ -97,7 +99,8 @@ export default function FarmerRegisterTeaLandScreen() {
     else setStep(2);
   };
 
-  const next = () => {
+  const next = async () => {
+    if (submitting) return;
     if (!validateStep(step, form)) {
       setError(step === 0 ? 'Complete the required land information fields.' : step === 1 ? 'Enter a valid land area greater than zero.' : 'Please complete the required field before continuing.');
       return;
@@ -110,7 +113,37 @@ export default function FarmerRegisterTeaLandScreen() {
     if (step < 5) {
       setStep((current) => current + 1);
     } else {
-      Alert.alert('Tea Land Registered', `${form.landName} has been submitted for verification.`, [{ text: 'View My Lands', onPress: () => router.replace('/farmer-my-tea-lands') }]);
+      setSubmitting(true);
+      try {
+        await createTeaLand({
+          landName: form.landName.trim(),
+          registrationNumber: form.registrationNumber.trim() || null,
+          address: form.address.trim(),
+          district: form.district.trim(),
+          area: Number(form.area),
+          ownership: form.ownership.trim() || null,
+          location: form.location.trim(),
+          teaVariety: null,
+          teaBushes: null,
+          irrigation: null,
+          sectors: sectors.map(({ name, area, teaVariety, plantAge, boundaryPoints }) => ({
+            name,
+            area,
+            teaVariety,
+            plantAge,
+            boundaryPoints,
+          })),
+        });
+        Alert.alert('Tea Land Registered', `${form.landName} has been saved and submitted for verification.`, [{ text: 'View My Lands', onPress: () => router.replace('/farmer-my-tea-lands') }]);
+      } catch (registrationError) {
+        const message = registrationError instanceof Error
+          ? registrationError.message
+          : 'Could not save this tea land. Check that the backend is running and try again.';
+        setError(message);
+        Alert.alert('Registration failed', message);
+      } finally {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -148,8 +181,8 @@ export default function FarmerRegisterTeaLandScreen() {
           {step === 5 && <SubmitDetails landName={form.landName} sectorCount={sectors.length} />}
           {!!error && <ThemedText type="small" style={styles.error}>{error}</ThemedText>}
           {!(step === 3 && sectorEditorOpen) && (
-            <Pressable accessibilityRole="button" onPress={next} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-              <ThemedText type="smallBold" style={styles.primaryText}>{step === 5 ? 'Register Tea Land' : 'Next'}</ThemedText>
+            <Pressable accessibilityRole="button" disabled={submitting} onPress={next} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, submitting && styles.disabled]}>
+              <ThemedText type="smallBold" style={styles.primaryText}>{submitting ? 'Saving...' : step === 5 ? 'Register Tea Land' : 'Next'}</ThemedText>
               <MaterialCommunityIcons name={step === 5 ? 'check' : 'arrow-right'} size={20} color="#FFF" />
             </Pressable>
           )}
@@ -389,4 +422,5 @@ const styles = StyleSheet.create({
   primaryButton: { minHeight: 41, borderRadius: 22, backgroundColor: '#07863C', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, marginTop: 16 },
   primaryText: { color: '#FFF', fontSize: 11 },
   pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.6 },
 });

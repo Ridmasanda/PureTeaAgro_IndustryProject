@@ -1,18 +1,34 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useCallback, useState } from 'react';
 import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-
-const lands = [
-  { id: 'green-valley', name: 'Green Valley Tea Land', size: '6.5 hectares', sector: 'Small Sector', location: 'Thalawaka­le', image: true },
-  { id: 'sunrise-estate', name: 'Sunrise Estate', size: '12.3 hectares', sector: 'Medium Sector', location: 'Haputale', image: true },
-  { id: 'silver-leaf', name: 'Silver Leaf Land', size: '3.2 hectares', sector: 'Small Sector', location: 'Kandy', image: true },
-];
+import { getMyTeaLands, type TeaLand } from '@/services/tea-land-api';
 
 export default function FarmerMyTeaLandsScreen() {
+  const [savedLands, setSavedLands] = useState<TeaLand[]>([]);
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoading(true);
+    getMyTeaLands().then((items) => {
+      if (active) {
+        setSavedLands(items);
+        setLoadError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setLoadError(error instanceof Error ? error.message : 'Could not load tea lands.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []));
+
   return (
     <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
       <StatusBar style="dark" />
@@ -24,7 +40,21 @@ export default function FarmerMyTeaLandsScreen() {
             <ThemedText type="smallBold" style={styles.title}>My Tea Lands</ThemedText>
             <Image source={require('@/assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" />
           </View>
-          {lands.map((land) => <LandCard key={land.name} {...land} />)}
+          {!!loadError && <ThemedText type="small" style={styles.loadError}>{loadError}</ThemedText>}
+          {savedLands.map((land) => (
+            <LandCard
+              key={land.id}
+              id={land.id}
+              name={land.landName}
+              size={`${land.area} hectares`}
+              sector={land.area >= 10 ? 'Medium Sector' : 'Small Sector'}
+              registrationNumber={land.registrationNumber ?? undefined}
+              location={land.location}
+              databaseLand
+            />
+          ))}
+          {loading && <ThemedText type="small" style={styles.emptyHint}>Loading your tea lands...</ThemedText>}
+          {!loading && !loadError && savedLands.length === 0 && <ThemedText type="small" style={styles.emptyHint}>No tea lands saved to your account yet.</ThemedText>}
         </ScrollView>
         <View style={styles.addButtonWrap}>
           <Pressable accessibilityRole="button" onPress={() => router.push('/farmer-register-tea-land')} style={styles.addButton}>
@@ -37,7 +67,15 @@ export default function FarmerMyTeaLandsScreen() {
   );
 }
 
-function LandCard({ id, name, size, sector }: (typeof lands)[number]) {
+function LandCard({ id, name, size, sector, registrationNumber, location, databaseLand = false }: {
+  id: string;
+  name: string;
+  size: string;
+  sector: string;
+  registrationNumber?: string;
+  location?: string;
+  databaseLand?: boolean;
+}) {
   const isSmallSector = sector === 'Small Sector';
   return (
     <Pressable
@@ -45,7 +83,15 @@ function LandCard({ id, name, size, sector }: (typeof lands)[number]) {
       accessibilityLabel={`View sectors for ${name}`}
       onPress={() => router.push({
         pathname: '/field-officer-tea-land-details',
-        params: { landId: id, landName: name, area: size.replace(' hectares', ''), role: 'farmer' },
+        params: {
+          landId: id,
+          landName: name,
+          area: size.replace(' hectares', ''),
+          role: 'farmer',
+          databaseLand: databaseLand ? 'true' : 'false',
+          registrationNumber: registrationNumber ?? '',
+          location: location ?? '',
+        },
       })}
       style={({ pressed }) => [styles.landCard, pressed && styles.pressed]}>
       <Image source={require('@/assets/images/background.png')} style={styles.landImage} />
@@ -84,5 +130,7 @@ const styles = StyleSheet.create({
   addButtonWrap: { paddingHorizontal: 13, paddingTop: 7, paddingBottom: 8, backgroundColor: 'rgba(255,255,255,0.72)' },
   addButton: { minHeight: 42, borderRadius: 22, backgroundColor: '#12552F', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
   addText: { color: '#FFF', fontSize: 10 },
+  loadError: { color: '#B42318', fontSize: 9, marginBottom: 8 },
+  emptyHint: { color: '#527565', fontSize: 10, textAlign: 'center', marginTop: 10 },
   pressed: { opacity: 0.8 },
 });

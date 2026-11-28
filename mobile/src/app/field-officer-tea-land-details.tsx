@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ImageBackground,
   Pressable,
@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { getTeaLand, type TeaLand } from '@/services/tea-land-api';
 
 const landSectors = {
   'green-valley': [
@@ -31,29 +32,69 @@ const landSectors = {
   ],
 } as const;
 
+type DemoLandId = keyof typeof landSectors;
+
+function isDemoLandId(id: string): id is DemoLandId {
+  return Object.prototype.hasOwnProperty.call(landSectors, id);
+}
+
 export default function FieldOfficerTeaLandDetailsScreen() {
   const params = useLocalSearchParams<{
     name?: string;
     id?: string;
     area?: string;
-    landId?: keyof typeof landSectors;
+    landId?: string;
     landName?: string;
     role?: string;
+    databaseLand?: string;
+    registrationNumber?: string;
+    location?: string;
   }>();
-  const area = params.area ?? '3.5';
   const landId = params.landId ?? 'green-valley';
-  const sectors = landSectors[landId];
-  const landName = params.landName ?? `${params.name ?? 'Green Valley'} Tea Land`;
-  const sectorType = landId === 'sunrise-estate' ? 'Medium Sector' : 'Small Sector';
+  const isDatabaseLand = params.databaseLand === 'true';
+  const [databaseLand, setDatabaseLand] = useState<TeaLand | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const area = databaseLand ? String(databaseLand.area) : params.area ?? '3.5';
+  const demoSectors = isDemoLandId(landId) ? landSectors[landId] : [];
+  const sectors = databaseLand
+    ? databaseLand.sectors.map((sector) => ({
+        id: sector.id,
+        name: sector.name,
+      size: `${sector.area.toFixed(1)} ha · ${sector.teaVariety}${sector.plantAge ? ` · ${sector.plantAge} years` : ''}`,
+      status: 'Saved',
+        icon: 'target' as const,
+        color: '#73849A',
+      }))
+    : demoSectors;
+  const landName = databaseLand?.landName ?? params.landName ?? `${params.name ?? 'Green Valley'} Tea Land`;
+  const sectorType = Number(area) >= 10 ? 'Medium Sector' : 'Small Sector';
   const areaNumber = area.replace(/\s*(hectares|ha)$/i, '');
   const areaLabel = `${areaNumber} hectares`;
   const areaValue = `${areaNumber} ha`;
-  const registrationNumber = {
+  const registrationNumber = databaseLand?.registrationNumber ?? (params.registrationNumber || (isDemoLandId(landId) ? {
     'green-valley': 'REG-12345',
     'sunrise-estate': 'REG-12346',
     'silver-leaf': 'REG-12347',
-  }[landId];
-  const [selectedSector, setSelectedSector] = useState('1');
+  }[landId] : null));
+  const [selectedSectorId, setSelectedSectorId] = useState('');
+  const selectedSector = selectedSectorId || sectors[0]?.id || '';
+  const isFarmer = params.role === 'farmer';
+  const assignedArea = databaseLand?.sectors.reduce((total, sector) => total + sector.area, 0)
+    ?? (isDemoLandId(landId) ? landSectors[landId].reduce((total, sector) => total + Number.parseFloat(sector.size), 0) : 0);
+
+  useFocusEffect(useCallback(() => {
+    if (!isDatabaseLand) return undefined;
+    let active = true;
+    getTeaLand(landId).then((loadedLand) => {
+      if (active) {
+        setDatabaseLand(loadedLand);
+        setLoadError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setLoadError(error instanceof Error ? error.message : 'Could not load this tea land.');
+    });
+    return () => { active = false; };
+  }, [isDatabaseLand, landId]));
 
   return (
     <ImageBackground
@@ -82,17 +123,15 @@ export default function FieldOfficerTeaLandDetailsScreen() {
               <View style={[styles.mapSector, styles.mapSectorTop]} />
               <View style={[styles.mapSector, styles.mapSectorLeft]} />
               <View style={[styles.mapSector, styles.mapSectorRight]} />
-              {sectors.map((sector) => (
+              {sectors.map((sector, index) => (
                 <Pressable
                   key={sector.id}
                   accessibilityRole="button"
                   accessibilityLabel={`Select ${sector.name}`}
-                  onPress={() => setSelectedSector(sector.id)}
+                  onPress={() => setSelectedSectorId(sector.id)}
                   style={[
                     styles.mapButton,
-                    sector.id === '1' && styles.mapButtonOne,
-                    sector.id === '2' && styles.mapButtonTwo,
-                    sector.id === '3' && styles.mapButtonThree,
+                    index % 3 === 0 ? styles.mapButtonOne : index % 3 === 1 ? styles.mapButtonTwo : styles.mapButtonThree,
                     selectedSector === sector.id && styles.mapButtonSelected,
                   ]}>
                   <ThemedText type="smallBold" style={styles.mapLabel}>{sector.name.split(' - ')[0]}</ThemedText>
@@ -112,13 +151,28 @@ export default function FieldOfficerTeaLandDetailsScreen() {
               <View style={styles.detailRow}>
                 <MaterialCommunityIcons name="card-account-details-outline" size={15} color="#95A9A0" />
                 <ThemedText style={styles.detailLabel}>Land Registration No.</ThemedText>
-                <ThemedText type="smallBold" style={styles.detailValue}>{registrationNumber}</ThemedText>
+                <ThemedText type="smallBold" style={styles.detailValue}>{registrationNumber || '—'}</ThemedText>
               </View>
             </View>
 
+            {!!loadError && <ThemedText type="small" style={styles.loadError}>{loadError}</ThemedText>}
             <View style={styles.sectorHeading}>
-              <ThemedText type="smallBold" style={styles.sectorHeadingText}>SECTORS</ThemedText>
-              <ThemedText style={styles.sectorCount}>{sectors.length} Total</ThemedText>
+              <View>
+                <ThemedText type="smallBold" style={styles.sectorHeadingText}>SECTORS</ThemedText>
+                <ThemedText style={styles.sectorCount}>{sectors.length} Total</ThemedText>
+              </View>
+              {isFarmer && isDatabaseLand && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push({
+                    pathname: '/farmer-add-sector',
+                    params: { landId, landName, landArea: area, assignedArea: String(assignedArea) },
+                  })}
+                  style={styles.addSectorButton}>
+                  <MaterialCommunityIcons name="plus" size={13} color="#FFF" />
+                  <ThemedText type="smallBold" style={styles.addSectorText}>Add Sector</ThemedText>
+                </Pressable>
+              )}
             </View>
 
             {sectors.map((sector) => {
@@ -130,7 +184,7 @@ export default function FieldOfficerTeaLandDetailsScreen() {
                   key={sector.id}
                   accessibilityRole="button"
                   accessibilityLabel={`View ${sector.name}`}
-                  onPress={() => setSelectedSector(sector.id)}
+                  onPress={() => setSelectedSectorId(sector.id)}
                   style={({ pressed }) => [
                     styles.sectorCard,
                     isSelected && styles.sectorCardSelected,
@@ -152,6 +206,9 @@ export default function FieldOfficerTeaLandDetailsScreen() {
                 </Pressable>
               );
             })}
+            {isDatabaseLand && databaseLand && sectors.length === 0 && (
+              <ThemedText type="small" style={styles.emptySectors}>No sectors have been added to this land yet.</ThemedText>
+            )}
           </ScrollView>
         </View>
       </SafeAreaView>
@@ -189,6 +246,10 @@ const styles = StyleSheet.create({
   sectorHeading: { height: 37, marginHorizontal: 14, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingBottom: 6 },
   sectorHeadingText: { color: '#8A9A94', fontSize: 8, lineHeight: 11 },
   sectorCount: { color: '#16834B', fontSize: 8, lineHeight: 11 },
+  addSectorButton: { minHeight: 25, borderRadius: 13, backgroundColor: '#12552F', paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  addSectorText: { color: '#FFF', fontSize: 8 },
+  loadError: { marginHorizontal: 14, marginTop: 8, color: '#B42318', fontSize: 9 },
+  emptySectors: { marginHorizontal: 14, paddingVertical: 12, color: '#527565', fontSize: 9, textAlign: 'center' },
   sectorCard: { minHeight: 58, marginHorizontal: 12, marginBottom: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.97)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderWidth: 1, borderColor: 'transparent' },
   sectorCardSelected: { borderColor: '#B8DFC4' },
   sectorIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
