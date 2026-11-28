@@ -53,7 +53,6 @@ export default function FieldOfficerTeaLandDetailsScreen() {
     'sunrise-estate': 'REG-12346',
     'silver-leaf': 'REG-12347',
   }[landId];
-  const isFarmer = params.role === 'farmer';
   const [selectedSector, setSelectedSector] = useState('1');
 
   return (
@@ -154,47 +153,9 @@ export default function FieldOfficerTeaLandDetailsScreen() {
               );
             })}
           </ScrollView>
-
-          <View style={styles.bottomNavigation}>
-            {isFarmer ? (
-              <>
-                <BottomTab icon="home-outline" label="Home" onPress={() => router.push('/farmer-dashboard')} />
-                <BottomTab icon="sprout" label="My Farm" active onPress={() => router.push('/farmer-my-tea-lands')} />
-                <BottomTab icon="calendar-check-outline" label="Visits" onPress={() => router.push('/farmer-inspection-status')} />
-                <BottomTab icon="account-outline" label="Profile" onPress={() => router.push('/farmer-profile')} />
-              </>
-            ) : (
-              <>
-                <BottomTab icon="home" label="Home" onPress={() => router.push('./field-officer-dashboard')} />
-                <BottomTab icon="account-group-outline" label="Farmers" active onPress={() => router.push('./field-officer-farmers')} />
-                <BottomTab icon="leaf" label="Collections" onPress={() => router.push('./field-officer-collections')} />
-                <BottomTab icon="clipboard-text-outline" label="Diary" onPress={() => router.push('./field-officer-diary-history')} />
-                <BottomTab icon="account-outline" label="Profile" onPress={() => router.push('./field-officer-profile')} />
-              </>
-            )}
-          </View>
         </View>
       </SafeAreaView>
     </ImageBackground>
-  );
-}
-
-function BottomTab({
-  icon,
-  label,
-  active = false,
-  onPress,
-}: {
-  icon: 'home' | 'home-outline' | 'account-group-outline' | 'leaf' | 'sprout' | 'calendar-check-outline' | 'clipboard-text-outline' | 'account-outline';
-  label: string;
-  active?: boolean;
-  onPress?: () => void;
-}) {
-  return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={styles.bottomTab}>
-      <MaterialCommunityIcons name={icon} size={18} color={active ? '#16834B' : '#A2AABA'} />
-      <ThemedText style={[styles.bottomLabel, active && styles.bottomLabelActive]}>{label}</ThemedText>
-    </Pressable>
   );
 }
 
@@ -243,8 +204,4 @@ const styles = StyleSheet.create({
   statusRestrictedText: { color: '#D83C60' },
   statusFollowText: { color: '#465A70' },
   pressed: { opacity: 0.82 },
-  bottomNavigation: { height: 57, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderTopColor: '#E4E8E6', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
-  bottomTab: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 54 },
-  bottomLabel: { color: '#9CA6B3', fontSize: 8, lineHeight: 11 },
-  bottomLabelActive: { color: '#16834B', fontWeight: '700' },
 });

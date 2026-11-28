@@ -6,8 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 
-type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-
 const lands = [
   { id: 'green-valley', name: 'Green Valley Tea Land', size: '6.5 hectares', sector: 'Small Sector', location: 'Thalawaka­le', image: true },
   { id: 'sunrise-estate', name: 'Sunrise Estate', size: '12.3 hectares', sector: 'Medium Sector', location: 'Haputale', image: true },
@@ -34,7 +32,6 @@ export default function FarmerMyTeaLandsScreen() {
             <ThemedText type="smallBold" style={styles.addText}>Add New Tea Land</ThemedText>
           </Pressable>
         </View>
-        <View style={styles.bottomNav}><NavItem icon="home-outline" label="Home" onPress={() => router.replace('/farmer-dashboard')} /><NavItem icon="map" label="My Lands" active /><NavItem icon="flask-outline" label="Agrochemicals" onPress={() => router.push('/farmer-agrochemicals')} /><NavItem icon="bell-outline" label="Notifications" onPress={() => router.push('/farmer-notification')} /><NavItem icon="account-outline" label="Profile" onPress={() => router.push('/farmer-profile')} /></View>
       </SafeAreaView>
     </ImageBackground>
   );
@@ -64,10 +61,6 @@ function LandCard({ id, name, size, sector }: (typeof lands)[number]) {
   );
 }
 
-function NavItem({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress?: () => void }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={styles.navItem}><MaterialCommunityIcons name={icon} size={22} color={active ? '#168B3E' : '#58776A'} /><ThemedText type="small" style={[styles.navLabel, active && styles.activeLabel]}>{label}</ThemedText>{active && <View style={styles.indicator} />}</Pressable>;
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5FCF7' },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#F7FFF8', opacity: 0.62 },
@@ -91,10 +84,5 @@ const styles = StyleSheet.create({
   addButtonWrap: { paddingHorizontal: 13, paddingTop: 7, paddingBottom: 8, backgroundColor: 'rgba(255,255,255,0.72)' },
   addButton: { minHeight: 42, borderRadius: 22, backgroundColor: '#12552F', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
   addText: { color: '#FFF', fontSize: 10 },
-  bottomNav: { height: 56, borderTopWidth: 1, borderTopColor: '#E4E8E6', backgroundColor: 'rgba(255,255,255,0.98)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
-  navItem: { alignItems: 'center', justifyContent: 'center', minWidth: 50, height: 54 },
-  navLabel: { color: '#8A9AAF', fontSize: 7, marginTop: 2 },
-  activeLabel: { color: '#168B3E', fontWeight: '700' },
-  indicator: { width: 20, height: 2, borderRadius: 1, backgroundColor: '#168B3E', marginTop: 3 },
   pressed: { opacity: 0.8 },
 });
