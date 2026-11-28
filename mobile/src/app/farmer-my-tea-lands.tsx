@@ -8,6 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { getMyTeaLands, type TeaLand } from '@/services/tea-land-api';
 
+type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+
 export default function FarmerMyTeaLandsScreen() {
   const [savedLands, setSavedLands] = useState<TeaLand[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -62,8 +64,25 @@ export default function FarmerMyTeaLandsScreen() {
             <ThemedText type="smallBold" style={styles.addText}>Add New Tea Land</ThemedText>
           </Pressable>
         </View>
+        <View style={styles.bottomNav}>
+          <NavItem icon="home-outline" label="Home" onPress={() => router.replace('/farmer-dashboard')} />
+          <NavItem icon="map" label="My Lands" active />
+          <NavItem icon="flask-outline" label="Agrochemicals" onPress={() => router.push('/farmer-agrochemicals')} />
+          <NavItem icon="bell-outline" label="Notifications" onPress={() => router.push('/farmer-notification')} />
+          <NavItem icon="account-outline" label="Profile" onPress={() => router.push('/farmer-profile')} />
+        </View>
       </SafeAreaView>
     </ImageBackground>
+  );
+}
+
+function NavItem({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress?: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={styles.navItem}>
+      <MaterialCommunityIcons name={icon} size={22} color={active ? '#168B3E' : '#58776A'} />
+      <ThemedText type="small" style={[styles.navLabel, active && styles.activeNavLabel]}>{label}</ThemedText>
+      {active && <View style={styles.navIndicator} />}
+    </Pressable>
   );
 }
 
@@ -116,20 +135,25 @@ const styles = StyleSheet.create({
   backButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   title: { color: '#17283D', fontSize: 13 },
   headerLogo: { width: 28, height: 28 },
-  landCard: { minHeight: 68, paddingHorizontal: 9, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 9, elevation: 1 },
-  landImage: { width: 49, height: 49, borderRadius: 8 },
+  landCard: { minHeight: 96, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.96)', flexDirection: 'row', alignItems: 'center', gap: 13, marginBottom: 12, elevation: 1 },
+  landImage: { width: 68, height: 68, borderRadius: 10 },
   landDetails: { flex: 1, justifyContent: 'center' },
-  landName: { color: '#23364B', fontSize: 10, lineHeight: 14 },
-  landSize: { color: '#8B9AAF', fontSize: 8, lineHeight: 11, marginTop: 1 },
-  sectorBadge: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, marginTop: 2 },
+  landName: { color: '#23364B', fontSize: 13, lineHeight: 18 },
+  landSize: { color: '#8B9AAF', fontSize: 10, lineHeight: 14, marginTop: 2 },
+  sectorBadge: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4, marginTop: 4 },
   smallSectorBadge: { backgroundColor: '#E5F5E9' },
   mediumSectorBadge: { backgroundColor: '#FFF0D9' },
-  sectorText: { fontSize: 7, lineHeight: 10 },
+  sectorText: { fontSize: 9, lineHeight: 12 },
   smallSectorText: { color: '#168B3E' },
   mediumSectorText: { color: '#D88918' },
-  addButtonWrap: { paddingHorizontal: 13, paddingTop: 7, paddingBottom: 8, backgroundColor: 'rgba(255,255,255,0.72)' },
+  addButtonWrap: { paddingHorizontal: 13, paddingTop: 7, paddingBottom: 8 },
   addButton: { minHeight: 42, borderRadius: 22, backgroundColor: '#12552F', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
   addText: { color: '#FFF', fontSize: 10 },
+  bottomNav: { height: 61, borderTopWidth: 1, borderTopColor: '#D9E9DC', backgroundColor: 'rgba(255,255,255,0.98)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  navItem: { alignItems: 'center', justifyContent: 'center', minWidth: 60, height: 58 },
+  navLabel: { color: '#648074', fontSize: 8, marginTop: 2 },
+  activeNavLabel: { color: '#168B3E', fontWeight: '700' },
+  navIndicator: { width: 20, height: 2, borderRadius: 1, backgroundColor: '#168B3E', marginTop: 3 },
   loadError: { color: '#B42318', fontSize: 9, marginBottom: 8 },
   emptyHint: { color: '#527565', fontSize: 10, textAlign: 'center', marginTop: 10 },
   pressed: { opacity: 0.8 },
