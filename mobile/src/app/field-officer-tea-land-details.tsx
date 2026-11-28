@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import {
   ImageBackground,
   Pressable,
@@ -12,57 +13,48 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 
-function LandRow({
-  icon,
-  label,
-  value,
-  badge,
-}: {
-  icon: 'account-outline' | 'card-account-details-outline' | 'ruler-square' | 'map-outline' | 'map-marker';
-  label: string;
-  value: string;
-  badge?: string;
-}) {
-  return (
-    <View style={styles.landRow}>
-      <View style={styles.landIcon}>
-        <MaterialCommunityIcons name={icon} size={15} color="#168D58" />
-      </View>
-      <ThemedText style={styles.landLabel}>{label}</ThemedText>
-      <ThemedText type="smallBold" style={styles.landValue}>{value}</ThemedText>
-      {badge && (
-        <View style={styles.sectorBadge}>
-          <ThemedText style={styles.sectorText}>{badge}</ThemedText>
-        </View>
-      )}
-    </View>
-  );
-}
-
-function HistoryRow({ icon, label, value, badge }: { icon: 'calendar-outline' | 'shield-check-outline' | 'check-circle'; label: string; value: string; badge?: string }) {
-  return (
-    <View style={styles.historyRow}>
-      <View style={styles.historyIcon}>
-        <MaterialCommunityIcons name={icon} size={15} color="#168D58" />
-      </View>
-      <ThemedText style={styles.historyLabel}>{label}</ThemedText>
-      {badge ? (
-        <View style={styles.compliantBadge}>
-          <ThemedText style={styles.compliantText}>{badge}</ThemedText>
-        </View>
-      ) : (
-        <ThemedText type="smallBold" style={styles.historyValue}>{value}</ThemedText>
-      )}
-    </View>
-  );
-}
+const landSectors = {
+  'green-valley': [
+    { id: '1', name: 'Sector 1 - Upper Slope', size: '2.0 ha', status: 'Ready for Plucking', icon: 'sprout', color: '#10A56A' },
+    { id: '2', name: 'Sector 2 - River Side', size: '2.5 ha', status: 'PHI Restricted', icon: 'water', color: '#F6A21A' },
+    { id: '3', name: 'Sector 3 - Road Front', size: '2.0 ha', status: 'Pruned / Follow', icon: 'target', color: '#73849A' },
+  ],
+  'sunrise-estate': [
+    { id: '1', name: 'Sector 1 - Upper Estate', size: '4.0 ha', status: 'Ready for Plucking', icon: 'sprout', color: '#10A56A' },
+    { id: '2', name: 'Sector 2 - River Slope', size: '4.3 ha', status: 'PHI Restricted', icon: 'water', color: '#F6A21A' },
+    { id: '3', name: 'Sector 3 - Estate Road', size: '4.0 ha', status: 'Pruned / Follow', icon: 'target', color: '#73849A' },
+  ],
+  'silver-leaf': [
+    { id: '1', name: 'Sector 1 - Upper Garden', size: '1.0 ha', status: 'Ready for Plucking', icon: 'sprout', color: '#10A56A' },
+    { id: '2', name: 'Sector 2 - Creek Side', size: '1.2 ha', status: 'PHI Restricted', icon: 'water', color: '#F6A21A' },
+    { id: '3', name: 'Sector 3 - Lower Garden', size: '1.0 ha', status: 'Pruned / Follow', icon: 'target', color: '#73849A' },
+  ],
+} as const;
 
 export default function FieldOfficerTeaLandDetailsScreen() {
-  const params = useLocalSearchParams<{ name?: string; id?: string; area?: string }>();
-  const name = params.name ?? 'Nimal Perera';
-  const id = params.id ?? 'F001';
-  const area = params.area ?? '3.5 ha';
-  const hectares = `${area.replace(' ha', '')} hectares`;
+  const params = useLocalSearchParams<{
+    name?: string;
+    id?: string;
+    area?: string;
+    landId?: keyof typeof landSectors;
+    landName?: string;
+    role?: string;
+  }>();
+  const area = params.area ?? '3.5';
+  const landId = params.landId ?? 'green-valley';
+  const sectors = landSectors[landId];
+  const landName = params.landName ?? `${params.name ?? 'Green Valley'} Tea Land`;
+  const sectorType = landId === 'sunrise-estate' ? 'Medium Sector' : 'Small Sector';
+  const areaNumber = area.replace(/\s*(hectares|ha)$/i, '');
+  const areaLabel = `${areaNumber} hectares`;
+  const areaValue = `${areaNumber} ha`;
+  const registrationNumber = {
+    'green-valley': 'REG-12345',
+    'sunrise-estate': 'REG-12346',
+    'silver-leaf': 'REG-12347',
+  }[landId];
+  const isFarmer = params.role === 'farmer';
+  const [selectedSector, setSelectedSector] = useState('1');
 
   return (
     <ImageBackground
@@ -70,78 +62,116 @@ export default function FieldOfficerTeaLandDetailsScreen() {
       resizeMode="cover"
       style={styles.container}>
       <StatusBar style="dark" />
-      <View style={styles.overlay} />
+      <View pointerEvents="none" style={styles.overlay} />
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.page}>
           <ScrollView bounces={false} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <View style={styles.header}>
-              <Pressable accessibilityLabel="Go back to farmer details" accessibilityRole="button" onPress={() => router.back()} style={styles.headerButton}>
+              <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} style={styles.headerButton}>
                 <MaterialCommunityIcons name="arrow-left" size={22} color="#233A4B" />
               </Pressable>
-              <ThemedText type="smallBold" style={styles.headerTitle}>Tea Land Details</ThemedText>
-              <View style={styles.headerButton} />
-            </View>
-
-            <View style={styles.landHero}>
-              <View style={styles.leafBadge}>
-                <MaterialCommunityIcons name="leaf" size={29} color="#00A66F" />
+              <View style={styles.headerCopy}>
+                <ThemedText type="smallBold" style={styles.headerTitle}>{landName}</ThemedText>
+                <ThemedText style={styles.headerSubtitle}>{areaLabel} • {sectorType}</ThemedText>
               </View>
-              <View style={styles.landIdCopy}>
-                <ThemedText style={styles.landIdLabel}>Land ID</ThemedText>
-                <View style={styles.landIdBadge}>
-                  <ThemedText style={styles.landIdText}>TL-001</ThemedText>
-                </View>
+              <View style={styles.headerButton}>
+                <MaterialCommunityIcons name="sprout" size={19} color="#16834B" />
               </View>
             </View>
 
-            <View style={styles.ownerCard}>
-              <LandRow icon="account-outline" label="Farmer Name" value={name} />
-              <LandRow icon="card-account-details-outline" label="Farmer ID" value={id} />
-              <LandRow icon="ruler-square" label="Land Size" value={hectares} />
-              <LandRow icon="map-outline" label="Sector" value="" badge="Small Sector" />
-              <LandRow icon="map-marker" label="Location" value="Kandy" />
-            </View>
-
-            <ThemedText type="smallBold" style={styles.sectionTitle}>
-              <MaterialCommunityIcons name="leaf" size={15} color="#16834B" /> Cultivation Status
-            </ThemedText>
-            <View style={styles.cultivationCard}>
-              <View style={styles.cultivationIcon}>
-                <MaterialCommunityIcons name="leaf" size={25} color="#00A66F" />
+            <View style={styles.landMap}>
+              <View style={[styles.mapSector, styles.mapSectorTop]} />
+              <View style={[styles.mapSector, styles.mapSectorLeft]} />
+              <View style={[styles.mapSector, styles.mapSectorRight]} />
+              {sectors.map((sector) => (
+                <Pressable
+                  key={sector.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${sector.name}`}
+                  onPress={() => setSelectedSector(sector.id)}
+                  style={[
+                    styles.mapButton,
+                    sector.id === '1' && styles.mapButtonOne,
+                    sector.id === '2' && styles.mapButtonTwo,
+                    sector.id === '3' && styles.mapButtonThree,
+                    selectedSector === sector.id && styles.mapButtonSelected,
+                  ]}>
+                  <ThemedText type="smallBold" style={styles.mapLabel}>{sector.name.split(' - ')[0]}</ThemedText>
+                </Pressable>
+              ))}
+              <View style={styles.mapCompass}>
+                <MaterialCommunityIcons name="navigation" size={14} color="#16834B" />
               </View>
-              <View>
-                <ThemedText type="smallBold" style={styles.healthyText}>Healthy</ThemedText>
-                <ThemedText style={styles.healthyCaption}>Tea plants growing well</ThemedText>
+            </View>
+
+            <View style={styles.detailsCard}>
+              <View style={styles.detailRow}>
+                <MaterialCommunityIcons name="ruler-square" size={15} color="#95A9A0" />
+                <ThemedText style={styles.detailLabel}>Total Land Size</ThemedText>
+                <ThemedText type="smallBold" style={styles.detailValue}>{areaValue}</ThemedText>
+              </View>
+              <View style={styles.detailRow}>
+                <MaterialCommunityIcons name="card-account-details-outline" size={15} color="#95A9A0" />
+                <ThemedText style={styles.detailLabel}>Land Registration No.</ThemedText>
+                <ThemedText type="smallBold" style={styles.detailValue}>{registrationNumber}</ThemedText>
               </View>
             </View>
 
-            <View style={styles.historyCard}>
-              <HistoryRow icon="calendar-outline" label="Last Field Visit" value="25 Sep 2026" />
-              <HistoryRow icon="shield-check-outline" label="Last Inspection" value="12 Sep 2026" />
-              <HistoryRow icon="check-circle" label="Agrochemical Compliance" value="" badge="Compliant" />
+            <View style={styles.sectorHeading}>
+              <ThemedText type="smallBold" style={styles.sectorHeadingText}>SECTORS</ThemedText>
+              <ThemedText style={styles.sectorCount}>{sectors.length} Total</ThemedText>
             </View>
 
-            <Pressable
-              accessibilityLabel="Record Field Visit"
-              accessibilityRole="button"
-              onPress={() =>
-                router.push({
-                  pathname: '/field-officer-field-visit',
-                  params: { name, id, area },
-                })
-              }
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-              <MaterialCommunityIcons name="calendar-plus-outline" size={17} color="#FFFFFF" />
-              <ThemedText type="smallBold" style={styles.primaryText}>Record Field Visit</ThemedText>
-            </Pressable>
+            {sectors.map((sector) => {
+              const isSelected = selectedSector === sector.id;
+              const isRestricted = sector.status === 'PHI Restricted';
+              const isReady = sector.status === 'Ready for Plucking';
+              return (
+                <Pressable
+                  key={sector.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${sector.name}`}
+                  onPress={() => setSelectedSector(sector.id)}
+                  style={({ pressed }) => [
+                    styles.sectorCard,
+                    isSelected && styles.sectorCardSelected,
+                    pressed && styles.pressed,
+                  ]}>
+                  <View style={[styles.sectorIcon, { backgroundColor: `${sector.color}18` }]}>
+                    <MaterialCommunityIcons name={sector.icon} size={16} color={sector.color} />
+                  </View>
+                  <View style={styles.sectorCopy}>
+                    <ThemedText type="smallBold" style={styles.sectorName}>{sector.name}</ThemedText>
+                    <ThemedText style={styles.sectorSize}>{sector.size}</ThemedText>
+                  </View>
+                  <View style={[styles.statusBadge, isRestricted ? styles.statusRestricted : isReady ? styles.statusReady : styles.statusFollow]}>
+                    <ThemedText style={[styles.statusText, isRestricted ? styles.statusRestrictedText : isReady ? styles.statusReadyText : styles.statusFollowText]}>
+                      {sector.status}
+                    </ThemedText>
+                  </View>
+                  <MaterialCommunityIcons name="chevron-right" size={17} color="#B5C2BE" />
+                </Pressable>
+              );
+            })}
           </ScrollView>
 
           <View style={styles.bottomNavigation}>
-            <BottomTab icon="home" label="Home" onPress={() => router.push('./field-officer-dashboard')} />
-            <BottomTab icon="account-group-outline" label="Farmers" active onPress={() => router.push('./field-officer-farmers')} />
-            <BottomTab icon="leaf" label="Collections" onPress={() => router.push('./field-officer-collections')} />
-            <BottomTab icon="clipboard-text-outline" label="Diary" onPress={() => router.push('./field-officer-diary-history')} />
-            <BottomTab icon="account-outline" label="Profile" onPress={() => router.push('./field-officer-profile')} />
+            {isFarmer ? (
+              <>
+                <BottomTab icon="home-outline" label="Home" onPress={() => router.push('/farmer-dashboard')} />
+                <BottomTab icon="sprout" label="My Farm" active onPress={() => router.push('/farmer-my-tea-lands')} />
+                <BottomTab icon="calendar-check-outline" label="Visits" onPress={() => router.push('/farmer-inspection-status')} />
+                <BottomTab icon="account-outline" label="Profile" onPress={() => router.push('/farmer-profile')} />
+              </>
+            ) : (
+              <>
+                <BottomTab icon="home" label="Home" onPress={() => router.push('./field-officer-dashboard')} />
+                <BottomTab icon="account-group-outline" label="Farmers" active onPress={() => router.push('./field-officer-farmers')} />
+                <BottomTab icon="leaf" label="Collections" onPress={() => router.push('./field-officer-collections')} />
+                <BottomTab icon="clipboard-text-outline" label="Diary" onPress={() => router.push('./field-officer-diary-history')} />
+                <BottomTab icon="account-outline" label="Profile" onPress={() => router.push('./field-officer-profile')} />
+              </>
+            )}
           </View>
         </View>
       </SafeAreaView>
@@ -155,7 +185,7 @@ function BottomTab({
   active = false,
   onPress,
 }: {
-  icon: 'home' | 'account-group-outline' | 'leaf' | 'clipboard-text-outline' | 'account-outline';
+  icon: 'home' | 'home-outline' | 'account-group-outline' | 'leaf' | 'sprout' | 'calendar-check-outline' | 'clipboard-text-outline' | 'account-outline';
   label: string;
   active?: boolean;
   onPress?: () => void;
@@ -170,40 +200,48 @@ function BottomTab({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.31)' },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.42)' },
   safeArea: { flex: 1, paddingHorizontal: 7 },
   page: { flex: 1 },
-  scrollContent: { paddingBottom: 13 },
-  header: { height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, backgroundColor: 'rgba(250,255,251,0.76)' },
+  scrollContent: { paddingBottom: 12 },
+  header: { minHeight: 55, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, backgroundColor: 'rgba(250,255,251,0.76)' },
   headerButton: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { flex: 1, color: '#174B2F', fontSize: 15, lineHeight: 20, marginLeft: 4 },
-  landHero: { height: 70, marginHorizontal: 12, marginTop: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#D8EFE0', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
-  leafBadge: { width: 43, height: 43, borderRadius: 22, backgroundColor: '#E2F7EA', alignItems: 'center', justifyContent: 'center' },
-  landIdCopy: { flex: 1, alignItems: 'flex-end' },
-  landIdLabel: { color: '#8A969A', fontSize: 8, lineHeight: 11 },
-  landIdBadge: { borderRadius: 12, backgroundColor: '#E2F7EA', borderWidth: 1, borderColor: '#BDE9CC', paddingHorizontal: 9, paddingVertical: 4, marginTop: 2 },
-  landIdText: { color: '#20824F', fontSize: 9, lineHeight: 12 },
-  ownerCard: { marginHorizontal: 12, marginTop: 12, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 12, paddingVertical: 5 },
-  landRow: { minHeight: 39, flexDirection: 'row', alignItems: 'center' },
-  landIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#E6F6EB', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  landLabel: { color: '#75818D', fontSize: 8, lineHeight: 11, flex: 1 },
-  landValue: { color: '#26384D', fontSize: 10, lineHeight: 14, textAlign: 'right' },
-  sectorBadge: { borderRadius: 10, backgroundColor: '#E0F7E9', borderWidth: 1, borderColor: '#B9ECCE', paddingHorizontal: 8, paddingVertical: 4, marginLeft: 8 },
-  sectorText: { color: '#20824F', fontSize: 8, lineHeight: 11 },
-  sectionTitle: { color: '#16452A', fontSize: 10, lineHeight: 14, marginHorizontal: 17, marginTop: 14, marginBottom: 7 },
-  cultivationCard: { minHeight: 60, marginHorizontal: 12, borderRadius: 11, backgroundColor: 'rgba(236,252,242,0.95)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
-  cultivationIcon: { width: 38, height: 38, borderRadius: 9, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  healthyText: { color: '#17603A', fontSize: 12, lineHeight: 16 },
-  healthyCaption: { color: '#7B9185', fontSize: 8, lineHeight: 11 },
-  historyCard: { marginHorizontal: 12, marginTop: 10, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 12, paddingVertical: 5 },
-  historyRow: { minHeight: 36, flexDirection: 'row', alignItems: 'center' },
-  historyIcon: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#E6F6EB', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  historyLabel: { flex: 1, color: '#75818D', fontSize: 8, lineHeight: 11 },
-  historyValue: { color: '#26384D', fontSize: 10, lineHeight: 14 },
-  compliantBadge: { borderRadius: 11, backgroundColor: '#E0F7E9', borderWidth: 1, borderColor: '#B9ECCE', paddingHorizontal: 9, paddingVertical: 4 },
-  compliantText: { color: '#20824F', fontSize: 8, lineHeight: 11 },
-  primaryButton: { height: 38, marginHorizontal: 12, borderRadius: 8, backgroundColor: '#087338', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 14 },
-  primaryText: { color: '#FFFFFF', fontSize: 10, lineHeight: 14 },
+  headerCopy: { flex: 1, alignItems: 'center' },
+  headerTitle: { color: '#17283D', fontSize: 12, lineHeight: 16, textAlign: 'center' },
+  headerSubtitle: { color: '#82928D', fontSize: 8, lineHeight: 11 },
+  landMap: { height: 190, marginHorizontal: 12, marginTop: 9, borderRadius: 11, backgroundColor: '#252F40', overflow: 'hidden' },
+  mapSector: { position: 'absolute', borderWidth: 2, borderColor: '#FFFFFF' },
+  mapSectorTop: { left: '37%', top: 10, width: '48%', height: 67, backgroundColor: '#3978D8', transform: [{ rotate: '-3deg' }, { skewY: '8deg' }] },
+  mapSectorLeft: { left: '2%', top: 83, width: '49%', height: 90, backgroundColor: '#E69B0D', transform: [{ rotate: '-7deg' }, { skewY: '-7deg' }] },
+  mapSectorRight: { left: '37%', top: 81, width: '57%', height: 93, backgroundColor: '#12B483', transform: [{ rotate: '-8deg' }, { skewY: '7deg' }] },
+  mapButton: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderRadius: 5, paddingHorizontal: 5, minWidth: 56, minHeight: 22 },
+  mapButtonSelected: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.62)' },
+  mapButtonOne: { right: '22%', top: 112 },
+  mapButtonTwo: { left: '13%', top: 105 },
+  mapButtonThree: { left: '56%', top: 23 },
+  mapLabel: { color: '#FFFFFF', fontSize: 8, lineHeight: 11 },
+  mapCompass: { position: 'absolute', right: 8, bottom: 7, width: 25, height: 25, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  detailsCard: { marginHorizontal: 12, marginTop: 11, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 10, paddingVertical: 5 },
+  detailRow: { minHeight: 27, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  detailLabel: { color: '#879890', fontSize: 8, lineHeight: 11, flex: 1 },
+  detailValue: { color: '#26384D', fontSize: 9, lineHeight: 12 },
+  sectorHeading: { height: 37, marginHorizontal: 14, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingBottom: 6 },
+  sectorHeadingText: { color: '#8A9A94', fontSize: 8, lineHeight: 11 },
+  sectorCount: { color: '#16834B', fontSize: 8, lineHeight: 11 },
+  sectorCard: { minHeight: 58, marginHorizontal: 12, marginBottom: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.97)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderWidth: 1, borderColor: 'transparent' },
+  sectorCardSelected: { borderColor: '#B8DFC4' },
+  sectorIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
+  sectorCopy: { flex: 1 },
+  sectorName: { color: '#26384D', fontSize: 8, lineHeight: 11 },
+  sectorSize: { color: '#87968F', fontSize: 7, lineHeight: 10, marginTop: 2 },
+  statusBadge: { borderRadius: 9, paddingHorizontal: 6, paddingVertical: 4, marginRight: 3 },
+  statusReady: { backgroundColor: '#DFF5E9' },
+  statusRestricted: { backgroundColor: '#FCE6EA' },
+  statusFollow: { backgroundColor: '#E8EDF2' },
+  statusText: { fontSize: 6, lineHeight: 9 },
+  statusReadyText: { color: '#18824A' },
+  statusRestrictedText: { color: '#D83C60' },
+  statusFollowText: { color: '#465A70' },
   pressed: { opacity: 0.82 },
   bottomNavigation: { height: 57, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderTopColor: '#E4E8E6', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   bottomTab: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 54 },

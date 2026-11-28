@@ -33,8 +33,7 @@ function createToken(user) {
 }
 
 function publicUser(user) {
-  const userData = user.toObject();
-  delete userData.passwordHash;
+  const { passwordHash, ...userData } = user;
   return userData;
 }
 
@@ -78,7 +77,7 @@ router.post('/register', async (req, res, next) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const existingUser = await User.findByEmail(normalizedEmail);
 
     if (existingUser) {
       return res.status(409).json({
@@ -113,7 +112,7 @@ router.post('/register', async (req, res, next) => {
       user: publicUser(user),
     });
   } catch (error) {
-    if (error.code === 11000) {
+    if (error.code === '23505') {
       return res.status(409).json({
         success: false,
         message: 'An account with one of these unique fields already exists.',
@@ -135,8 +134,7 @@ router.post('/login', async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ email: email.trim().toLowerCase() })
-      .select('+passwordHash');
+    const user = await User.findByEmail(email.trim().toLowerCase());
 
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({
