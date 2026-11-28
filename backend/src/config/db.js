@@ -1,20 +1,20 @@
 const { Pool } = require('pg');
 
-const databaseUrl = process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 
-if (!databaseUrl) {
+if (!connectionString) {
   throw new Error('DATABASE_URL is not configured in the environment.');
 }
 
 const pool = new Pool({
-  connectionString: databaseUrl,
-  ssl: { rejectUnauthorized: false },
+  connectionString,
+  connectionTimeoutMillis: 10000,
 });
 
 async function connectDB() {
-  const client = await pool.connect();
-  client.release();
+  await pool.query('SELECT 1');
   console.log('Supabase PostgreSQL connected successfully');
 }
 
-module.exports = { connectDB, pool };
+module.exports = pool;
+module.exports.connectDB = connectDB;

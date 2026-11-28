@@ -1,8 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-
-const { pool } = require('../config/db');
+const User = require('../models/User');
 
 const router = express.Router();
 
@@ -24,7 +23,7 @@ function createToken(user) {
 
   return jwt.sign(
     {
-      userId: user.id,
+      userId: user._id.toString(),
       role: user.role,
     },
     jwtSecret,
@@ -33,23 +32,10 @@ function createToken(user) {
 }
 
 function publicUser(user) {
-  const {
-    password_hash: passwordHash,
-    full_name: fullName,
-    inspector_id: inspectorId,
-    employee_id: employeeId,
-    created_at: createdAt,
-    updated_at: updatedAt,
-    ...userData
-  } = user;
-
+  const { passwordHash, ...userData } = user;
   return {
     ...userData,
-    fullName,
-    inspectorId,
-    employeeId,
-    createdAt,
-    updatedAt,
+    _id: user._id.toString(),
   };
 }
 
@@ -69,9 +55,17 @@ router.post('/register', async (req, res, next) => {
       inspectorId,
       employeeId,
       factory,
-    } = req.body;
+    } = req.body || {};
 
-    if (!fullName || !email || !password || !role) {
+    if (
+      typeof fullName !== 'string' ||
+      !fullName.trim() ||
+      typeof email !== 'string' ||
+      !email.trim() ||
+      typeof role !== 'string' ||
+      !role ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Full name, email, password, and role are required.',
@@ -93,12 +87,9 @@ router.post('/register', async (req, res, next) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existingUserResult = await pool.query(
-      'SELECT id FROM users WHERE email = $1',
-      [normalizedEmail],
-    );
+    const existingUser = await User.findByEmail(normalizedEmail);
 
-    if (existingUserResult.rowCount > 0) {
+    if (existingUser) {
       return res.status(409).json({
         success: false,
         message: 'An account with this email already exists.',
@@ -106,29 +97,21 @@ router.post('/register', async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const userResult = await pool.query(
-      `INSERT INTO users (
-        full_name, email, password_hash, role, nic, mobile, address,
-        organization, district, designation, inspector_id, employee_id, factory
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-      RETURNING *`,
-      [
-        fullName,
-        normalizedEmail,
-        passwordHash,
-        role,
-        nic || null,
-        mobile || null,
-        address || null,
-        organization || null,
-        district || null,
-        designation || null,
-        inspectorId || null,
-        employeeId || null,
-        factory || null,
-      ],
-    );
-    const user = userResult.rows[0];
+    const user = await User.create({
+      fullName,
+      email: normalizedEmail,
+      passwordHash,
+      role,
+      nic,
+      mobile,
+      address,
+      organization,
+      district,
+      designation,
+      inspectorId,
+      employeeId,
+      factory,
+    });
 
     const token = createToken(user);
 
@@ -152,22 +135,18 @@ router.post('/register', async (req, res, next) => {
 
 router.post('/login', async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
       return res.status(400).json({
         success: false,
         message: 'Email and password are required.',
       });
     }
 
-    const userResult = await pool.query(
-      'SELECT * FROM users WHERE email = $1',
-      [email.trim().toLowerCase()],
-    );
-    const user = userResult.rows[0];
+    const user = await User.findByEmail(email.trim().toLowerCase());
 
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password.',
