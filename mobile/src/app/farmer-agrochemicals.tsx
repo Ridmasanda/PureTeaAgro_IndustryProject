@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import {
@@ -23,7 +23,11 @@ const green = '#087A38';
 const paleGreen = '#E9F8EC';
 
 export default function FarmerAgrochemicalsScreen() {
-  const [step, setStep] = useState<Step | null>(null);
+  const { landId: initialLandId = '', sectorId: initialSectorId = '' } = useLocalSearchParams<{
+    landId?: string;
+    sectorId?: string;
+  }>();
+  const [step, setStep] = useState<Step | null>(initialLandId && initialSectorId ? 1 : null);
   const [showHistory, setShowHistory] = useState(false);
   const [showApproved, setShowApproved] = useState(false);
   const [chemicalType, setChemicalType] = useState<'Fertilizer' | 'Pesticide'>('Fertilizer');
@@ -47,6 +51,8 @@ export default function FarmerAgrochemicalsScreen() {
     return (
       <RecordFlow
         step={step}
+        initialLandId={initialLandId}
+        initialSectorId={initialSectorId}
         chemicalType={chemicalType}
         setChemicalType={setChemicalType}
         product={product}
@@ -290,16 +296,16 @@ function ActionButton({ icon, label, primary, onPress }: { icon: IconName; label
 }
 
 function RecordFlow({
-  step, chemicalType, setChemicalType, product, setProduct, quantity, setQuantity, unit, setUnit, date, setDate, time, setTime, reason, setReason, onBack, onNext, submitted, onClose,
+  step, initialLandId, initialSectorId, chemicalType, setChemicalType, product, setProduct, quantity, setQuantity, unit, setUnit, date, setDate, time, setTime, reason, setReason, onBack, onNext, submitted, onClose,
 }: {
-  step: Step; chemicalType: 'Fertilizer' | 'Pesticide'; setChemicalType: (value: 'Fertilizer' | 'Pesticide') => void;
+  step: Step; initialLandId: string; initialSectorId: string; chemicalType: 'Fertilizer' | 'Pesticide'; setChemicalType: (value: 'Fertilizer' | 'Pesticide') => void;
   product: string; setProduct: (value: string) => void; quantity: string; setQuantity: (value: string) => void; unit: string; setUnit: (value: string) => void;
   date: string; setDate: (value: string) => void; time: string; setTime: (value: string) => void; reason: string; setReason: (value: string) => void;
   onBack: () => void; onNext: () => void; submitted: boolean; onClose: () => void;
 }) {
   const [teaLands, setTeaLands] = useState<TeaLand[]>([]);
-  const [selectedLandId, setSelectedLandId] = useState('');
-  const [selectedSectorIds, setSelectedSectorIds] = useState<string[]>([]);
+  const [selectedLandId, setSelectedLandId] = useState(initialLandId);
+  const [selectedSectorIds, setSelectedSectorIds] = useState<string[]>(initialSectorId ? [initialSectorId] : []);
   const [landsLoading, setLandsLoading] = useState(true);
   const [landsError, setLandsError] = useState('');
 

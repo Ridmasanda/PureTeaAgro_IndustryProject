@@ -184,7 +184,16 @@ export default function FieldOfficerTeaLandDetailsScreen() {
                   key={sector.id}
                   accessibilityRole="button"
                   accessibilityLabel={`View ${sector.name}`}
-                  onPress={() => setSelectedSectorId(sector.id)}
+                  onPress={() => {
+                    if (isFarmer && isDatabaseLand) {
+                      router.push({
+                        pathname: '/farmer-sector-details',
+                        params: { landId, sectorId: sector.id },
+                      });
+                      return;
+                    }
+                    setSelectedSectorId(sector.id);
+                  }}
                   style={({ pressed }) => [
                     styles.sectorCard,
                     isSelected && styles.sectorCardSelected,
