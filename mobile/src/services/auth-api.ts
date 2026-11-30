@@ -1,7 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:5000/api';
+const expoHost = Constants.expoConfig?.hostUri?.replace(/:\d+$/, '');
+const defaultApiHost =
+  expoHost || (Platform.OS === 'android' ? '10.0.2.2' : 'localhost');
+const API_URL = (
+  process.env.EXPO_PUBLIC_API_URL || `http://${defaultApiHost}:5000/api`
+).replace(/\/+$/, '');
 const AUTH_TOKEN_KEY = '@pureteaagro/auth-token';
 const AUTH_USER_KEY = '@pureteaagro/auth-user';
 
@@ -67,6 +74,8 @@ function getApiErrorMessage(error: unknown, fallback: string): Error {
   return new Error(fallback);
 }
 
+const connectionErrorMessage = `Unable to connect to the backend at ${API_URL}. Check that the API server is running and reachable from this device.`;
+
 export async function login(email: string, password: string): Promise<AuthResponse> {
   try {
     const response = await client.post<AuthResponse>('/auth/login', {
@@ -83,7 +92,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
   } catch (error) {
     throw getApiErrorMessage(
       error,
-      'Unable to connect to the backend. Check that the API server is running.',
+      connectionErrorMessage,
     );
   }
 }
@@ -101,7 +110,7 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
   } catch (error) {
     throw getApiErrorMessage(
       error,
-      'Unable to connect to the backend. Check that the API server is running.',
+      connectionErrorMessage,
     );
   }
 }

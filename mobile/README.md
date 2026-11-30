@@ -10,14 +10,31 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npm install
    ```
 
-2. Start the app
+2. Configure and start the backend from the `backend` directory. Copy `.env.example` to `.env`, set a valid `MONGODB_URI` and a long random `JWT_SECRET`, then run:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+   The backend must be running and connected to MongoDB before it can accept API requests.
+
+3. Configure the mobile app's API address. The backend `.env` does not configure the mobile app. Copy `mobile/.env.example` to `mobile/.env` and set `EXPO_PUBLIC_API_URL` to the backend URL ending in `/api`.
+
+   - Android emulator: `http://10.0.2.2:5000/api`
+   - Physical device: `http://<backend-computer-LAN-IP>:5000/api`. Keep both devices on the same network and allow inbound connections to port `5000` in the computer's firewall.
+   - iOS simulator or web: `http://localhost:5000/api`
+
+   During local Expo development, the app can use the Expo host address automatically when `EXPO_PUBLIC_API_URL` is not set. A configured URL always takes precedence.
+
+4. Start the app
 
    ```bash
    npx expo run:android
    npx expo start --dev-client
    ```
 
-   The first command installs a development build on Android. The second command starts Metro for that dev build, so the app opens directly instead of through Expo Go.
+   After changing `mobile/.env`, restart Expo so the updated public variable is included in the app bundle. The first command installs a development build on Android. The second command starts Metro for that dev build, so the app opens directly instead of through Expo Go.
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
