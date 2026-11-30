@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -14,9 +14,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { getMyTeaLands, type TeaLand, type TeaLandSector } from '@/services/tea-land-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-type Step = 0 | 1 | 2 | 3 | 4 | 5;
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 const green = '#087A38';
 const paleGreen = '#E9F8EC';
@@ -25,7 +26,6 @@ export default function FarmerAgrochemicalsScreen() {
   const [step, setStep] = useState<Step | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [showApproved, setShowApproved] = useState(false);
-  const [land, setLand] = useState('Green Valley Tea Land');
   const [chemicalType, setChemicalType] = useState<'Fertilizer' | 'Pesticide'>('Fertilizer');
   const [product, setProduct] = useState('GreenGrow Fertilizer');
   const [quantity, setQuantity] = useState('5');
@@ -47,8 +47,6 @@ export default function FarmerAgrochemicalsScreen() {
     return (
       <RecordFlow
         step={step}
-        land={land}
-        setLand={setLand}
         chemicalType={chemicalType}
         setChemicalType={setChemicalType}
         product={product}
@@ -64,7 +62,7 @@ export default function FarmerAgrochemicalsScreen() {
         reason={reason}
         setReason={setReason}
         onBack={() => setStep(step === 0 ? null : ((step - 1) as Step))}
-        onNext={() => step === 5 ? setSubmitted(true) : setStep((step + 1) as Step)}
+        onNext={() => step === 6 ? setSubmitted(true) : setStep((step + 1) as Step)}
         submitted={submitted}
         onClose={() => { setSubmitted(false); setStep(null); }}
       />
@@ -292,18 +290,71 @@ function ActionButton({ icon, label, primary, onPress }: { icon: IconName; label
 }
 
 function RecordFlow({
-  step, land, setLand, chemicalType, setChemicalType, product, setProduct, quantity, setQuantity, unit, setUnit, date, setDate, time, setTime, reason, setReason, onBack, onNext, submitted, onClose,
+  step, chemicalType, setChemicalType, product, setProduct, quantity, setQuantity, unit, setUnit, date, setDate, time, setTime, reason, setReason, onBack, onNext, submitted, onClose,
 }: {
-  step: Step; land: string; setLand: (value: string) => void; chemicalType: 'Fertilizer' | 'Pesticide'; setChemicalType: (value: 'Fertilizer' | 'Pesticide') => void;
+  step: Step; chemicalType: 'Fertilizer' | 'Pesticide'; setChemicalType: (value: 'Fertilizer' | 'Pesticide') => void;
   product: string; setProduct: (value: string) => void; quantity: string; setQuantity: (value: string) => void; unit: string; setUnit: (value: string) => void;
   date: string; setDate: (value: string) => void; time: string; setTime: (value: string) => void; reason: string; setReason: (value: string) => void;
   onBack: () => void; onNext: () => void; submitted: boolean; onClose: () => void;
 }) {
+  const [teaLands, setTeaLands] = useState<TeaLand[]>([]);
+  const [selectedLandId, setSelectedLandId] = useState('');
+  const [selectedSectorIds, setSelectedSectorIds] = useState<string[]>([]);
+  const [landsLoading, setLandsLoading] = useState(true);
+  const [landsError, setLandsError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getMyTeaLands().then((items) => {
+      if (active) {
+        setTeaLands(items);
+        setLandsError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setLandsError(error instanceof Error ? error.message : 'Could not load your tea lands.');
+    }).finally(() => {
+      if (active) setLandsLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const selectedLand = teaLands.find((item) => item.id === selectedLandId);
+  const selectableSectors = selectedLand?.sectors.filter((sector) => !isLockedSector(sector)) ?? [];
+  const selectedSectors = selectedLand?.sectors.filter((sector) => selectedSectorIds.includes(sector.id)) ?? [];
+  const selectedArea = selectedSectors.reduce((total, sector) => total + sector.area, 0);
+
+  const toggleSector = (sector: TeaLandSector) => {
+    if (isLockedSector(sector)) return;
+    setSelectedSectorIds((current) => current.includes(sector.id)
+      ? current.filter((id) => id !== sector.id)
+      : [...current, sector.id]);
+  };
+
+  const toggleAllSectors = () => {
+    const allSelected = selectableSectors.length > 0
+      && selectableSectors.every((sector) => selectedSectorIds.includes(sector.id));
+    setSelectedSectorIds(allSelected ? [] : selectableSectors.map((sector) => sector.id));
+  };
+
   if (submitted) {
     return <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}><StatusBar style="dark" /><View pointerEvents="none" style={styles.backgroundOverlay} /><SafeAreaView style={styles.success}><MaterialCommunityIcons name="check-circle" size={78} color={green} /><ThemedText type="subtitle" style={styles.successTitle}>Record Saved!</ThemedText><ThemedText type="small" style={styles.successText}>Your application has been saved successfully.</ThemedText><View style={styles.referenceCard}><ThemedText type="small" style={styles.muted}>Record Reference</ThemedText><ThemedText type="smallBold" style={styles.referenceText}>AGR-000124</ThemedText><MaterialCommunityIcons name="content-copy" size={18} color={green} /></View><View style={styles.waitingCard}><MaterialCommunityIcons name="clock-outline" size={20} color="#6D8C00" /><View><ThemedText type="smallBold" style={styles.waitingTitle}>Waiting for Review</ThemedText><ThemedText type="small" style={styles.muted}>Your record will be checked soon.</ThemedText></View></View><Pressable onPress={onClose} style={styles.primaryButton}><MaterialCommunityIcons name="home" size={18} color="#FFF" /><ThemedText type="smallBold" style={styles.primaryButtonText}>Back to Home</ThemedText></Pressable></SafeAreaView></ImageBackground>;
   }
 
-  const titles: Record<Step, string> = { 0: 'Which land did you use it on?', 1: 'What did you use?', 2: 'How much did you use?', 3: 'When was it used?', 4: 'Why did you use it?', 5: 'Check your record' };
+  const titles: Record<Step, string> = {
+    0: 'Which land did you use it on?',
+    1: 'Which parts did you spray?',
+    2: 'What did you use?',
+    3: 'How much did you use?',
+    4: 'When was it used?',
+    5: 'Why did you use it?',
+    6: 'Check your record',
+  };
+  const canContinue = step === 0
+    ? !!selectedLand
+    : step === 1
+      ? selectedSectors.length > 0
+      : true;
+
   return (
     <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
       <StatusBar style="dark" />
@@ -311,16 +362,41 @@ function RecordFlow({
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Header title={titles[step]} onBack={onBack} />
-          <View style={styles.progress}><View style={[styles.progressFill, { width: `${((step + 1) / 6) * 100}%` }]} /></View>
-          {step === 0 && <LandStep land={land} setLand={setLand} />}
-          {step === 1 && <ChemicalStep chemicalType={chemicalType} setChemicalType={setChemicalType} product={product} setProduct={setProduct} />}
-          {step === 2 && <QuantityStep quantity={quantity} setQuantity={setQuantity} unit={unit} setUnit={setUnit} />}
-          {step === 3 && <DateStep date={date} setDate={setDate} time={time} setTime={setTime} />}
-          {step === 4 && <DetailsStep reason={reason} setReason={setReason} />}
-          {step === 5 && <ReviewStep land={land} chemicalType={chemicalType} product={product} quantity={quantity} unit={unit} date={date} time={time} reason={reason} />}
-          <Pressable accessibilityRole="button" onPress={onNext} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-            <ThemedText type="smallBold" style={styles.primaryButtonText}>{step === 5 ? 'Submit Record' : 'Next'}</ThemedText>
-            <MaterialCommunityIcons name={step === 5 ? 'send' : 'arrow-right'} size={20} color="#FFF" />
+          <View style={styles.progress}><View style={[styles.progressFill, { width: `${((step + 1) / 7) * 100}%` }]} /></View>
+          {step === 0 && (
+            <LandStep
+              lands={teaLands}
+              selectedLandId={selectedLandId}
+              loading={landsLoading}
+              error={landsError}
+              onSelect={(id) => {
+                setSelectedLandId(id);
+                setSelectedSectorIds([]);
+              }}
+            />
+          )}
+          {step === 1 && selectedLand && (
+            <SectorSelectionStep
+              land={selectedLand}
+              selectedSectorIds={selectedSectorIds}
+              selectableSectors={selectableSectors}
+              selectedArea={selectedArea}
+              onToggleSector={toggleSector}
+              onToggleAll={toggleAllSectors}
+            />
+          )}
+          {step === 2 && <ChemicalStep chemicalType={chemicalType} setChemicalType={setChemicalType} product={product} setProduct={setProduct} />}
+          {step === 3 && <QuantityStep quantity={quantity} setQuantity={setQuantity} unit={unit} setUnit={setUnit} />}
+          {step === 4 && <DateStep date={date} setDate={setDate} time={time} setTime={setTime} />}
+          {step === 5 && <DetailsStep reason={reason} setReason={setReason} />}
+          {step === 6 && selectedLand && <ReviewStep land={selectedLand} sectors={selectedSectors} chemicalType={chemicalType} product={product} quantity={quantity} unit={unit} date={date} time={time} reason={reason} />}
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canContinue}
+            onPress={onNext}
+            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, !canContinue && styles.disabledButton]}>
+            <ThemedText type="smallBold" style={styles.primaryButtonText}>{step === 6 ? 'Submit Record' : step === 1 ? 'Continue' : 'Next'}</ThemedText>
+            <MaterialCommunityIcons name={step === 6 ? 'send' : 'arrow-right'} size={20} color="#FFF" />
           </Pressable>
           {step > 0 && <Pressable onPress={onBack} style={styles.backLink}><ThemedText type="small" style={styles.backLinkText}>Back</ThemedText></Pressable>}
         </ScrollView>
@@ -329,8 +405,107 @@ function RecordFlow({
   );
 }
 
-function LandStep({ land, setLand }: { land: string; setLand: (value: string) => void }) {
-  return <View style={styles.stepBody}><ThemedText type="smallBold" style={styles.fieldLabel}>Your tea lands</ThemedText>{['Green Valley Tea Land', 'Hilltop Tea Land'].map((name, index) => <Pressable key={name} onPress={() => setLand(name)} style={[styles.landCard, land === name && styles.selectedCard]}><View style={styles.landImage}><MaterialCommunityIcons name="image-outline" size={30} color="#6BA777" /></View><View style={styles.landCopy}><ThemedText type="smallBold">{name}</ThemedText><ThemedText type="small" style={styles.muted}>{index === 0 ? '6.5 hectares' : '12 hectares'}</ThemedText><View style={styles.sector}><ThemedText type="small" style={styles.sectorText}>{index === 0 ? 'Small Sector' : 'Medium Sector'}</ThemedText></View></View><MaterialCommunityIcons name={land === name ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={land === name ? green : '#B6D8C0'} /></Pressable>)}</View>;
+function LandStep({
+  lands, selectedLandId, loading, error, onSelect,
+}: {
+  lands: TeaLand[];
+  selectedLandId: string;
+  loading: boolean;
+  error: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <View style={styles.stepBody}>
+      <ThemedText type="smallBold" style={styles.fieldLabel}>Your tea lands</ThemedText>
+      {loading && <ThemedText type="small" style={styles.flowMessage}>Loading your tea lands...</ThemedText>}
+      {!!error && <ThemedText type="small" style={styles.flowError}>{error}</ThemedText>}
+      {!loading && !error && lands.length === 0 && <ThemedText type="small" style={styles.flowMessage}>No tea lands found. Add a tea land before recording an application.</ThemedText>}
+      {lands.map((land) => (
+        <Pressable
+          key={land.id}
+          accessibilityRole="button"
+          accessibilityState={{ selected: selectedLandId === land.id }}
+          onPress={() => onSelect(land.id)}
+          style={[styles.landCard, selectedLandId === land.id && styles.selectedCard]}>
+          <View style={styles.landImage}><MaterialCommunityIcons name="image-outline" size={30} color="#6BA777" /></View>
+          <View style={styles.landCopy}>
+            <ThemedText type="smallBold">{land.landName}</ThemedText>
+            <ThemedText type="small" style={styles.muted}>{land.area} hectares</ThemedText>
+            <View style={styles.sector}><ThemedText type="small" style={styles.sectorText}>{land.sectors.length} {land.sectors.length === 1 ? 'sector' : 'sectors'}</ThemedText></View>
+          </View>
+          <MaterialCommunityIcons name={selectedLandId === land.id ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={selectedLandId === land.id ? green : '#B6D8C0'} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function isLockedSector(sector: TeaLandSector) {
+  return (sector.status ?? '').toLowerCase().includes('lock');
+}
+
+function SectorSelectionStep({
+  land, selectedSectorIds, selectableSectors, selectedArea, onToggleSector, onToggleAll,
+}: {
+  land: TeaLand;
+  selectedSectorIds: string[];
+  selectableSectors: TeaLandSector[];
+  selectedArea: number;
+  onToggleSector: (sector: TeaLandSector) => void;
+  onToggleAll: () => void;
+}) {
+  const allSelected = selectableSectors.length > 0
+    && selectableSectors.every((sector) => selectedSectorIds.includes(sector.id));
+  return (
+    <View style={styles.stepBody}>
+      <ThemedText type="small" style={styles.sectorStepSubtitle}>Step 2 of 7 · Choose one or more</ThemedText>
+      <View style={styles.sectorListHeader}>
+        <ThemedText type="smallBold" style={styles.sectorListTitle}>All sectors</ThemedText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: allSelected }}
+          disabled={selectableSectors.length === 0}
+          onPress={onToggleAll}
+          style={[styles.selectAllButton, selectableSectors.length === 0 && styles.disabledSelectAll]}>
+          <ThemedText type="smallBold" style={styles.selectAllText}>{allSelected ? 'Deselect all' : 'Select all'}</ThemedText>
+        </Pressable>
+      </View>
+      {land.sectors.map((sector) => {
+        const locked = isLockedSector(sector);
+        const selected = selectedSectorIds.includes(sector.id);
+        const status = sector.status || 'Ready';
+        return (
+          <Pressable
+            key={sector.id}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: selected, disabled: locked }}
+            disabled={locked}
+            onPress={() => onToggleSector(sector)}
+            style={[
+              styles.sectorCard,
+              selected && styles.selectedSectorCard,
+              locked && styles.lockedSectorCard,
+            ]}>
+            <View style={styles.sectorCardCopy}>
+              <ThemedText type="smallBold" style={[styles.sectorName, locked && styles.lockedSectorText]}>{sector.name}</ThemedText>
+              <ThemedText type="small" style={[styles.sectorArea, locked && styles.lockedSectorText]}>{sector.area} ha</ThemedText>
+            </View>
+            <View style={styles.sectorCardTrailing}>
+              {selected && <MaterialCommunityIcons name="check" size={18} color={green} />}
+              <View style={[styles.statusBadge, locked && styles.lockedStatusBadge, status.toLowerCase().includes('prun') && styles.prunedStatusBadge]}>
+                <ThemedText type="smallBold" style={[styles.statusText, locked && styles.lockedStatusText]}>{status}</ThemedText>
+              </View>
+            </View>
+          </Pressable>
+        );
+      })}
+      {land.sectors.length === 0 && <ThemedText type="small" style={styles.flowMessage}>No sectors have been added to this land yet.</ThemedText>}
+      <View style={styles.selectedSummary}>
+        <ThemedText type="smallBold" style={styles.selectedSummaryTitle}>{selectedSectorIds.length} {selectedSectorIds.length === 1 ? 'sector' : 'sectors'} selected · {selectedArea.toFixed(1)} ha</ThemedText>
+        <ThemedText type="small" style={styles.selectedSummaryText}>Sectors not selected will not be recorded.</ThemedText>
+      </View>
+    </View>
+  );
 }
 
 function ChemicalStep({ chemicalType, setChemicalType, product, setProduct }: { chemicalType: 'Fertilizer' | 'Pesticide'; setChemicalType: (value: 'Fertilizer' | 'Pesticide') => void; product: string; setProduct: (value: string) => void }) {
@@ -351,8 +526,11 @@ function DetailsStep({ reason, setReason }: { reason: string; setReason: (value:
   return <View style={styles.stepBody}><ThemedText type="smallBold" style={styles.fieldLabel}>Choose one option</ThemedText><View style={styles.reasonGrid}>{reasons.map((item, index) => <Pressable key={item} onPress={() => setReason(item)} style={[styles.reasonCard, reason === item && styles.selectedCard]}><MaterialCommunityIcons name={index === 0 ? 'bug-outline' : index === 1 ? 'weather-lightning' : index === 2 ? 'grass' : index === 3 ? 'sprout-outline' : 'dots-horizontal'} size={24} color={reason === item ? green : '#4D8A63'} /><ThemedText type="smallBold" style={styles.reasonText}>{item}</ThemedText></Pressable>)}</View><Pressable style={styles.upload}><MaterialCommunityIcons name="camera-outline" size={23} color={green} /><View><ThemedText type="smallBold">Add photo (optional)</ThemedText><ThemedText type="small" style={styles.muted}>Take or choose a photo</ThemedText></View><MaterialCommunityIcons name="chevron-right" size={20} color={green} /></Pressable><Pressable style={styles.upload}><MaterialCommunityIcons name="microphone-outline" size={23} color={green} /><View><ThemedText type="smallBold">Add voice note (optional)</ThemedText><ThemedText type="small" style={styles.muted}>Tap to record</ThemedText></View><MaterialCommunityIcons name="chevron-right" size={20} color={green} /></Pressable></View>;
 }
 
-function ReviewStep({ land, chemicalType, product, quantity, unit, date, time, reason }: { land: string; chemicalType: string; product: string; quantity: string; unit: string; date: string; time: string; reason: string }) {
-  return <View style={styles.reviewCard}><ReviewRow icon="map-marker-outline" label="Tea Land" value={`${land} • 6.5 hectares`} /><ReviewRow icon="flask-outline" label="Chemical" value={`${chemicalType} • ${product}`} /><ReviewRow icon="scale-balance" label="Amount" value={`${quantity} ${unit}`} /><ReviewRow icon="calendar-month-outline" label="Date" value={`${date} • ${time}`} /><ReviewRow icon="shield-check-outline" label="Reason" value={reason} /></View>;
+function ReviewStep({ land, sectors, chemicalType, product, quantity, unit, date, time, reason }: {
+  land: TeaLand; sectors: TeaLandSector[]; chemicalType: string; product: string; quantity: string; unit: string; date: string; time: string; reason: string;
+}) {
+  const sectorDetails = sectors.map((sector) => `${sector.name} (${sector.area} ha)`).join(', ');
+  return <View style={styles.reviewCard}><ReviewRow icon="map-marker-outline" label="Tea Land" value={`${land.landName} • ${land.area} hectares`} /><ReviewRow icon="select-group" label="Selected sectors" value={sectorDetails} /><ReviewRow icon="flask-outline" label="Chemical" value={`${chemicalType} • ${product}`} /><ReviewRow icon="scale-balance" label="Amount" value={`${quantity} ${unit}`} /><ReviewRow icon="calendar-month-outline" label="Date" value={`${date} • ${time}`} /><ReviewRow icon="shield-check-outline" label="Reason" value={reason} /></View>;
 }
 
 function ReviewRow({ icon, label, value }: { icon: IconName; label: string; value: string }) {
@@ -408,10 +586,34 @@ const styles = StyleSheet.create({
   progressFill: { height: 5, backgroundColor: green, borderRadius: 3 },
   stepBody: { gap: 12, minHeight: 280 },
   fieldLabel: { color: '#315D4A', fontSize: 12, marginBottom: -4 },
+  flowMessage: { color: '#527568', fontSize: 11, textAlign: 'center', marginVertical: 12 },
+  flowError: { color: '#B42318', fontSize: 11, marginVertical: 8 },
   landCard: { borderWidth: 1, borderColor: '#D4E9D9', borderRadius: 12, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFF' },
   selectedCard: { borderColor: green, backgroundColor: '#F3FFF5' },
   landImage: { width: 62, height: 62, borderRadius: 9, backgroundColor: '#DCEED7', alignItems: 'center', justifyContent: 'center' },
   landCopy: { flex: 1, gap: 2 },
+  sectorStepSubtitle: { color: '#71867A', fontSize: 10, marginTop: -7 },
+  sectorListHeader: { minHeight: 48, borderWidth: 1, borderColor: '#DCE9DF', borderRadius: 11, backgroundColor: '#FFF', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectorListTitle: { color: '#315D4A', fontSize: 11 },
+  selectAllButton: { minHeight: 30, borderWidth: 1, borderColor: '#6B9E7C', borderRadius: 18, paddingHorizontal: 11, alignItems: 'center', justifyContent: 'center' },
+  disabledSelectAll: { opacity: 0.5 },
+  selectAllText: { color: '#286341', fontSize: 9 },
+  sectorCard: { minHeight: 58, borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 11, backgroundColor: '#FFF', paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  selectedSectorCard: { borderColor: green, backgroundColor: '#F3FFF5' },
+  lockedSectorCard: { backgroundColor: '#F8FAF8', borderColor: '#E8EEE9' },
+  sectorCardCopy: { flex: 1, gap: 4 },
+  sectorName: { color: '#263F32', fontSize: 10 },
+  sectorArea: { color: '#72887B', fontSize: 9 },
+  lockedSectorText: { color: '#93A199' },
+  sectorCardTrailing: { alignItems: 'flex-end', justifyContent: 'center', gap: 4 },
+  statusBadge: { borderRadius: 9, backgroundColor: '#E5F5E9', paddingHorizontal: 7, paddingVertical: 3 },
+  lockedStatusBadge: { backgroundColor: '#F9E8E6' },
+  prunedStatusBadge: { backgroundColor: '#E8E9F7' },
+  statusText: { color: '#247244', fontSize: 8 },
+  lockedStatusText: { color: '#B34B45' },
+  selectedSummary: { borderWidth: 1, borderColor: '#D9EADF', borderRadius: 11, backgroundColor: '#EAF7ED', padding: 11, gap: 3 },
+  selectedSummaryTitle: { color: '#176333', fontSize: 10 },
+  selectedSummaryText: { color: '#71867A', fontSize: 8 },
   productCard: { borderWidth: 1, borderColor: '#D4E9D9', borderRadius: 12, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFF' },
   productIcon: { width: 43, height: 43, borderRadius: 9, backgroundColor: '#DCEED7', alignItems: 'center', justifyContent: 'center' },
   muted: { color: '#6E8B7C', fontSize: 12 },
@@ -445,6 +647,7 @@ const styles = StyleSheet.create({
   reviewCard: { borderWidth: 1, borderColor: '#D1E6D7', borderRadius: 12, backgroundColor: '#FFF', paddingHorizontal: 14, marginBottom: 20 },
   reviewRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#E8F2EA' },
   primaryButton: { minHeight: 46, borderRadius: 24, backgroundColor: green, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10, marginTop: 10 },
+  disabledButton: { opacity: 0.55 },
   primaryButtonText: { color: '#FFF' },
   backLink: { alignSelf: 'center', padding: 12 },
   backLinkText: { color: '#467260' },
