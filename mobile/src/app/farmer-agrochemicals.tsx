@@ -18,9 +18,39 @@ import { getMyTeaLands, type TeaLand, type TeaLandSector } from '@/services/tea-
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+type ApprovedChemical = {
+  name: string;
+  type: 'Pesticide';
+  ingredient: string;
+  waiting: string;
+  icon: IconName;
+};
 
 const green = '#087A38';
 const paleGreen = '#E9F8EC';
+const fertilizerProducts = ['GreenGrow Fertilizer', 'RootBoost Fertilizer'];
+const approvedPesticides: ApprovedChemical[] = [
+  { name: 'Brunolium/Tar Acids', type: 'Pesticide', ingredient: 'Brunolium/Tar Acids', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Calcium hydroxide', type: 'Pesticide', ingredient: 'Calcium hydroxide', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Chlorantraniliprole', type: 'Pesticide', ingredient: 'Chlorantraniliprole', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Copper hydroxide', type: 'Pesticide', ingredient: 'Copper hydroxide', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Copper oxide', type: 'Pesticide', ingredient: 'Copper oxide', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Copper sulphate', type: 'Pesticide', ingredient: 'Copper sulphate', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Diazinon', type: 'Pesticide', ingredient: 'Diazinon', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Diuron', type: 'Pesticide', ingredient: 'Diuron', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Emamectin Benzoate', type: 'Pesticide', ingredient: 'Emamectin Benzoate', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Fipronil', type: 'Pesticide', ingredient: 'Fipronil', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Fluopyram', type: 'Pesticide', ingredient: 'Fluopyram', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Glufosinate ammonium', type: 'Pesticide', ingredient: 'Glufosinate ammonium', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Glyphosate', type: 'Pesticide', ingredient: 'Glyphosate', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Hexaconazole', type: 'Pesticide', ingredient: 'Hexaconazole', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'MCPA', type: 'Pesticide', ingredient: 'MCPA', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Methyl Isothiocyanate/Metam', type: 'Pesticide', ingredient: 'Methyl Isothiocyanate/Metam', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Oxyfluorfen', type: 'Pesticide', ingredient: 'Oxyfluorfen', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Propiconazole', type: 'Pesticide', ingredient: 'Propiconazole', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Sulphur', type: 'Pesticide', ingredient: 'Sulphur', waiting: 'As directed', icon: 'flask-round-bottom' },
+  { name: 'Tebuconazole', type: 'Pesticide', ingredient: 'Tebuconazole', waiting: 'As directed', icon: 'flask-round-bottom' },
+];
 
 export default function FarmerAgrochemicalsScreen() {
   const { landId: initialLandId = '', sectorId: initialSectorId = '' } = useLocalSearchParams<{
@@ -146,29 +176,7 @@ function ApplicationHistory({ onBack }: { onBack: () => void }) {
 function ApprovedChemicals({ onBack }: { onBack: () => void }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'All' | 'Pesticide' | 'Fertilizer'>('All');
-  const chemicals = [
-    { name: 'Brunolium/Tar Acids', type: 'Pesticide', ingredient: 'Brunolium/Tar Acids', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Calcium hydroxide', type: 'Pesticide', ingredient: 'Calcium hydroxide', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Chlorantraniliprole', type: 'Pesticide', ingredient: 'Chlorantraniliprole', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Copper hydroxide', type: 'Pesticide', ingredient: 'Copper hydroxide', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Copper oxide', type: 'Pesticide', ingredient: 'Copper oxide', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Copper sulphate', type: 'Pesticide', ingredient: 'Copper sulphate', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Diazinon', type: 'Pesticide', ingredient: 'Diazinon', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Diuron', type: 'Pesticide', ingredient: 'Diuron', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Emamectin Benzoate', type: 'Pesticide', ingredient: 'Emamectin Benzoate', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Fipronil', type: 'Pesticide', ingredient: 'Fipronil', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Fluopyram', type: 'Pesticide', ingredient: 'Fluopyram', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Glufosinate ammonium', type: 'Pesticide', ingredient: 'Glufosinate ammonium', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Glyphosate', type: 'Pesticide', ingredient: 'Glyphosate', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Hexaconazole', type: 'Pesticide', ingredient: 'Hexaconazole', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'MCPA', type: 'Pesticide', ingredient: 'MCPA', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Methyl Isothiocyanate/Metam', type: 'Pesticide', ingredient: 'Methyl Isothiocyanate/Metam', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Oxyfluorfen', type: 'Pesticide', ingredient: 'Oxyfluorfen', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Propiconazole', type: 'Pesticide', ingredient: 'Propiconazole', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Sulphur', type: 'Pesticide', ingredient: 'Sulphur', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-    { name: 'Tebuconazole', type: 'Pesticide', ingredient: 'Tebuconazole', waiting: 'As directed', icon: 'flask-round-bottom' as IconName },
-  ];
-  const visibleChemicals = chemicals.filter((chemical) => {
+  const visibleChemicals = approvedPesticides.filter((chemical) => {
     const matchesFilter = filter === 'All' || chemical.type === filter;
     const matchesSearch = `${chemical.name} ${chemical.ingredient}`.toLowerCase().includes(search.toLowerCase());
     return matchesFilter && matchesSearch;
@@ -515,8 +523,14 @@ function SectorSelectionStep({
 }
 
 function ChemicalStep({ chemicalType, setChemicalType, product, setProduct }: { chemicalType: 'Fertilizer' | 'Pesticide'; setChemicalType: (value: 'Fertilizer' | 'Pesticide') => void; product: string; setProduct: (value: string) => void }) {
-  const products = chemicalType === 'Fertilizer' ? ['GreenGrow Fertilizer', 'RootBoost Fertilizer'] : ['LeafGuard Pest Control', 'BioShield Pest Control'];
-  return <View style={styles.stepBody}><ThemedText type="smallBold" style={styles.fieldLabel}>What did you use?</ThemedText><View style={styles.segment}><Pressable onPress={() => setChemicalType('Fertilizer')} style={[styles.segmentItem, chemicalType === 'Fertilizer' && styles.segmentActive]}><MaterialCommunityIcons name="flask" size={20} color={chemicalType === 'Fertilizer' ? '#FFF' : green} /><ThemedText type="smallBold" style={chemicalType === 'Fertilizer' ? styles.segmentTextActive : styles.muted}>Fertilizer</ThemedText></Pressable><Pressable onPress={() => setChemicalType('Pesticide')} style={[styles.segmentItem, chemicalType === 'Pesticide' && styles.segmentActive]}><MaterialCommunityIcons name="bug-outline" size={20} color={chemicalType === 'Pesticide' ? '#FFF' : green} /><ThemedText type="smallBold" style={chemicalType === 'Pesticide' ? styles.segmentTextActive : styles.muted}>Pest Control</ThemedText></Pressable></View><ThemedText type="smallBold" style={styles.fieldLabel}>Select an approved product</ThemedText>{products.map((name) => <Pressable key={name} onPress={() => setProduct(name)} style={[styles.productCard, product === name && styles.selectedCard]}><View style={styles.productIcon}><MaterialCommunityIcons name="flask-outline" size={24} color={green} /></View><View style={styles.landCopy}><ThemedText type="smallBold">{name}</ThemedText><ThemedText type="small" style={styles.muted}>(Approved)</ThemedText></View><MaterialCommunityIcons name={product === name ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={product === name ? green : '#B6D8C0'} /></Pressable>)}</View>;
+  const products = chemicalType === 'Fertilizer'
+    ? fertilizerProducts
+    : approvedPesticides.map((chemical) => chemical.name);
+  const selectChemicalType = (type: 'Fertilizer' | 'Pesticide') => {
+    setChemicalType(type);
+    setProduct(type === 'Fertilizer' ? fertilizerProducts[0] : approvedPesticides[0].name);
+  };
+  return <View style={styles.stepBody}><ThemedText type="smallBold" style={styles.fieldLabel}>What did you use?</ThemedText><View style={styles.segment}><Pressable onPress={() => selectChemicalType('Fertilizer')} style={[styles.segmentItem, chemicalType === 'Fertilizer' && styles.segmentActive]}><MaterialCommunityIcons name="flask" size={20} color={chemicalType === 'Fertilizer' ? '#FFF' : green} /><ThemedText type="smallBold" style={chemicalType === 'Fertilizer' ? styles.segmentTextActive : styles.muted}>Fertilizer</ThemedText></Pressable><Pressable onPress={() => selectChemicalType('Pesticide')} style={[styles.segmentItem, chemicalType === 'Pesticide' && styles.segmentActive]}><MaterialCommunityIcons name="bug-outline" size={20} color={chemicalType === 'Pesticide' ? '#FFF' : green} /><ThemedText type="smallBold" style={chemicalType === 'Pesticide' ? styles.segmentTextActive : styles.muted}>Pest Control</ThemedText></Pressable></View><ThemedText type="smallBold" style={styles.fieldLabel}>Select an approved product</ThemedText>{products.map((name) => <Pressable key={name} onPress={() => setProduct(name)} style={[styles.productCard, product === name && styles.selectedCard]}><View style={styles.productIcon}><MaterialCommunityIcons name="flask-outline" size={24} color={green} /></View><View style={styles.landCopy}><ThemedText type="smallBold">{name}</ThemedText><ThemedText type="small" style={styles.muted}>(Approved)</ThemedText></View><MaterialCommunityIcons name={product === name ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={product === name ? green : '#B6D8C0'} /></Pressable>)}</View>;
 }
 
 function QuantityStep({ quantity, setQuantity, unit, setUnit }: { quantity: string; setQuantity: (value: string) => void; unit: string; setUnit: (value: string) => void }) {
