@@ -1,90 +1,78 @@
-const mongoose = require('mongoose');
+const { getPool } = require('../config/db');
 
-const userSchema = new mongoose.Schema(
-  {
-    fullName: {
-      type: String,
-      required: [true, 'Full name is required'],
-      trim: true,
-      maxlength: 100,
-    },
-    nic: {
-      type: String,
-      trim: true,
-      uppercase: true,
-      maxlength: 20,
-    },
-    mobile: {
-      type: String,
-      trim: true,
-      maxlength: 20,
-    },
-    email: {
-      type: String,
-      required: [true, 'Email is required'],
-      unique: true,
-      lowercase: true,
-      trim: true,
-      maxlength: 254,
-    },
-    passwordHash: {
-      type: String,
-      required: [true, 'Password hash is required'],
-      select: false,
-    },
-    role: {
-      type: String,
-      enum: ['administrator', 'farmer', 'tea-inspector', 'field-officer', 'factory-officer', 'leaf-collector'],
-      required: [true, 'User role is required'],
-    },
-    address: {
-      type: String,
-      trim: true,
-      maxlength: 250,
-    },
-    organization: {
-      type: String,
-      trim: true,
-      maxlength: 150,
-    },
-    district: {
-      type: String,
-      trim: true,
-      maxlength: 100,
-    },
-    designation: {
-      type: String,
-      trim: true,
-      maxlength: 100,
-    },
-    inspectorId: {
-      type: String,
-      trim: true,
-      uppercase: true,
-      sparse: true,
-      unique: true,
-    },
-    employeeId: {
-      type: String,
-      trim: true,
-      uppercase: true,
-      sparse: true,
-      unique: true,
-    },
-    factory: {
-      type: String,
-      trim: true,
-      maxlength: 150,
-    },
-    status: {
-      type: String,
-      enum: ['pending', 'approved', 'rejected', 'suspended'],
-      default: 'pending',
-    },
-  },
-  {
-    timestamps: true,
-  },
-);
+const userColumns = {
+  fullName: 'full_name',
+  nic: 'nic',
+  mobile: 'mobile',
+  email: 'email',
+  passwordHash: 'password_hash',
+  role: 'role',
+  address: 'address',
+  organization: 'organization',
+  district: 'district',
+  designation: 'designation',
+  inspectorId: 'inspector_id',
+  employeeId: 'employee_id',
+  factory: 'factory',
+  status: 'status',
+};
 
-module.exports = mongoose.model('User', userSchema);
+function fromDatabase(row) {
+  const user = {
+    _id: row.id,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+
+  for (const [apiColumn, databaseColumn] of Object.entries(userColumns)) {
+    user[apiColumn] = row[databaseColumn];
+  }
+
+  return user;
+}
+
+function toDatabase(user) {
+  const row = {};
+
+  for (const [apiColumn, databaseColumn] of Object.entries(userColumns)) {
+    if (user[apiColumn] !== undefined) {
+      const value = user[apiColumn];
+      row[databaseColumn] = typeof value === 'string' ? value.trim() : value;
+    }
+  }
+
+  for (const column of ['nic', 'inspector_id', 'employee_id']) {
+    if (typeof row[column] === 'string') {
+      row[column] = row[column].toUpperCase();
+    }
+  }
+
+  if (typeof row.email === 'string') {
+    row.email = row.email.toLowerCase();
+  }
+
+  return row;
+}
+
+async function findByEmail(email) {
+  const { rows } = await getPool().query(
+    'select * from public.users where email = $1 limit 1',
+    [email],
+  );
+  return rows[0] ? fromDatabase(rows[0]) : null;
+}
+
+async function create(user) {
+  const databaseUser = toDatabase(user);
+  const columns = Object.values(userColumns).filter((column) => column in databaseUser);
+  const values = columns.map((column) => databaseUser[column]);
+  const placeholders = values.map((_, index) => `$${index + 1}`);
+  const { rows } = await getPool().query(
+    `insert into public.users (${columns.join(', ')}) values (${placeholders.join(', ')}) returning *`,
+    values,
+  );
+
+  return fromDatabase(rows[0]);
+}
+
+module.exports = { create, findByEmail };

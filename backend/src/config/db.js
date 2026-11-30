@@ -1,14 +1,32 @@
-const mongoose = require('mongoose');
+const { Pool } = require('pg');
 
-async function connectDB() {
-  const mongoUri = process.env.MONGODB_URI;
+let pool;
 
-  if (!mongoUri) {
-    throw new Error('MONGODB_URI is not configured in the environment.');
+function getPool() {
+  if (!pool) {
+    const connectionString = process.env.DATABASE_URL;
+
+    if (!connectionString) {
+      throw new Error('DATABASE_URL is not configured in the environment.');
+    }
+
+    pool = new Pool({
+      connectionString,
+      connectionTimeoutMillis: 10000,
+      idleTimeoutMillis: 30000,
+    });
+
+    pool.on('error', (error) => {
+      console.error('Unexpected Supabase database pool error:', error.message);
+    });
   }
 
-  await mongoose.connect(mongoUri);
-  console.log('MongoDB connected successfully');
+  return pool;
 }
 
-module.exports = connectDB;
+async function connectDB() {
+  await getPool().query('select 1');
+  console.log('Supabase database connected successfully');
+}
+
+module.exports = { connectDB, getPool };

@@ -3,7 +3,7 @@ require('dotenv').config();
 const dns = require('dns');
 const express = require('express');
 const cors = require('cors');
-const connectDB = require('./config/db');
+const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
 
 const dnsServers = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
@@ -29,11 +29,10 @@ app.get('/api/health', (req, res) => {
 app.use((error, _req, res, _next) => {
   console.error(error);
 
-  if (error.name === 'ValidationError') {
+  if (['23502', '23514', '22001'].includes(error.code)) {
     return res.status(400).json({
       success: false,
       message: 'Request validation failed.',
-      errors: Object.values(error.errors).map((validationError) => validationError.message),
     });
   }
 
@@ -53,7 +52,7 @@ async function startServer() {
       console.log(`API server running on port ${port}`);
     });
   } catch (error) {
-    console.error('Unable to connect to MongoDB:', error.message);
+    console.error('Unable to connect to Supabase:', error.message);
     process.exit(1);
   }
 }

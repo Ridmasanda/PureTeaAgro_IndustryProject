@@ -33,7 +33,7 @@ function createToken(user) {
 }
 
 function publicUser(user) {
-  const userData = user.toObject();
+  const userData = { ...user };
   delete userData.passwordHash;
   return userData;
 }
@@ -56,7 +56,16 @@ router.post('/register', async (req, res, next) => {
       factory,
     } = req.body;
 
-    if (!fullName || !email || !password || !role) {
+    if (
+      typeof fullName !== 'string' ||
+      !fullName.trim() ||
+      typeof email !== 'string' ||
+      !email.trim() ||
+      typeof password !== 'string' ||
+      !password ||
+      typeof role !== 'string' ||
+      !role
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Full name, email, password, and role are required.',
@@ -70,7 +79,7 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    if (typeof password !== 'string' || password.length < 8) {
+    if (password.length < 8) {
       return res.status(400).json({
         success: false,
         message: 'Password must be at least 8 characters long.',
@@ -78,7 +87,7 @@ router.post('/register', async (req, res, next) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const existingUser = await User.findByEmail(normalizedEmail);
 
     if (existingUser) {
       return res.status(409).json({
@@ -113,7 +122,7 @@ router.post('/register', async (req, res, next) => {
       user: publicUser(user),
     });
   } catch (error) {
-    if (error.code === 11000) {
+    if (error.code === '23505') {
       return res.status(409).json({
         success: false,
         message: 'An account with one of these unique fields already exists.',
@@ -128,15 +137,19 @@ router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== 'string' ||
+      !email.trim() ||
+      typeof password !== 'string' ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Email and password are required.',
       });
     }
 
-    const user = await User.findOne({ email: email.trim().toLowerCase() })
-      .select('+passwordHash');
+    const user = await User.findByEmail(email.trim().toLowerCase());
 
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({
