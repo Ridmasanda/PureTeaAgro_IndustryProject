@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { getMyAgrochemicalApplications, type AgrochemicalApplication } from '@/services/agrochemical-api';
 import { getTeaLand, type TeaLand, type TeaLandSector } from '@/services/tea-land-api';
 
 const green = '#12552F';
@@ -21,16 +22,23 @@ export default function FarmerSectorDetailsScreen() {
   const [land, setLand] = useState<TeaLand | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [applications, setApplications] = useState<AgrochemicalApplication[]>([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(true);
+  const [applicationsError, setApplicationsError] = useState('');
 
   useFocusEffect(useCallback(() => {
-    if (!landId) {
-      setError('Tea land was not provided.');
+    if (!landId || !sectorId) {
+      setError(!landId ? 'Tea land was not provided.' : 'Sector was not provided.');
       setLoading(false);
+      setApplicationsError('A sector is required to load its agrochemical records.');
+      setApplicationsLoading(false);
       return undefined;
     }
 
     let active = true;
     setLoading(true);
+    setApplicationsLoading(true);
+    setApplicationsError('');
     getTeaLand(landId).then((loadedLand) => {
       if (active) {
         setLand(loadedLand);
@@ -41,10 +49,18 @@ export default function FarmerSectorDetailsScreen() {
     }).finally(() => {
       if (active) setLoading(false);
     });
+    getMyAgrochemicalApplications(sectorId).then((items) => {
+      if (active) setApplications(items);
+    }).catch((loadError: unknown) => {
+      if (active) setApplicationsError(loadError instanceof Error ? loadError.message : 'Could not load applications for this sector.');
+    }).finally(() => {
+      if (active) setApplicationsLoading(false);
+    });
     return () => { active = false; };
-  }, [landId]));
+  }, [landId, sectorId]));
 
   const sector = land?.sectors.find((item) => item.id === sectorId);
+  const lastSprayed = applications.find((application) => application.chemicalType === 'Pesticide');
   const statusAvailable = Boolean(sector?.status?.trim());
   const pluckingStatus = getPluckingStatus(sector);
   const plantAge = sector?.plantAge ? `${sector.plantAge} years` : '—';
@@ -77,7 +93,11 @@ export default function FarmerSectorDetailsScreen() {
                 <View style={[styles.statusCard, statusAvailable && styles.statusAvailableCard]}>
                   <View style={styles.statusCopy}>
                     <ThemedText type="smallBold" style={[styles.statusTitle, statusAvailable && styles.statusAvailableTitle]}>{pluckingStatus}</ThemedText>
-                    <ThemedText type="small" style={styles.statusSubtitle}>Last sprayed: No records available</ThemedText>
+                    <ThemedText type="small" style={styles.statusSubtitle}>
+                      {applicationsLoading
+                        ? 'Last sprayed: Loading...'
+                        : `Last sprayed: ${lastSprayed ? formatDate(lastSprayed.applicationDate) : applicationsError ? 'Could not load records' : 'No records available'}`}
+                    </ThemedText>
                   </View>
                   <View style={[styles.statusBadge, statusAvailable && styles.statusAvailableBadge]}>
                     <ThemedText type="smallBold" style={[styles.statusBadgeText, statusAvailable && styles.statusAvailableBadgeText]}>
@@ -89,16 +109,36 @@ export default function FarmerSectorDetailsScreen() {
                 <View style={styles.statsCard}>
                   <DetailValue label="Tea variety" value={sector.teaVariety || '—'} />
                   <DetailValue label="Plant age" value={plantAge} />
-                  <DetailValue label="Applications (12 months)" value="—" />
+                  <DetailValue label="Applications (12 months)" value={String(countApplicationsThisYear(applications))} />
                 </View>
 
                 <View style={styles.sectionHeading}>
                   <ThemedText type="smallBold" style={styles.sectionTitle}>RECENT APPLICATIONS</ThemedText>
                 </View>
-                <View style={styles.emptyApplications}>
-                  <MaterialCommunityIcons name="flask-outline" size={21} color="#5D8B6D" />
-                  <ThemedText type="small" style={styles.emptyText}>No agrochemical applications recorded for this sector.</ThemedText>
-                </View>
+                {applicationsLoading && <ThemedText type="small" style={styles.message}>Loading sector applications...</ThemedText>}
+                {!!applicationsError && <ThemedText type="small" style={styles.error}>{applicationsError}</ThemedText>}
+                {!applicationsLoading && !applicationsError && applications.length === 0 && (
+                  <View style={styles.emptyApplications}>
+                    <MaterialCommunityIcons name="flask-outline" size={21} color="#5D8B6D" />
+                    <ThemedText type="small" style={styles.emptyText}>No agrochemical applications recorded for this sector.</ThemedText>
+                  </View>
+                )}
+                {applications.map((application) => (
+                  <View key={application.id} style={styles.applicationCard}>
+                    <View style={styles.applicationHeader}>
+                      <ThemedText type="smallBold" style={styles.applicationTitle}>
+                        {application.productName}
+                      </ThemedText>
+                      <ThemedText type="smallBold" style={styles.applicationStatus}>
+                        {application.status === 'pending' ? 'Pending' : application.status === 'verified' ? 'Verified' : 'Rejected'}
+                      </ThemedText>
+                    </View>
+                    <ThemedText type="small" style={styles.applicationMeta}>
+                      {application.chemicalType} · {application.quantity} {application.unit} · {formatDate(application.applicationDate)}
+                    </ThemedText>
+                    <ThemedText type="small" style={styles.applicationMeta}>Reason: {application.reason}</ThemedText>
+                  </View>
+                ))}
               </>
             )}
           </ScrollView>
@@ -124,6 +164,22 @@ export default function FarmerSectorDetailsScreen() {
 function getPluckingStatus(sector?: TeaLandSector) {
   if (!sector?.status) return 'Status unavailable';
   return sector.status;
+}
+
+function formatDate(value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (!year || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return value;
+  }
+  return `${day} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]} ${year}`;
+}
+
+function countApplicationsThisYear(applications: AgrochemicalApplication[]) {
+  const cutoff = new Date();
+  cutoff.setFullYear(cutoff.getFullYear() - 1);
+  const cutoffDate = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
+  return applications.filter((application) => application.applicationDate >= cutoffDate).length;
 }
 
 function DetailValue({ label, value }: { label: string; value: string }) {
@@ -165,6 +221,11 @@ const styles = StyleSheet.create({
   sectionTitle: { color: '#71867A', fontSize: 8 },
   emptyApplications: { minHeight: 62, borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', padding: 12, flexDirection: 'row', alignItems: 'center', gap: 9 },
   emptyText: { flex: 1, color: '#61786A', fontSize: 9, lineHeight: 14 },
+  applicationCard: { borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', padding: 11, marginBottom: 8, gap: 5 },
+  applicationHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  applicationTitle: { color: '#263F32', fontSize: 10, flex: 1 },
+  applicationStatus: { color: '#6A6410', fontSize: 8, backgroundColor: '#FFF2C6', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3, overflow: 'hidden' },
+  applicationMeta: { color: '#61786A', fontSize: 9 },
   message: { color: '#61786A', fontSize: 10, textAlign: 'center', marginTop: 24 },
   error: { color: '#B42318', fontSize: 10, textAlign: 'center', marginTop: 24 },
   footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },

@@ -14,6 +14,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import {
+  createAgrochemicalApplication,
+  getMyAgrochemicalApplications,
+  type AgrochemicalApplication,
+} from '@/services/agrochemical-api';
 import { getMyTeaLands, type TeaLand, type TeaLandSector } from '@/services/tea-land-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -29,6 +34,11 @@ type ApprovedChemical = {
 const green = '#087A38';
 const paleGreen = '#E9F8EC';
 const fertilizerProducts = ['GreenGrow Fertilizer', 'RootBoost Fertilizer'];
+const applicationStatusLabels = {
+  pending: 'Pending Review',
+  verified: 'Verified',
+  rejected: 'Rejected',
+} as const;
 const approvedPesticides: ApprovedChemical[] = [
   { name: 'Brunolium/Tar Acids', type: 'Pesticide', ingredient: 'Brunolium/Tar Acids', waiting: 'As directed', icon: 'flask-round-bottom' },
   { name: 'Calcium hydroxide', type: 'Pesticide', ingredient: 'Calcium hydroxide', waiting: 'As directed', icon: 'flask-round-bottom' },
@@ -64,10 +74,26 @@ export default function FarmerAgrochemicalsScreen() {
   const [product, setProduct] = useState('GreenGrow Fertilizer');
   const [quantity, setQuantity] = useState('5');
   const [unit, setUnit] = useState('kg');
-  const [date, setDate] = useState('19 Sep 2026');
+  const [date, setDate] = useState(getLocalDateString);
   const [time, setTime] = useState('Morning');
   const [reason, setReason] = useState('Pest or Insects');
   const [submitted, setSubmitted] = useState(false);
+  const [recordId, setRecordId] = useState('');
+  const [applications, setApplications] = useState<AgrochemicalApplication[]>([]);
+  const [applicationsError, setApplicationsError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getMyAgrochemicalApplications().then((items) => {
+      if (active) {
+        setApplications(items);
+        setApplicationsError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setApplicationsError(error instanceof Error ? error.message : 'Could not load agrochemical applications.');
+    });
+    return () => { active = false; };
+  }, []);
 
   if (showHistory) {
     return <ApplicationHistory onBack={() => setShowHistory(false)} />;
@@ -97,10 +123,16 @@ export default function FarmerAgrochemicalsScreen() {
         setTime={setTime}
         reason={reason}
         setReason={setReason}
+        recordId={recordId}
         onBack={() => setStep(step === 0 ? null : ((step - 1) as Step))}
-        onNext={() => step === 6 ? setSubmitted(true) : setStep((step + 1) as Step)}
+        onNext={() => setStep((step + 1) as Step)}
         submitted={submitted}
-        onClose={() => { setSubmitted(false); setStep(null); }}
+        onSave={(application) => {
+          setApplications((current) => [application, ...current]);
+          setRecordId(application.id);
+          setSubmitted(true);
+        }}
+        onClose={() => { setSubmitted(false); setRecordId(''); setStep(null); }}
       />
     );
   }
@@ -113,11 +145,12 @@ export default function FarmerAgrochemicalsScreen() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Header title="Agrochemical Overview" />
           <View style={styles.statsGrid}>
-            <Stat icon="flask-outline" label="Total Applications" value="5" />
-            <Stat icon="calendar-month-outline" label="This Month's Applications" value="2" />
-            <Stat icon="clock-outline" label="Pending Verification" value="1" />
+            <Stat icon="flask-outline" label="Total Applications" value={String(applications.length)} />
+            <Stat icon="calendar-month-outline" label="This Month's Applications" value={String(countApplicationsThisMonth(applications))} />
+            <Stat icon="clock-outline" label="Pending Verification" value={String(applications.filter((application) => application.status === 'pending').length)} />
             <Stat icon="alert-circle" label="Compliance Alerts" value="0" alert />
           </View>
+          {!!applicationsError && <ThemedText type="small" style={styles.flowError}>{applicationsError}</ThemedText>}
           <ActionButton icon="plus-circle" label="Record Agrochemical Usage" primary onPress={() => setStep(0)} />
           <ActionButton icon="file-document-outline" label="View Application History" onPress={() => setShowHistory(true)} />
           <ActionButton icon="sprout-outline" label="View Approved Agrochemicals" onPress={() => setShowApproved(true)} />
@@ -136,6 +169,22 @@ export default function FarmerAgrochemicalsScreen() {
 }
 
 function ApplicationHistory({ onBack }: { onBack: () => void }) {
+  const [applications, setApplications] = useState<AgrochemicalApplication[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    getMyAgrochemicalApplications().then((items) => {
+      if (active) setApplications(items);
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'Could not load application history.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
   return (
     <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
       <StatusBar style="dark" />
@@ -149,24 +198,22 @@ function ApplicationHistory({ onBack }: { onBack: () => void }) {
             <HistoryFilter label="Chemical Type" value="All Types" />
             <HistoryFilter label="Status" value="All Status" />
           </View>
-          <ApplicationCard
-            title="Pesticide Application"
-            land="Green Valley Tea Land"
-            product="Product A"
-            quantity="2 L"
-            date="12 Sep 2026"
-            status="Verified"
-            statusStyle={styles.verifiedBadge}
-          />
-          <ApplicationCard
-            title="Fertilizer Application"
-            land="Hilltop Tea Land"
-            product="Product B"
-            quantity="5 kg"
-            date="05 Sep 2026"
-            status="Pending"
-            statusStyle={styles.pendingBadge}
-          />
+          {loading && <ThemedText type="small" style={styles.flowMessage}>Loading application history...</ThemedText>}
+          {!!error && <ThemedText type="small" style={styles.flowError}>{error}</ThemedText>}
+          {!loading && !error && applications.length === 0 && (
+            <ThemedText type="small" style={styles.flowMessage}>No agrochemical applications have been recorded yet.</ThemedText>
+          )}
+          {applications.map((application) => (
+            <ApplicationCard
+              key={application.id}
+              title={`${application.chemicalType} Application`}
+              land={application.landName}
+              product={application.productName}
+              quantity={`${application.quantity} ${application.unit}`}
+              date={formatApplicationDate(application.applicationDate)}
+              status={applicationStatusLabels[application.status]}
+            />
+          ))}
         </ScrollView>
       </SafeAreaView>
     </ImageBackground>
@@ -243,10 +290,16 @@ function HistoryFilter({ label, value, icon }: { label: string; value: string; i
 }
 
 function ApplicationCard({
-  title, land, product, quantity, date, status, statusStyle,
+  title, land, product, quantity, date, status,
 }: {
-  title: string; land: string; product: string; quantity: string; date: string; status: string; statusStyle: object;
+  title: string; land: string; product: string; quantity: string; date: string; status: string;
 }) {
+  const statusStyle = status === 'Verified'
+    ? styles.verifiedBadge
+    : status === 'Rejected'
+      ? styles.rejectedBadge
+      : styles.pendingBadge;
+
   return (
     <View style={styles.applicationCard}>
       <View style={styles.applicationTop}>
@@ -304,18 +357,21 @@ function ActionButton({ icon, label, primary, onPress }: { icon: IconName; label
 }
 
 function RecordFlow({
-  step, initialLandId, initialSectorId, chemicalType, setChemicalType, product, setProduct, quantity, setQuantity, unit, setUnit, date, setDate, time, setTime, reason, setReason, onBack, onNext, submitted, onClose,
+  step, initialLandId, initialSectorId, chemicalType, setChemicalType, product, setProduct, quantity, setQuantity, unit, setUnit, date, setDate, time, setTime, reason, setReason, recordId, onBack, onNext, submitted, onSave, onClose,
 }: {
   step: Step; initialLandId: string; initialSectorId: string; chemicalType: 'Fertilizer' | 'Pesticide'; setChemicalType: (value: 'Fertilizer' | 'Pesticide') => void;
   product: string; setProduct: (value: string) => void; quantity: string; setQuantity: (value: string) => void; unit: string; setUnit: (value: string) => void;
   date: string; setDate: (value: string) => void; time: string; setTime: (value: string) => void; reason: string; setReason: (value: string) => void;
-  onBack: () => void; onNext: () => void; submitted: boolean; onClose: () => void;
+  recordId: string;
+  onBack: () => void; onNext: () => void; submitted: boolean; onSave: (application: AgrochemicalApplication) => void; onClose: () => void;
 }) {
   const [teaLands, setTeaLands] = useState<TeaLand[]>([]);
   const [selectedLandId, setSelectedLandId] = useState(initialLandId);
   const [selectedSectorIds, setSelectedSectorIds] = useState<string[]>(initialSectorId ? [initialSectorId] : []);
   const [landsLoading, setLandsLoading] = useState(true);
   const [landsError, setLandsError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -337,6 +393,40 @@ function RecordFlow({
   const selectedSectors = selectedLand?.sectors.filter((sector) => selectedSectorIds.includes(sector.id)) ?? [];
   const selectedArea = selectedSectors.reduce((total, sector) => total + sector.area, 0);
 
+  const saveApplication = async () => {
+    if (!selectedLand || selectedSectors.length === 0) {
+      setSubmitError('Select a tea land and at least one sector before submitting.');
+      return;
+    }
+
+    const amount = Number(quantity);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setSubmitError('Enter an amount greater than zero.');
+      return;
+    }
+
+    setSaving(true);
+    setSubmitError('');
+    try {
+      const application = await createAgrochemicalApplication({
+        landId: selectedLand.id,
+        sectorIds: selectedSectors.map((sector) => sector.id),
+        chemicalType,
+        productName: product,
+        quantity: amount,
+        unit,
+        applicationDate: date,
+        timeOfDay: time,
+        reason,
+      });
+      onSave(application);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Could not save this application. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const toggleSector = (sector: TeaLandSector) => {
     if (isLockedSector(sector)) return;
     setSelectedSectorIds((current) => current.includes(sector.id)
@@ -351,7 +441,33 @@ function RecordFlow({
   };
 
   if (submitted) {
-    return <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}><StatusBar style="dark" /><View pointerEvents="none" style={styles.backgroundOverlay} /><SafeAreaView style={styles.success}><MaterialCommunityIcons name="check-circle" size={78} color={green} /><ThemedText type="subtitle" style={styles.successTitle}>Record Saved!</ThemedText><ThemedText type="small" style={styles.successText}>Your application has been saved successfully.</ThemedText><View style={styles.referenceCard}><ThemedText type="small" style={styles.muted}>Record Reference</ThemedText><ThemedText type="smallBold" style={styles.referenceText}>AGR-000124</ThemedText><MaterialCommunityIcons name="content-copy" size={18} color={green} /></View><View style={styles.waitingCard}><MaterialCommunityIcons name="clock-outline" size={20} color="#6D8C00" /><View><ThemedText type="smallBold" style={styles.waitingTitle}>Waiting for Review</ThemedText><ThemedText type="small" style={styles.muted}>Your record will be checked soon.</ThemedText></View></View><Pressable onPress={onClose} style={styles.primaryButton}><MaterialCommunityIcons name="home" size={18} color="#FFF" /><ThemedText type="smallBold" style={styles.primaryButtonText}>Back to Home</ThemedText></Pressable></SafeAreaView></ImageBackground>;
+    return (
+      <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
+        <StatusBar style="dark" />
+        <View pointerEvents="none" style={styles.backgroundOverlay} />
+        <SafeAreaView style={styles.success}>
+          <MaterialCommunityIcons name="check-circle" size={78} color={green} />
+          <ThemedText type="subtitle" style={styles.successTitle}>Record Saved!</ThemedText>
+          <ThemedText type="small" style={styles.successText}>Your application has been saved successfully.</ThemedText>
+          <View style={styles.referenceCard}>
+            <ThemedText type="small" style={styles.muted}>Record Reference</ThemedText>
+            <ThemedText type="smallBold" style={styles.referenceText}>AGR-{recordId.toUpperCase()}</ThemedText>
+            <MaterialCommunityIcons name="content-copy" size={18} color={green} />
+          </View>
+          <View style={styles.waitingCard}>
+            <MaterialCommunityIcons name="clock-outline" size={20} color="#6D8C00" />
+            <View>
+              <ThemedText type="smallBold" style={styles.waitingTitle}>Waiting for Review</ThemedText>
+              <ThemedText type="small" style={styles.muted}>Your record will be checked soon.</ThemedText>
+            </View>
+          </View>
+          <Pressable onPress={onClose} style={styles.primaryButton}>
+            <MaterialCommunityIcons name="home" size={18} color="#FFF" />
+            <ThemedText type="smallBold" style={styles.primaryButtonText}>Back to Home</ThemedText>
+          </Pressable>
+        </SafeAreaView>
+      </ImageBackground>
+    );
   }
 
   const titles: Record<Step, string> = {
@@ -406,12 +522,13 @@ function RecordFlow({
           {step === 6 && selectedLand && <ReviewStep land={selectedLand} sectors={selectedSectors} chemicalType={chemicalType} product={product} quantity={quantity} unit={unit} date={date} time={time} reason={reason} />}
           <Pressable
             accessibilityRole="button"
-            disabled={!canContinue}
-            onPress={onNext}
-            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, !canContinue && styles.disabledButton]}>
-            <ThemedText type="smallBold" style={styles.primaryButtonText}>{step === 6 ? 'Submit Record' : step === 1 ? 'Continue' : 'Next'}</ThemedText>
+            disabled={!canContinue || (step === 6 && saving)}
+            onPress={step === 6 ? saveApplication : onNext}
+            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, (!canContinue || (step === 6 && saving)) && styles.disabledButton]}>
+            <ThemedText type="smallBold" style={styles.primaryButtonText}>{step === 6 ? saving ? 'Saving...' : 'Submit Record' : step === 1 ? 'Continue' : 'Next'}</ThemedText>
             <MaterialCommunityIcons name={step === 6 ? 'send' : 'arrow-right'} size={20} color="#FFF" />
           </Pressable>
+          {!!submitError && <ThemedText type="small" style={styles.flowError}>{submitError}</ThemedText>}
           {step > 0 && <Pressable onPress={onBack} style={styles.backLink}><ThemedText type="small" style={styles.backLinkText}>Back</ThemedText></Pressable>}
         </ScrollView>
       </SafeAreaView>
@@ -538,7 +655,31 @@ function QuantityStep({ quantity, setQuantity, unit, setUnit }: { quantity: stri
 }
 
 function DateStep({ date, setDate, time, setTime }: { date: string; setDate: (value: string) => void; time: string; setTime: (value: string) => void }) {
-  return <View style={styles.stepBody}><ThemedText type="smallBold" style={styles.fieldLabel}>Choose an application date</ThemedText>{['Today', 'Yesterday', 'Choose Date'].map((item) => <Pressable key={item} onPress={() => setDate(item === 'Today' ? 'Today' : item === 'Yesterday' ? '18 Sep 2026' : date)} style={[styles.choiceRow, (item === 'Today' && date === 'Today') && styles.choiceRowActive]}><MaterialCommunityIcons name="calendar-month-outline" size={19} color={date === 'Today' && item === 'Today' ? '#FFF' : green} /><ThemedText type="smallBold" style={date === 'Today' && item === 'Today' ? styles.segmentTextActive : styles.muted}>{item}</ThemedText></Pressable>)}<ThemedText type="smallBold" style={styles.fieldLabel}>Time of day (optional)</ThemedText><View style={styles.timeRow}>{['Morning', 'Afternoon', 'Evening'].map((item) => <Pressable key={item} onPress={() => setTime(item)} style={[styles.timeButton, time === item && styles.segmentActive]}><MaterialCommunityIcons name={item === 'Morning' ? 'weather-sunny' : item === 'Afternoon' ? 'white-balance-sunny' : 'weather-night'} size={17} color={time === item ? '#FFF' : green} /><ThemedText type="smallBold" style={time === item ? styles.segmentTextActive : styles.muted}>{item}</ThemedText></Pressable>)}</View></View>;
+  const dateOptions = [
+    { label: 'Today', value: getDateDaysAgo(0) },
+    { label: 'Yesterday', value: getDateDaysAgo(1) },
+  ];
+  return (
+    <View style={styles.stepBody}>
+      <ThemedText type="smallBold" style={styles.fieldLabel}>Choose an application date</ThemedText>
+      {dateOptions.map(({ label, value }) => (
+        <Pressable key={label} onPress={() => setDate(value)} style={[styles.choiceRow, date === value && styles.choiceRowActive]}>
+          <MaterialCommunityIcons name="calendar-month-outline" size={19} color={date === value ? '#FFF' : green} />
+          <ThemedText type="smallBold" style={date === value ? styles.segmentTextActive : styles.muted}>{label}</ThemedText>
+        </Pressable>
+      ))}
+      <Field label="Or enter date (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+      <ThemedText type="smallBold" style={styles.fieldLabel}>Time of day</ThemedText>
+      <View style={styles.timeRow}>
+        {['Morning', 'Afternoon', 'Evening'].map((item) => (
+          <Pressable key={item} onPress={() => setTime(item)} style={[styles.timeButton, time === item && styles.segmentActive]}>
+            <MaterialCommunityIcons name={item === 'Morning' ? 'weather-sunny' : item === 'Afternoon' ? 'white-balance-sunny' : 'weather-night'} size={17} color={time === item ? '#FFF' : green} />
+            <ThemedText type="smallBold" style={time === item ? styles.segmentTextActive : styles.muted}>{item}</ThemedText>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 function DetailsStep({ reason, setReason }: { reason: string; setReason: (value: string) => void }) {
@@ -570,6 +711,31 @@ function BottomNav({ active }: { active: string }) {
     ['account-outline', 'Profile', () => router.push('/farmer-profile')],
   ];
   return <View style={styles.bottomNav}>{items.map(([icon, label, onPress]) => <Pressable key={label} onPress={onPress} style={styles.navItem}><MaterialCommunityIcons name={icon} size={21} color={label === active ? green : '#58776A'} /><ThemedText type="small" style={[styles.navLabel, label === active && styles.navLabelActive]}>{label}</ThemedText></Pressable>)}</View>;
+}
+
+function getLocalDateString() {
+  return getDateDaysAgo(0);
+}
+
+function getDateDaysAgo(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function formatApplicationDate(value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (!year || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return value;
+  }
+  return `${String(day).padStart(2, '0')} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]} ${year}`;
+}
+
+function countApplicationsThisMonth(applications: AgrochemicalApplication[]) {
+  const now = new Date();
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return applications.filter((application) => application.applicationDate.startsWith(currentMonth)).length;
 }
 
 const styles = StyleSheet.create({
@@ -705,6 +871,7 @@ const styles = StyleSheet.create({
   applicationStatus: { borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
   verifiedBadge: { color: '#147A2D', backgroundColor: '#BDF4B8' },
   pendingBadge: { color: '#8A6500', backgroundColor: '#FFE68A' },
+  rejectedBadge: { color: '#B42318', backgroundColor: '#FEE4E2' },
   applicationActions: { flexDirection: 'row', gap: 10, marginTop: 10 },
   historyAction: { flex: 1, minHeight: 32, borderWidth: 1, borderColor: '#BCE6C5', borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4FFF5' },
   historyActionText: { color: '#2E7950', fontSize: 11 },

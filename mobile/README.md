@@ -48,9 +48,16 @@ copy .env.example .env
 npm start
 ```
 
-Set a valid MongoDB connection string in `backend/.env` before starting the
-server. The API health check is available at
+Set `DATABASE_URL` to a PostgreSQL/Supabase connection string and configure
+`JWT_SECRET` in `backend/.env` before starting the server. The backend creates
+the tables from its schema on startup. The API health check is available at
 `http://localhost:5000/api/health` on the computer running the backend.
+
+Farmer agrochemical records are saved with `POST /api/agrochemical-applications`.
+The authenticated request includes the land ID, selected sector IDs, product,
+quantity, application date (`YYYY-MM-DD`), time of day, and reason. Use
+`GET /api/agrochemical-applications/mine` for the farmer's history, or pass a
+`sectorId` query parameter to load records for one sector.
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 

@@ -33,3 +33,30 @@ CREATE TABLE IF NOT EXISTS tea_land_sectors (
 
 CREATE INDEX IF NOT EXISTS tea_land_sectors_land_id_idx
   ON tea_land_sectors (tea_land_id, created_at);
+
+CREATE TABLE IF NOT EXISTS agrochemical_applications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  farmer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tea_land_id UUID NOT NULL REFERENCES tea_lands(id) ON DELETE CASCADE,
+  chemical_type TEXT NOT NULL CHECK (chemical_type IN ('Fertilizer', 'Pesticide')),
+  product_name TEXT NOT NULL,
+  quantity NUMERIC(12, 3) NOT NULL CHECK (quantity > 0),
+  unit TEXT NOT NULL CHECK (unit IN ('kg', 'L', 'g', 'ml', 'packs')),
+  application_date DATE NOT NULL,
+  time_of_day TEXT NOT NULL CHECK (time_of_day IN ('Morning', 'Afternoon', 'Evening')),
+  reason TEXT NOT NULL CHECK (reason IN ('Pest or Insects', 'Plant Disease', 'Weeds', 'Help Plants Grow', 'Other')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS agrochemical_applications_farmer_date_idx
+  ON agrochemical_applications (farmer_id, application_date DESC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS agrochemical_application_sectors (
+  application_id UUID NOT NULL REFERENCES agrochemical_applications(id) ON DELETE CASCADE,
+  sector_id UUID NOT NULL REFERENCES tea_land_sectors(id) ON DELETE CASCADE,
+  PRIMARY KEY (application_id, sector_id)
+);
+
+CREATE INDEX IF NOT EXISTS agrochemical_application_sectors_sector_id_idx
+  ON agrochemical_application_sectors (sector_id, application_id);
