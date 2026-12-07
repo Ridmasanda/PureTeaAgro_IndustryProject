@@ -12,6 +12,8 @@ import { getMyTeaLands, type TeaLand, type TeaLandSector } from '@/services/tea-
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Eligibility = 'Ready' | 'Waiting' | 'Fallow' | 'Unknown';
 
+const DEFAULT_WAITING_PERIOD_DAYS = 15;
+
 export default function FarmerHarvestEligibilityScreen() {
   const [lands, setLands] = useState<TeaLand[]>([]);
   const [applications, setApplications] = useState<AgrochemicalApplication[]>([]);
@@ -54,6 +56,17 @@ export default function FarmerHarvestEligibilityScreen() {
 
   const selectedLand = lands.find((land) => land.id === selectedLandId);
   const selectedSector = selectedLand?.sectors.find((sector) => sector.id === selectedSectorId);
+  const selectedApplications = selectedLand && selectedSector
+    ? applications.filter((application) =>
+      application.landId === selectedLand.id
+      && application.sectors.some((sector) => sector.id === selectedSector.id))
+    : [];
+  const latestApplication = selectedApplications.slice().sort((first, second) =>
+    second.applicationDate.localeCompare(first.applicationDate))[0];
+  const currentDate = new Date();
+  const pluckDate = selectedSector
+    ? getPluckDate(selectedSector, latestApplication, currentDate)
+    : null;
   const goBack = () => {
     if (selectedSectorId) setSelectedSectorId('');
     else if (selectedLandId) setSelectedLandId('');
@@ -133,17 +146,11 @@ export default function FarmerHarvestEligibilityScreen() {
                 />
                 <SectorEligibility
                   sector={selectedSector}
-                  applications={applications.filter((application) =>
-                    application.landId === selectedLand.id
-                    && application.sectors.some((sector) => sector.id === selectedSector.id))}
+                  latestApplication={latestApplication}
+                  pluckDate={pluckDate}
                   loadingApplications={loadingApplications}
                 />
-                <EligibilityCalendar
-                  status={getEligibility(selectedSector)}
-                  applications={applications.filter((application) =>
-                    application.landId === selectedLand.id
-                    && application.sectors.some((sector) => sector.id === selectedSector.id))}
-                />
+                <EligibilityCalendar pluckDate={pluckDate} />
               </>
             )}
           </ScrollView>
@@ -160,7 +167,9 @@ export default function FarmerHarvestEligibilityScreen() {
                   pressed && styles.pressed,
                 ]}>
                 <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                  {getEligibility(selectedSector) === 'Waiting' ? 'Plucking is not available yet' : 'Record Plucking'}
+                  {getEligibility(selectedSector) === 'Waiting'
+                    ? pluckDate ? `Plucking locked until ${formatShortDate(pluckDate)}` : 'Plucking is not available yet'
+                    : 'Record Plucking'}
                 </ThemedText>
               </Pressable>
               <Pressable
@@ -316,15 +325,18 @@ function SectorCard({ sector, onPress }: { sector: TeaLandSector; onPress: () =>
 }
 
 function SectorEligibility({
-  sector, applications, loadingApplications,
+  sector, latestApplication, pluckDate, loadingApplications,
 }: {
   sector: TeaLandSector;
-  applications: AgrochemicalApplication[];
+  latestApplication?: AgrochemicalApplication;
+  pluckDate: string | null;
   loadingApplications: boolean;
 }) {
   const status = getEligibility(sector);
-  const latestApplication = applications.slice().sort((first, second) =>
-    second.applicationDate.localeCompare(first.applicationDate))[0];
+  const sprayAgainDate = pluckDate ? addDaysToDate(pluckDate, -1) : null;
+  const waitingPeriodDays = latestApplication
+    ? getWaitingPeriodDays(sector.status, latestApplication.applicationDate)
+    : null;
 
   return (
     <>
@@ -333,20 +345,28 @@ function SectorEligibility({
           {status === 'Ready' ? 'ELIGIBLE' : status === 'Waiting' ? getWaitingTitle(sector.status) : statusLabel(status).toUpperCase()}
         </ThemedText>
         <ThemedText type="small" style={styles.eligibilitySubtitle}>
-          {status === 'Ready' ? 'You can pluck this sector now' : statusText(status, sector.status)}
+          {status === 'Ready'
+            ? `You can pluck ${sector.name} now`
+            : status === 'Waiting'
+              ? `Do not pluck ${sector.name} yet`
+              : statusText(status, sector.status)}
         </ThemedText>
       </View>
 
       <View style={styles.dateRow}>
         <DateCard
-          title="Last application"
-          value={loadingApplications ? 'Loading...' : latestApplication ? formatDate(latestApplication.applicationDate) : 'No record'}
+          title="Pluck from"
+          value={loadingApplications ? 'Loading...' : pluckDate ? formatDate(pluckDate) : 'No record'}
         />
-        <DateCard title="Sector status" value={statusLabel(status)} />
+        <DateCard
+          title="Spray again from"
+          value={loadingApplications ? 'Loading...' : sprayAgainDate ? formatDate(sprayAgainDate) : 'No record'}
+        />
       </View>
       {latestApplication && (
         <ThemedText type="small" style={styles.lastApplication}>
-          Last application: {latestApplication.productName} · {latestApplication.chemicalType}
+          Last application: {latestApplication.productName} · {formatDate(latestApplication.applicationDate)}
+          {waitingPeriodDays ? ` · waiting period ${waitingPeriodDays} days` : ''}
         </ThemedText>
       )}
     </>
@@ -363,10 +383,9 @@ function DateCard({ title, value }: { title: string; value: string }) {
 }
 
 function EligibilityCalendar({
-  status, applications,
+  pluckDate,
 }: {
-  status: Eligibility;
-  applications: AgrochemicalApplication[];
+  pluckDate: string | null;
 }) {
   const today = new Date();
   const year = today.getFullYear();
@@ -379,11 +398,6 @@ function EligibilityCalendar({
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
   ];
   while (cells.length % 7 !== 0) cells.push(null);
-  const applicationDays = new Set(
-    applications
-      .filter((application) => application.applicationDate.startsWith(`${year}-${String(monthIndex + 1).padStart(2, '0')}-`))
-      .map((application) => Number(application.applicationDate.slice(-2))),
-  );
 
   return (
     <View style={styles.calendarCard}>
@@ -400,19 +414,23 @@ function EligibilityCalendar({
         <View key={weekIndex} style={styles.weekRow}>
           {cells.slice(weekIndex * 7, weekIndex * 7 + 7).map((day, dayIndex) => {
             const isToday = day === today.getDate();
-            const isApplicationDay = day !== null && applicationDays.has(day);
+            const date = day === null
+              ? null
+              : `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const canPluck = date !== null && pluckDate !== null ? date >= pluckDate : null;
             return (
               <View key={`${weekIndex}-${dayIndex}`} style={styles.dayCell}>
                 {day !== null && (
-                  <View style={[styles.dayNumber, isToday && status === 'Ready' && styles.selectedDay]}>
-                    <ThemedText type={isToday && status === 'Ready' ? 'smallBold' : 'small'} style={[
+                  <View style={[styles.dayNumber, isToday && styles.selectedDay]}>
+                    <ThemedText type={isToday ? 'smallBold' : 'small'} style={[
                       styles.day,
-                      isToday && status === 'Ready' && styles.selectedDayText,
-                      isApplicationDay && styles.applicationDay,
+                      isToday && styles.selectedDayText,
                     ]}>{day}</ThemedText>
                   </View>
                 )}
-                {isApplicationDay && <View style={styles.applicationDot} />}
+                {canPluck !== null && (
+                  <View style={[styles.calendarDot, canPluck ? styles.canPluckDot : styles.cannotPluckDot]} />
+                )}
               </View>
             );
           })}
@@ -420,7 +438,7 @@ function EligibilityCalendar({
       ))}
       <View style={styles.legend}>
         <LegendDot color="#159447" label="Can pluck" />
-        <LegendDot color="#E43C2F" label="Application" />
+        <LegendDot color="#E43C2F" label="Cannot pluck" />
       </View>
     </View>
   );
@@ -510,11 +528,71 @@ function getWaitingTitle(sourceStatus?: string) {
   return days ? `WAIT ${days} DAYS` : 'WAITING';
 }
 
+function getPluckDate(
+  sector: TeaLandSector,
+  latestApplication: AgrochemicalApplication | undefined,
+  today: Date,
+) {
+  const eligibility = getEligibility(sector);
+  if (eligibility !== 'Ready' && eligibility !== 'Waiting') return null;
+
+  const remainingDays = getWaitingDaysRemaining(sector.status);
+  if (eligibility === 'Waiting' && remainingDays !== null) {
+    return addDaysToDate(toLocalDateString(today), remainingDays);
+  }
+  if (!latestApplication) return null;
+
+  return addDaysToDate(
+    latestApplication.applicationDate,
+    getWaitingPeriodDays(sector.status, latestApplication.applicationDate),
+  );
+}
+
+function getWaitingDaysRemaining(status?: string) {
+  if (!status || /waiting\s+period/i.test(status) || !/wait|lock|restrict/i.test(status)) return null;
+  const days = status.match(/(\d+)\s*days?/i)?.[1];
+  return days ? Number(days) : null;
+}
+
+function getWaitingPeriodDays(status?: string, applicationDate?: string) {
+  const configuredPeriod = status?.match(/waiting\s+period(?:\s+of)?\s*:?\s*(\d+)\s*days?/i)?.[1];
+  if (configuredPeriod) return Number(configuredPeriod);
+
+  const remainingDays = getWaitingDaysRemaining(status);
+  if (remainingDays !== null && applicationDate) {
+    return Math.max(0, daysBetween(applicationDate, toLocalDateString(new Date())) + remainingDays);
+  }
+  return DEFAULT_WAITING_PERIOD_DAYS;
+}
+
+function addDaysToDate(value: string, days: number) {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (!year || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function daysBetween(start: string, end: string) {
+  const startDate = addDaysToDate(start, 0);
+  const endDate = addDaysToDate(end, 0);
+  if (!startDate || !endDate) return 0;
+  return (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000;
+}
+
+function toLocalDateString(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 function formatDate(value: string) {
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   if (!year || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return value;
   return `${String(day).padStart(2, '0')} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]} ${year}`;
+}
+
+function formatShortDate(value: string) {
+  return formatDate(value).replace(/ \d{4}$/, '');
 }
 
 const styles = StyleSheet.create({
@@ -591,8 +669,9 @@ const styles = StyleSheet.create({
   day: { color: '#47736D', fontSize: 8 },
   selectedDay: { backgroundColor: '#119448' },
   selectedDayText: { color: '#FFF' },
-  applicationDay: { color: '#D33B32' },
-  applicationDot: { position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: '#E43C2F', bottom: 0 },
+  calendarDot: { position: 'absolute', width: 4, height: 4, borderRadius: 2, bottom: 0 },
+  canPluckDot: { backgroundColor: '#159447' },
+  cannotPluckDot: { backgroundColor: '#E43C2F' },
   legend: { flexDirection: 'row', justifyContent: 'center', gap: 15, borderTopWidth: 1, borderTopColor: '#E4F1E7', paddingTop: 7, marginTop: 3 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendDot: { width: 6, height: 6, borderRadius: 4 },
