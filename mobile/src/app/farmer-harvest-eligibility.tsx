@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
-import { Alert, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -159,17 +159,30 @@ export default function FarmerHarvestEligibilityScreen() {
             <View style={styles.footer}>
               <Pressable
                 accessibilityRole="button"
-                disabled={getEligibility(selectedSector) !== 'Ready'}
-                onPress={() => Alert.alert('Record plucking', 'Plucking records are not available yet.')}
+                onPress={() => router.push({
+                  pathname: '/farmer-record-plucking',
+                  params: {
+                    landId: selectedLand.id,
+                    landName: selectedLand.landName,
+                    sectorId: selectedSector.id,
+                    sectorName: selectedSector.name,
+                    area: String(selectedSector.area),
+                    eligibility: getEligibility(selectedSector),
+                  },
+                })}
                 style={({ pressed }) => [
                   styles.primaryButton,
-                  getEligibility(selectedSector) !== 'Ready' && styles.disabledButton,
+                  getEligibility(selectedSector) !== 'Ready' && styles.reviewEligibilityButton,
                   pressed && styles.pressed,
                 ]}>
                 <ThemedText type="smallBold" style={styles.primaryButtonText}>
                   {getEligibility(selectedSector) === 'Waiting'
                     ? pluckDate ? `Plucking locked until ${formatShortDate(pluckDate)}` : 'Plucking is not available yet'
-                    : 'Record Plucking'}
+                    : getEligibility(selectedSector) === 'Fallow'
+                      ? 'Not available for plucking'
+                      : getEligibility(selectedSector) === 'Unknown'
+                        ? 'Eligibility status unavailable'
+                        : 'Record Plucking'}
                 </ThemedText>
               </Pressable>
               <Pressable
@@ -679,6 +692,7 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: 11, paddingTop: 5, paddingBottom: 7, gap: 5 },
   primaryButton: { minHeight: 37, borderRadius: 8, backgroundColor: '#12552F', alignItems: 'center', justifyContent: 'center' },
   disabledButton: { backgroundColor: '#9BAAA3' },
+  reviewEligibilityButton: { backgroundColor: '#8D6A00' },
   primaryButtonText: { color: '#FFF', fontSize: 9 },
   secondaryButton: { minHeight: 32, borderRadius: 8, borderWidth: 1, borderColor: '#8BB79B', backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
   secondaryButtonText: { color: '#12552F', fontSize: 8 },
