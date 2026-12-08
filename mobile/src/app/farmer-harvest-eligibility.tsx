@@ -7,19 +7,26 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { getMyAgrochemicalApplications, type AgrochemicalApplication } from '@/services/agrochemical-api';
+import { getMyHarvestEligibility } from '@/services/harvest-eligibility-api';
 import { getMyTeaLands, type TeaLand, type TeaLandSector } from '@/services/tea-land-api';
 
 type Eligibility = 'Ready' | 'Waiting' | 'Fallow' | 'Unknown';
-
-const DEFAULT_WAITING_PERIOD_DAYS = 15;
 
 export default function FarmerHarvestEligibilityScreen() {
   const [lands, setLands] = useState<TeaLand[]>([]);
   const [applications, setApplications] = useState<AgrochemicalApplication[]>([]);
   const [loadingLands, setLoadingLands] = useState(true);
   const [loadingApplications, setLoadingApplications] = useState(true);
+  const [loadingEligibility, setLoadingEligibility] = useState(true);
   const [landsError, setLandsError] = useState('');
   const [applicationsError, setApplicationsError] = useState('');
+  const [eligibilityError, setEligibilityError] = useState('');
+  const [eligibilityBySector, setEligibilityBySector] = useState<Record<string, {
+    status: Eligibility;
+    pluckDate: string | null;
+    sprayAgainDate: string | null;
+    waitingPeriodDays: number | null;
+  }>>({});
   const [selectedLandId, setSelectedLandId] = useState('');
   const [selectedSectorId, setSelectedSectorId] = useState('');
 
@@ -27,6 +34,8 @@ export default function FarmerHarvestEligibilityScreen() {
     let active = true;
     setLoadingLands(true);
     setLoadingApplications(true);
+    setLoadingEligibility(true);
+    setEligibilityBySector({});
 
     getMyTeaLands().then((items) => {
       if (active) {
@@ -50,10 +59,28 @@ export default function FarmerHarvestEligibilityScreen() {
       if (active) setLoadingApplications(false);
     });
 
+    getMyHarvestEligibility().then((items) => {
+      if (active) {
+        setEligibilityBySector(Object.fromEntries(items.map((item) => [item.sectorId, item])));
+        setEligibilityError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setEligibilityError(error instanceof Error ? error.message : 'Could not load harvest eligibility.');
+    }).finally(() => {
+      if (active) setLoadingEligibility(false);
+    });
+
     return () => { active = false; };
   }, []));
 
-  const selectedLand = lands.find((land) => land.id === selectedLandId);
+  const landsWithEligibility = lands.map((land) => ({
+    ...land,
+    sectors: land.sectors.map((sector) => ({
+      ...sector,
+      status: eligibilityBySector[sector.id]?.status ?? 'Unknown',
+    })),
+  }));
+  const selectedLand = landsWithEligibility.find((land) => land.id === selectedLandId);
   const selectedSector = selectedLand?.sectors.find((sector) => sector.id === selectedSectorId);
   const selectedApplications = selectedLand && selectedSector
     ? applications.filter((application) =>
@@ -62,10 +89,9 @@ export default function FarmerHarvestEligibilityScreen() {
     : [];
   const latestApplication = selectedApplications.slice().sort((first, second) =>
     second.applicationDate.localeCompare(first.applicationDate))[0];
-  const currentDate = new Date();
-  const pluckDate = selectedSector
-    ? getPluckDate(selectedSector, latestApplication, currentDate)
-    : null;
+  const selectedEligibility = selectedSector ? eligibilityBySector[selectedSector.id] : undefined;
+  const pluckDate = selectedEligibility?.pluckDate ?? null;
+  const sprayAgainDate = selectedEligibility?.sprayAgainDate ?? null;
   const goBack = () => {
     if (selectedSectorId) setSelectedSectorId('');
     else if (selectedLandId) setSelectedLandId('');
@@ -91,7 +117,7 @@ export default function FarmerHarvestEligibilityScreen() {
                     ? `${selectedSector.name} · ${selectedLand.landName}`
                     : selectedLand
                       ? `${selectedLand.landName} · ${selectedLand.sectors.length} sectors`
-                      : `All your lands · ${lands.length} lands, ${lands.reduce((total, land) => total + land.sectors.length, 0)} sectors`}
+                      : `All your lands · ${landsWithEligibility.length} lands, ${landsWithEligibility.reduce((total, land) => total + land.sectors.length, 0)} sectors`}
                 </ThemedText>
               </View>
               <View style={styles.leafBadge}><MaterialCommunityIcons name="leaf" size={17} color="#168B3E" /></View>
@@ -99,15 +125,16 @@ export default function FarmerHarvestEligibilityScreen() {
 
             {!!landsError && <ThemedText type="small" style={styles.error}>{landsError}</ThemedText>}
             {!!applicationsError && selectedSector && <ThemedText type="small" style={styles.error}>{applicationsError}</ThemedText>}
+            {!!eligibilityError && <ThemedText type="small" style={styles.error}>{eligibilityError}</ThemedText>}
 
             {!selectedLand && (
               <>
-                <OverviewCounts lands={lands} />
+                <OverviewCounts lands={landsWithEligibility} />
                 {loadingLands && <ThemedText type="small" style={styles.message}>Loading your tea lands...</ThemedText>}
                 {!loadingLands && !landsError && lands.length === 0 && (
                   <ThemedText type="small" style={styles.message}>No tea lands are registered to your account yet.</ThemedText>
                 )}
-                {lands.map((land) => (
+                {landsWithEligibility.map((land) => (
                   <LandCard key={land.id} land={land} onPress={() => setSelectedLandId(land.id)} />
                 ))}
                 <ThemedText type="small" style={styles.hint}>Tap a land to see its sectors and harvest dates.</ThemedText>
@@ -147,7 +174,10 @@ export default function FarmerHarvestEligibilityScreen() {
                   sector={selectedSector}
                   latestApplication={latestApplication}
                   pluckDate={pluckDate}
+                  sprayAgainDate={sprayAgainDate}
+                  waitingPeriodDays={selectedEligibility?.waitingPeriodDays ?? null}
                   loadingApplications={loadingApplications}
+                  loadingEligibility={loadingEligibility}
                 />
                 <EligibilityCalendar pluckDate={pluckDate} />
               </>
@@ -335,24 +365,23 @@ function SectorCard({ sector, onPress }: { sector: TeaLandSector; onPress: () =>
 }
 
 function SectorEligibility({
-  sector, latestApplication, pluckDate, loadingApplications,
+  sector, latestApplication, pluckDate, sprayAgainDate, waitingPeriodDays, loadingApplications, loadingEligibility,
 }: {
   sector: TeaLandSector;
   latestApplication?: AgrochemicalApplication;
   pluckDate: string | null;
+  sprayAgainDate: string | null;
+  waitingPeriodDays: number | null;
   loadingApplications: boolean;
+  loadingEligibility: boolean;
 }) {
   const status = getEligibility(sector);
-  const sprayAgainDate = pluckDate ? addDaysToDate(pluckDate, -1) : null;
-  const waitingPeriodDays = latestApplication
-    ? getWaitingPeriodDays(sector.status, latestApplication.applicationDate)
-    : null;
 
   return (
     <>
       <View style={[styles.eligibilityCard, status === 'Waiting' && styles.waitingEligibilityCard]}>
         <ThemedText type="smallBold" style={[styles.eligibilityTitle, status === 'Waiting' && styles.waitingTitle]}>
-          {status === 'Ready' ? 'ELIGIBLE' : status === 'Waiting' ? getWaitingTitle(sector.status) : statusLabel(status).toUpperCase()}
+          {status === 'Ready' ? 'ELIGIBLE' : status === 'Waiting' ? getWaitingTitle(sector.status, waitingPeriodDays) : statusLabel(status).toUpperCase()}
         </ThemedText>
         <ThemedText type="small" style={styles.eligibilitySubtitle}>
           {status === 'Ready'
@@ -366,11 +395,11 @@ function SectorEligibility({
       <View style={styles.dateRow}>
         <DateCard
           title="Pluck from"
-          value={loadingApplications ? 'Loading...' : pluckDate ? formatDate(pluckDate) : 'No record'}
+          value={loadingApplications || loadingEligibility ? 'Loading...' : pluckDate ? formatDate(pluckDate) : 'No record'}
         />
         <DateCard
           title="Spray again from"
-          value={loadingApplications ? 'Loading...' : sprayAgainDate ? formatDate(sprayAgainDate) : 'No record'}
+          value={loadingApplications || loadingEligibility ? 'Loading...' : sprayAgainDate ? formatDate(sprayAgainDate) : 'No record'}
         />
       </View>
       {latestApplication && (
@@ -512,65 +541,9 @@ function statusText(status: Eligibility, sourceStatus?: string) {
   return sourceStatus || 'Ready for plucking';
 }
 
-function getWaitingTitle(sourceStatus?: string) {
-  const days = sourceStatus?.match(/(\d+)\s*days?/i)?.[1];
+function getWaitingTitle(sourceStatus?: string, waitingPeriodDays?: number | null) {
+  const days = sourceStatus?.match(/(\d+)\s*days?/i)?.[1] ?? waitingPeriodDays?.toString();
   return days ? `WAIT ${days} DAYS` : 'WAITING';
-}
-
-function getPluckDate(
-  sector: TeaLandSector,
-  latestApplication: AgrochemicalApplication | undefined,
-  today: Date,
-) {
-  const eligibility = getEligibility(sector);
-  if (eligibility !== 'Ready' && eligibility !== 'Waiting') return null;
-
-  const remainingDays = getWaitingDaysRemaining(sector.status);
-  if (eligibility === 'Waiting' && remainingDays !== null) {
-    return addDaysToDate(toLocalDateString(today), remainingDays);
-  }
-  if (!latestApplication) return null;
-
-  return addDaysToDate(
-    latestApplication.applicationDate,
-    getWaitingPeriodDays(sector.status, latestApplication.applicationDate),
-  );
-}
-
-function getWaitingDaysRemaining(status?: string) {
-  if (!status || /waiting\s+period/i.test(status) || !/wait|lock|restrict/i.test(status)) return null;
-  const days = status.match(/(\d+)\s*days?/i)?.[1];
-  return days ? Number(days) : null;
-}
-
-function getWaitingPeriodDays(status?: string, applicationDate?: string) {
-  const configuredPeriod = status?.match(/waiting\s+period(?:\s+of)?\s*:?\s*(\d+)\s*days?/i)?.[1];
-  if (configuredPeriod) return Number(configuredPeriod);
-
-  const remainingDays = getWaitingDaysRemaining(status);
-  if (remainingDays !== null && applicationDate) {
-    return Math.max(0, daysBetween(applicationDate, toLocalDateString(new Date())) + remainingDays);
-  }
-  return DEFAULT_WAITING_PERIOD_DAYS;
-}
-
-function addDaysToDate(value: string, days: number) {
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (!year || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-function daysBetween(start: string, end: string) {
-  const startDate = addDaysToDate(start, 0);
-  const endDate = addDaysToDate(end, 0);
-  if (!startDate || !endDate) return 0;
-  return (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000;
-}
-
-function toLocalDateString(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function formatDate(value: string) {
