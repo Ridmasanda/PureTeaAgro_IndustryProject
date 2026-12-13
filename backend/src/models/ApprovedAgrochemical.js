@@ -8,6 +8,7 @@ function mapChemical(row) {
     activeIngredient: row.active_ingredient,
     phiDays: row.phi_days,
     minimumGapDays: row.minimum_gap_days,
+    minimumGapLabel: row.minimum_gap_label,
     isActive: row.is_active,
   };
 }
@@ -15,11 +16,9 @@ function mapChemical(row) {
 async function findAll({ includeUnconfigured = false } = {}) {
   const { rows } = await pool.query(
     `SELECT id, chemical_type, product_name, active_ingredient, phi_days,
-            minimum_gap_days, is_active
+            minimum_gap_days, minimum_gap_label, is_active
      FROM approved_agrochemicals
-     WHERE $1::BOOLEAN OR (
-       is_active = TRUE AND phi_days IS NOT NULL AND minimum_gap_days IS NOT NULL
-     )
+     WHERE $1::BOOLEAN OR is_active = TRUE
      ORDER BY chemical_type, product_name`,
     [includeUnconfigured],
   );
@@ -29,16 +28,18 @@ async function findAll({ includeUnconfigured = false } = {}) {
 async function create(chemical) {
   const { rows } = await pool.query(
     `INSERT INTO approved_agrochemicals (
-       chemical_type, product_name, active_ingredient, phi_days, minimum_gap_days
-     ) VALUES ($1, $2, $3, $4, $5)
+       chemical_type, product_name, active_ingredient, phi_days, minimum_gap_days,
+       minimum_gap_label
+     ) VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING id, chemical_type, product_name, active_ingredient, phi_days,
-               minimum_gap_days, is_active`,
+               minimum_gap_days, minimum_gap_label, is_active`,
     [
       chemical.chemicalType,
       chemical.productName,
       chemical.activeIngredient,
       chemical.phiDays,
       chemical.minimumGapDays,
+      chemical.minimumGapLabel,
     ],
   );
   return mapChemical(rows[0]);
@@ -54,16 +55,18 @@ async function update(id, chemical) {
            phi_days = $3,
            minimum_gap_days = $4,
            is_active = $5,
+           minimum_gap_label = COALESCE($6, minimum_gap_label),
            updated_at = NOW()
        WHERE id = $1
        RETURNING id, chemical_type, product_name, active_ingredient, phi_days,
-                 minimum_gap_days, is_active`,
+                 minimum_gap_days, minimum_gap_label, is_active`,
       [
         id,
         chemical.activeIngredient,
         chemical.phiDays,
         chemical.minimumGapDays,
         chemical.isActive,
+        chemical.minimumGapLabel,
       ],
     );
     if (!rows[0]) {

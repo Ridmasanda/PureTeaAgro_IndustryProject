@@ -76,7 +76,10 @@ export default function FarmerAgrochemicalsScreen() {
     getApprovedAgrochemicals().then((items) => {
       if (active) {
         setApprovedChemicals(items);
-        setProduct((current) => current || items.find((item) => item.chemicalType === 'Fertilizer')?.productName || items[0]?.productName || '');
+        setProduct((current) => current || items.find((item) =>
+          item.chemicalType === 'Fertilizer'
+          && item.phiDays !== null
+          && item.minimumGapDays !== null)?.productName || '');
         setApprovedChemicalsError('');
       }
     }).catch((error: unknown) => {
@@ -273,6 +276,8 @@ function ApprovedChemicals({
 }
 
 function ApprovedChemicalCard({ chemical }: { chemical: ApprovedAgrochemical }) {
+  const minimumGap = chemical.minimumGapLabel
+    ?? (chemical.minimumGapDays === null ? 'Not configured' : `${chemical.minimumGapDays} days`);
   return (
     <View style={styles.chemicalCard}>
       <View style={styles.chemicalCardTop}>
@@ -281,8 +286,8 @@ function ApprovedChemicalCard({ chemical }: { chemical: ApprovedAgrochemical }) 
           <ThemedText type="smallBold" style={styles.chemicalName}>{chemical.productName}</ThemedText>
           <ThemedText type="smallBold" style={styles.chemicalType}>{chemical.chemicalType}</ThemedText>
           <ThemedText type="small" style={styles.chemicalMeta}>Active Ingredient: {chemical.activeIngredient}</ThemedText>
-          <ThemedText type="small" style={styles.chemicalMeta}>PHI: {chemical.phiDays} days</ThemedText>
-          <ThemedText type="small" style={styles.chemicalMeta}>Minimum gap: {chemical.minimumGapDays} days</ThemedText>
+          <ThemedText type="small" style={styles.chemicalMeta}>PHI: {chemical.phiDays === null ? 'Not configured' : `${chemical.phiDays} days`}</ThemedText>
+          <ThemedText type="small" style={styles.chemicalMeta}>Minimum gap: {minimumGap}</ThemedText>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={22} color="#2E7950" />
       </View>
@@ -501,7 +506,10 @@ function RecordFlow({
       ? selectedSectors.length > 0
       : step === 2
         ? !approvedChemicalsLoading && approvedChemicals.some((item) =>
-          item.chemicalType === chemicalType && item.productName === product)
+          item.chemicalType === chemicalType
+          && item.productName === product
+          && item.phiDays !== null
+          && item.minimumGapDays !== null)
         : true;
 
   return (
@@ -682,7 +690,10 @@ function ChemicalStep({
   const products = chemicals.filter((chemical) => chemical.chemicalType === chemicalType);
   const selectChemicalType = (type: 'Fertilizer' | 'Pesticide') => {
     setChemicalType(type);
-    setProduct(chemicals.find((chemical) => chemical.chemicalType === type)?.productName ?? '');
+    setProduct(chemicals.find((chemical) =>
+      chemical.chemicalType === type
+      && chemical.phiDays !== null
+      && chemical.minimumGapDays !== null)?.productName ?? '');
   };
   return (
     <View style={styles.stepBody}>
@@ -701,21 +712,29 @@ function ChemicalStep({
       {loading && <ThemedText type="small" style={styles.flowMessage}>Loading approved chemicals...</ThemedText>}
       {!!error && <ThemedText type="small" style={styles.flowError}>{error}</ThemedText>}
       {!loading && !error && products.length === 0 && (
-        <ThemedText type="small" style={styles.flowMessage}>No configured products of this type are available.</ThemedText>
+        <ThemedText type="small" style={styles.flowMessage}>No approved products of this type are available.</ThemedText>
       )}
-      {products.map((chemical) => (
+      {products.map((chemical) => {
+        const configured = chemical.phiDays !== null && chemical.minimumGapDays !== null;
+        const minimumGap = chemical.minimumGapLabel
+          ?? (chemical.minimumGapDays === null ? 'Not configured' : `${chemical.minimumGapDays} days`);
+        return (
         <Pressable
           key={chemical.id}
+          disabled={!configured}
+          accessibilityState={{ disabled: !configured, selected: product === chemical.productName }}
           onPress={() => setProduct(chemical.productName)}
-          style={[styles.productCard, product === chemical.productName && styles.selectedCard]}>
+          style={[styles.productCard, product === chemical.productName && styles.selectedCard, !configured && { opacity: 0.62 }]}>
           <View style={styles.productIcon}><MaterialCommunityIcons name="flask-outline" size={24} color={green} /></View>
           <View style={styles.landCopy}>
             <ThemedText type="smallBold">{chemical.productName}</ThemedText>
-            <ThemedText type="small" style={styles.muted}>PHI {chemical.phiDays} days · gap {chemical.minimumGapDays} days</ThemedText>
+            <ThemedText type="small" style={styles.muted}>PHI {chemical.phiDays === null ? 'Not configured' : `${chemical.phiDays} days`} · gap {minimumGap}</ThemedText>
+            {!configured && <ThemedText type="small" style={styles.muted}>Awaiting administrator configuration</ThemedText>}
           </View>
           <MaterialCommunityIcons name={product === chemical.productName ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={product === chemical.productName ? green : '#B6D8C0'} />
         </Pressable>
-      ))}
+        );
+      })}
     </View>
   );
 }

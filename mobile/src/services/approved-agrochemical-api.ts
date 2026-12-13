@@ -7,8 +7,9 @@ export type ApprovedAgrochemical = {
   chemicalType: 'Fertilizer' | 'Pesticide';
   productName: string;
   activeIngredient: string;
-  phiDays: number;
-  minimumGapDays: number;
+  phiDays: number | null;
+  minimumGapDays: number | null;
+  minimumGapLabel: string | null;
   isActive: boolean;
 };
 
