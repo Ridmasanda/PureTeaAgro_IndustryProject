@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { toSriLankaDate } = require('../utils/date');
 
 function mapApplication(row) {
   return {
@@ -9,7 +10,7 @@ function mapApplication(row) {
     productName: row.product_name,
     quantity: Number(row.quantity),
     unit: row.unit,
-    applicationDate: row.application_date,
+    applicationDate: toSriLankaDate(row.application_date),
     phiDays: row.phi_days,
     minimumGapDays: row.minimum_gap_days,
     timeOfDay: row.time_of_day,

@@ -112,6 +112,14 @@ ALTER TABLE agrochemical_applications
   ADD COLUMN IF NOT EXISTS minimum_gap_days INTEGER
   CHECK (minimum_gap_days IS NULL OR minimum_gap_days >= 0);
 
+UPDATE agrochemical_applications AS application
+SET phi_days = COALESCE(application.phi_days, chemical.phi_days),
+    minimum_gap_days = COALESCE(application.minimum_gap_days, chemical.minimum_gap_days)
+FROM approved_agrochemicals AS chemical
+WHERE application.chemical_type = chemical.chemical_type
+  AND application.product_name = chemical.product_name
+  AND (application.phi_days IS NULL OR application.minimum_gap_days IS NULL);
+
 CREATE INDEX IF NOT EXISTS agrochemical_applications_farmer_date_idx
   ON agrochemical_applications (farmer_id, application_date DESC, created_at DESC);
 

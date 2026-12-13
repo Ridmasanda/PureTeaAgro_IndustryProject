@@ -95,6 +95,24 @@ export default function FarmerHarvestEligibilityScreen() {
   const selectedEligibility = selectedSector ? eligibilityBySector[selectedSector.id] : undefined;
   const pluckDate = selectedEligibility?.pluckDate ?? null;
   const sprayAgainDate = selectedEligibility?.sprayAgainDate ?? null;
+  const pluckDateValue = loadingApplications || loadingEligibility
+    ? 'Loading...'
+    : pluckDate
+      ? formatDate(pluckDate)
+      : selectedApplications.length === 0
+        ? 'No record'
+        : selectedApplications.some((application) => application.phiDays === null)
+          ? 'PHI not configured'
+          : 'Unavailable';
+  const sprayAgainDateValue = loadingApplications || loadingEligibility
+    ? 'Loading...'
+    : sprayAgainDate
+      ? formatDate(sprayAgainDate)
+      : selectedApplications.length === 0
+        ? 'No record'
+        : selectedApplications.some((application) => application.minimumGapDays === null)
+          ? 'Gap not configured'
+          : 'Unavailable';
   const goBack = () => {
     if (selectedSectorId) setSelectedSectorId('');
     else if (selectedLandId) setSelectedLandId('');
@@ -182,10 +200,15 @@ export default function FarmerHarvestEligibilityScreen() {
                   daysRemaining={selectedEligibility?.daysRemaining ?? null}
                   limitingApplication={selectedEligibility?.limitingApplication ?? null}
                   eligibilityReason={selectedEligibility?.reason ?? null}
+                  pluckDateValue={pluckDateValue}
+                  sprayAgainDateValue={sprayAgainDateValue}
                   loadingApplications={loadingApplications}
                   loadingEligibility={loadingEligibility}
                 />
-                <EligibilityCalendar pluckDate={pluckDate} />
+                <EligibilityCalendar
+                  pluckDate={pluckDate}
+                  sectorStatus={getEligibility(selectedSector)}
+                />
               </>
             )}
           </ScrollView>
@@ -372,7 +395,8 @@ function SectorCard({ sector, onPress }: { sector: TeaLandSector; onPress: () =>
 
 function SectorEligibility({
   sector, latestApplication, pluckDate, sprayAgainDate, waitingPeriodDays, daysRemaining,
-  limitingApplication, eligibilityReason, loadingApplications, loadingEligibility,
+  limitingApplication, eligibilityReason, pluckDateValue, sprayAgainDateValue,
+  loadingApplications, loadingEligibility,
 }: {
   sector: TeaLandSector;
   latestApplication?: AgrochemicalApplication;
@@ -382,6 +406,8 @@ function SectorEligibility({
   daysRemaining: number | null;
   limitingApplication: { productName: string; applicationDate: string } | null;
   eligibilityReason: string | null;
+  pluckDateValue: string;
+  sprayAgainDateValue: string;
   loadingApplications: boolean;
   loadingEligibility: boolean;
 }) {
@@ -405,11 +431,11 @@ function SectorEligibility({
       <View style={styles.dateRow}>
         <DateCard
           title="Pluck from"
-          value={loadingApplications || loadingEligibility ? 'Loading...' : pluckDate ? formatDate(pluckDate) : 'No record'}
+          value={pluckDateValue}
         />
         <DateCard
           title="Spray again from"
-          value={loadingApplications || loadingEligibility ? 'Loading...' : sprayAgainDate ? formatDate(sprayAgainDate) : 'No record'}
+          value={sprayAgainDateValue}
         />
       </View>
       {latestApplication && (
@@ -443,8 +469,10 @@ function DateCard({ title, value }: { title: string; value: string }) {
 
 function EligibilityCalendar({
   pluckDate,
+  sectorStatus,
 }: {
   pluckDate: string | null;
+  sectorStatus: Eligibility;
 }) {
   const today = new Date();
   const year = today.getFullYear();
@@ -476,7 +504,9 @@ function EligibilityCalendar({
             const date = day === null
               ? null
               : `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            const canPluck = date !== null && pluckDate !== null ? date >= pluckDate : null;
+            const canPluck = date !== null && pluckDate !== null && sectorStatus !== 'Unknown'
+              ? sectorStatus !== 'Fallow' && date >= pluckDate
+              : null;
             return (
               <View key={`${weekIndex}-${dayIndex}`} style={styles.dayCell}>
                 {day !== null && (
@@ -551,7 +581,7 @@ function getEligibility(sector: TeaLandSector): Eligibility {
 }
 
 function statusLabel(status: Eligibility) {
-  return status === 'Unknown' ? 'Follow' : status;
+  return status;
 }
 
 function statusText(status: Eligibility, sourceStatus?: string) {
