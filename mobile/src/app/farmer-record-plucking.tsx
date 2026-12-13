@@ -276,7 +276,7 @@ export default function FarmerRecordPluckingScreen() {
                 </Pressable>
                 <View style={styles.hintCard}>
                   <MaterialCommunityIcons name="information-outline" size={17} color={green} />
-                  <ThemedText type="small" style={styles.hintText}>You can show your collection QR code when handing over the leaves.</ThemedText>
+                  <ThemedText type="small" style={styles.hintText}>Keep your plucking reference ready when handing over the leaves.</ThemedText>
                 </View>
               </>
             )}
@@ -295,7 +295,7 @@ export default function FarmerRecordPluckingScreen() {
                 ))}
                 <View style={styles.hintCard}>
                   <MaterialCommunityIcons name="map-marker-outline" size={17} color={green} />
-                  <ThemedText type="small" style={styles.hintText}>Bring your leaves and show the QR code at the selected centre.</ThemedText>
+                  <ThemedText type="small" style={styles.hintText}>Keep your plucking reference ready at the selected centre.</ThemedText>
                 </View>
               </>
             )}
@@ -345,14 +345,9 @@ export default function FarmerRecordPluckingScreen() {
                   <View style={styles.flex}>
                     <ThemedText type="smallBold" style={styles.waitingTitle}>Waiting for pickup</ThemedText>
                     <ThemedText type="small" style={styles.waitingText}>
-                      {deliverPersonally ? 'Take your leaves to the selected centre.' : `${selectedCollector} has been notified.`}
+                      {deliverPersonally ? 'Take your leaves to the selected centre.' : `${latestRecord.collector} has been notified.`}
                     </ThemedText>
                   </View>
-                </View>
-                <View style={styles.qrCard}>
-                  <MaterialCommunityIcons name="qrcode" size={132} color="#123F2B" />
-                  <ThemedText type="smallBold" style={styles.reference}>{latestRecord.reference}</ThemedText>
-                  <ThemedText type="small" style={styles.mutedText}>Show this QR at collection</ThemedText>
                 </View>
                 <View style={styles.reviewCard}>
                   <ReviewRow label="Reference" value={latestRecord.reference} />
@@ -615,8 +610,6 @@ const styles = StyleSheet.create({
   waitingCard: { minHeight: 55, borderRadius: 11, backgroundColor: '#FFF8E3', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 11, marginTop: 9 },
   waitingTitle: { color: '#725F14', fontSize: 9 },
   waitingText: { color: '#85763A', fontSize: 8, lineHeight: 12, marginTop: 2 },
-  qrCard: { minHeight: 189, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.97)', alignItems: 'center', justifyContent: 'center', marginTop: 9, paddingVertical: 10 },
-  reference: { color: '#244C34', fontSize: 9, marginTop: 1 },
   statusItem: { minHeight: 60, borderWidth: 1, borderColor: '#E2EAE3', borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.97)', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, marginTop: 7 },
   statusItemComplete: { borderColor: '#D7EBDD' },
   statusIcon: { width: 29, height: 29, borderRadius: 16, backgroundColor: '#F0F3F0', alignItems: 'center', justifyContent: 'center' },
