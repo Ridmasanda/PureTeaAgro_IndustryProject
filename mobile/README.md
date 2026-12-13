@@ -59,6 +59,20 @@ quantity, application date (`YYYY-MM-DD`), time of day, and reason. Use
 `GET /api/agrochemical-applications/mine` for the farmer's history, or pass a
 `sectorId` query parameter to load records for one sector.
 
+Harvest eligibility is calculated by `GET /api/harvest-eligibility/mine` from
+all recorded chemicals on each sector, the PHI/minimum-gap values saved for
+those chemicals, and the sector's `Ready for Plucking`, `Fallow`, or `Pruned`
+status. Administrators can list the catalog with
+`GET /api/approved-agrochemicals`, add approved products with
+`POST /api/approved-agrochemicals`, and configure an existing product with
+`PATCH /api/approved-agrochemicals/:chemicalId`. The patch body contains
+`activeIngredient`, `phiDays`, `minimumGapDays`, and optional `isActive`.
+Farmers only see active products with both intervals configured.
+
+Administrators, tea inspectors, and field officers can update sector status
+with `PATCH /api/tea-land-sectors/:sectorId/status` and a JSON body containing
+`status` (`Ready for Plucking`, `Fallow`, or `Pruned`).
+
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
 ## Get a fresh project

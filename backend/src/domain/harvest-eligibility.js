@@ -1,5 +1,3 @@
-const WAITING_PERIOD_DAYS = 15;
-
 function formatSriLankaDate(date) {
   const parts = new Intl.DateTimeFormat('en', {
     timeZone: 'Asia/Colombo',
@@ -20,32 +18,122 @@ function addDays(dateValue, days) {
   return date.toISOString().slice(0, 10);
 }
 
-function calculateHarvestEligibility(applicationDate, today = formatSriLankaDate(new Date())) {
-  if (!applicationDate) {
+function calculateHarvestEligibility(
+  applications,
+  sectorStatus,
+  today = formatSriLankaDate(new Date()),
+) {
+  if (sectorStatus === 'Fallow' || sectorStatus === 'Pruned') {
     return {
-      status: 'Ready',
+      status: 'Fallow',
       pluckDate: null,
       sprayAgainDate: null,
       waitingPeriodDays: null,
+      daysRemaining: null,
+      limitingApplication: null,
+      reason: sectorStatus,
     };
   }
 
-  const pluckDate = addDays(applicationDate, WAITING_PERIOD_DAYS);
-  if (!pluckDate) {
+  if (sectorStatus !== 'Ready for Plucking') {
     return {
       status: 'Unknown',
       pluckDate: null,
       sprayAgainDate: null,
       waitingPeriodDays: null,
+      daysRemaining: null,
+      limitingApplication: null,
+      reason: 'SECTOR_STATUS_UNKNOWN',
     };
   }
+
+  if (applications.length === 0) {
+    return {
+      status: 'Ready',
+      pluckDate: null,
+      sprayAgainDate: null,
+      waitingPeriodDays: null,
+      daysRemaining: null,
+      limitingApplication: null,
+      reason: null,
+    };
+  }
+
+  const pluckDates = [];
+  const sprayAgainDates = [];
+  for (const application of applications) {
+    if (!Number.isInteger(application.phiDays) || application.phiDays < 0) {
+      return {
+        status: 'Unknown',
+        pluckDate: null,
+        sprayAgainDate: null,
+        waitingPeriodDays: null,
+        daysRemaining: null,
+        limitingApplication: null,
+        reason: 'PHI_NOT_CONFIGURED',
+      };
+    }
+
+    const pluckDate = addDays(application.applicationDate, application.phiDays);
+    if (!pluckDate) {
+      return {
+        status: 'Unknown',
+        pluckDate: null,
+        sprayAgainDate: null,
+        waitingPeriodDays: null,
+        daysRemaining: null,
+        limitingApplication: null,
+        reason: 'APPLICATION_DATE_INVALID',
+      };
+    }
+    pluckDates.push({ date: pluckDate, application });
+
+    if (!Number.isInteger(application.minimumGapDays) || application.minimumGapDays < 0) {
+      return {
+        status: 'Unknown',
+        pluckDate: null,
+        sprayAgainDate: null,
+        waitingPeriodDays: null,
+        daysRemaining: null,
+        limitingApplication: null,
+        reason: 'MINIMUM_GAP_NOT_CONFIGURED',
+      };
+    }
+
+    const sprayAgainDate = addDays(application.applicationDate, application.minimumGapDays);
+    if (!sprayAgainDate) {
+      return {
+        status: 'Unknown',
+        pluckDate: null,
+        sprayAgainDate: null,
+        waitingPeriodDays: null,
+        daysRemaining: null,
+        limitingApplication: null,
+        reason: 'APPLICATION_DATE_INVALID',
+      };
+    }
+    sprayAgainDates.push(sprayAgainDate);
+  }
+
+  const latestPluck = pluckDates.reduce((latest, item) =>
+    item.date > latest.date ? item : latest);
+  const pluckDate = latestPluck.date;
+  const sprayAgainDate = sprayAgainDates.reduce((latest, date) => date > latest ? date : latest);
+  const daysRemaining = Math.max(0, (Date.parse(`${pluckDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  const limitingApplication = latestPluck.application;
 
   return {
     status: pluckDate <= today ? 'Ready' : 'Waiting',
     pluckDate,
-    sprayAgainDate: addDays(pluckDate, -1),
-    waitingPeriodDays: WAITING_PERIOD_DAYS,
+    sprayAgainDate,
+    waitingPeriodDays: limitingApplication.phiDays,
+    daysRemaining,
+    limitingApplication: {
+      productName: limitingApplication.productName,
+      applicationDate: limitingApplication.applicationDate,
+    },
+    reason: null,
   };
 }
 
-module.exports = { calculateHarvestEligibility, WAITING_PERIOD_DAYS };
+module.exports = { calculateHarvestEligibility };

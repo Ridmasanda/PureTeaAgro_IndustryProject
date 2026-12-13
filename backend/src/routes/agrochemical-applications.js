@@ -39,6 +39,21 @@ router.post('/', async (req, res, next) => {
     if (result.error === 'INVALID_SECTORS') {
       return res.status(400).json({ success: false, message: 'One or more selected sectors do not belong to this tea land.' });
     }
+    if (result.error === 'PRODUCT_NOT_APPROVED') {
+      return res.status(400).json({ success: false, message: 'This chemical is not currently approved.' });
+    }
+    if (result.error === 'PRODUCT_NOT_CONFIGURED') {
+      return res.status(409).json({ success: false, message: 'This chemical needs PHI and minimum-gap configuration before it can be recorded.' });
+    }
+    if (result.error === 'MINIMUM_GAP_NOT_CONFIGURED') {
+      return res.status(409).json({ success: false, message: 'A previous chemical application has no minimum-gap configuration. Contact an administrator.' });
+    }
+    if (result.error === 'MINIMUM_GAP_NOT_MET') {
+      return res.status(409).json({
+        success: false,
+        message: `This sector cannot receive another chemical before ${result.nextApplicationDate}.`,
+      });
+    }
     return res.status(201).json({ success: true, application: result.application });
   } catch (error) {
     return next(error);

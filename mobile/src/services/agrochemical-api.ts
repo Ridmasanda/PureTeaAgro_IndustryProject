@@ -19,6 +19,8 @@ export type AgrochemicalApplication = {
   quantity: number;
   unit: string;
   applicationDate: string;
+  phiDays: number | null;
+  minimumGapDays: number | null;
   timeOfDay: string;
   reason: string;
   status: 'pending' | 'verified' | 'rejected';

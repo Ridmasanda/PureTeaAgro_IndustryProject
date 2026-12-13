@@ -1,31 +1,6 @@
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const productsByType = {
-  Fertilizer: ['GreenGrow Fertilizer', 'RootBoost Fertilizer'],
-  Pesticide: [
-    'Brunolium/Tar Acids',
-    'Calcium hydroxide',
-    'Chlorantraniliprole',
-    'Copper hydroxide',
-    'Copper oxide',
-    'Copper sulphate',
-    'Diazinon',
-    'Diuron',
-    'Emamectin Benzoate',
-    'Fipronil',
-    'Fluopyram',
-    'Glufosinate ammonium',
-    'Glyphosate',
-    'Hexaconazole',
-    'MCPA',
-    'Methyl Isothiocyanate/Metam',
-    'Oxyfluorfen',
-    'Propiconazole',
-    'Sulphur',
-    'Tebuconazole',
-  ],
-};
-
+const validTypes = new Set(['Fertilizer', 'Pesticide']);
 const validUnits = new Set(['kg', 'L', 'g', 'ml', 'packs']);
 const validTimes = new Set(['Morning', 'Afternoon', 'Evening']);
 const validReasons = new Set(['Pest or Insects', 'Plant Disease', 'Weeds', 'Help Plants Grow', 'Other']);
@@ -49,9 +24,8 @@ function parseAgrochemicalApplication(body) {
     || !Array.isArray(sectorIds) || sectorIds.length === 0
     || sectorIds.some((id) => typeof id !== 'string' || !uuidPattern.test(id))
     || new Set(sectorIds).size !== sectorIds.length
-    || !Object.prototype.hasOwnProperty.call(productsByType, chemicalType)
-    || typeof productName !== 'string'
-    || !productsByType[chemicalType].includes(productName.trim())
+    || !validTypes.has(chemicalType)
+    || typeof productName !== 'string' || productName.trim().length === 0
     || !Number.isFinite(amount) || amount <= 0 || amount > 999999999.999
     || Math.abs(amount * 1000 - Math.round(amount * 1000)) > 0.0000001
     || typeof unit !== 'string' || !validUnits.has(unit)

@@ -9,6 +9,12 @@ export type HarvestEligibility = {
   pluckDate: string | null;
   sprayAgainDate: string | null;
   waitingPeriodDays: number | null;
+  daysRemaining: number | null;
+  reason: string | null;
+  limitingApplication: {
+    productName: string;
+    applicationDate: string;
+  } | null;
 };
 
 export async function getMyHarvestEligibility(): Promise<HarvestEligibility[]> {

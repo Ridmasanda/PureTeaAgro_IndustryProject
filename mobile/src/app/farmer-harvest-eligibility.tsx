@@ -26,6 +26,9 @@ export default function FarmerHarvestEligibilityScreen() {
     pluckDate: string | null;
     sprayAgainDate: string | null;
     waitingPeriodDays: number | null;
+    daysRemaining: number | null;
+    reason: string | null;
+    limitingApplication: { productName: string; applicationDate: string } | null;
   }>>({});
   const [selectedLandId, setSelectedLandId] = useState('');
   const [selectedSectorId, setSelectedSectorId] = useState('');
@@ -176,6 +179,9 @@ export default function FarmerHarvestEligibilityScreen() {
                   pluckDate={pluckDate}
                   sprayAgainDate={sprayAgainDate}
                   waitingPeriodDays={selectedEligibility?.waitingPeriodDays ?? null}
+                  daysRemaining={selectedEligibility?.daysRemaining ?? null}
+                  limitingApplication={selectedEligibility?.limitingApplication ?? null}
+                  eligibilityReason={selectedEligibility?.reason ?? null}
                   loadingApplications={loadingApplications}
                   loadingEligibility={loadingEligibility}
                 />
@@ -365,13 +371,17 @@ function SectorCard({ sector, onPress }: { sector: TeaLandSector; onPress: () =>
 }
 
 function SectorEligibility({
-  sector, latestApplication, pluckDate, sprayAgainDate, waitingPeriodDays, loadingApplications, loadingEligibility,
+  sector, latestApplication, pluckDate, sprayAgainDate, waitingPeriodDays, daysRemaining,
+  limitingApplication, eligibilityReason, loadingApplications, loadingEligibility,
 }: {
   sector: TeaLandSector;
   latestApplication?: AgrochemicalApplication;
   pluckDate: string | null;
   sprayAgainDate: string | null;
   waitingPeriodDays: number | null;
+  daysRemaining: number | null;
+  limitingApplication: { productName: string; applicationDate: string } | null;
+  eligibilityReason: string | null;
   loadingApplications: boolean;
   loadingEligibility: boolean;
 }) {
@@ -381,7 +391,7 @@ function SectorEligibility({
     <>
       <View style={[styles.eligibilityCard, status === 'Waiting' && styles.waitingEligibilityCard]}>
         <ThemedText type="smallBold" style={[styles.eligibilityTitle, status === 'Waiting' && styles.waitingTitle]}>
-          {status === 'Ready' ? 'ELIGIBLE' : status === 'Waiting' ? getWaitingTitle(sector.status, waitingPeriodDays) : statusLabel(status).toUpperCase()}
+          {status === 'Ready' ? 'ELIGIBLE' : status === 'Waiting' ? getWaitingTitle(daysRemaining) : statusLabel(status).toUpperCase()}
         </ThemedText>
         <ThemedText type="small" style={styles.eligibilitySubtitle}>
           {status === 'Ready'
@@ -405,8 +415,18 @@ function SectorEligibility({
       {latestApplication && (
         <ThemedText type="small" style={styles.lastApplication}>
           Last application: {latestApplication.productName} · {formatDate(latestApplication.applicationDate)}
-          {waitingPeriodDays ? ` · waiting period ${waitingPeriodDays} days` : ''}
         </ThemedText>
+      )}
+      {limitingApplication && waitingPeriodDays !== null && (
+        <ThemedText type="small" style={styles.lastApplication}>
+          PHI limit: {limitingApplication.productName} · {waitingPeriodDays} days
+        </ThemedText>
+      )}
+      {eligibilityReason === 'PHI_NOT_CONFIGURED' && (
+        <ThemedText type="small" style={styles.error}>PHI is not configured for a recorded chemical. Contact an administrator.</ThemedText>
+      )}
+      {eligibilityReason === 'MINIMUM_GAP_NOT_CONFIGURED' && (
+        <ThemedText type="small" style={styles.error}>Minimum gap is not configured for a recorded chemical. Contact an administrator.</ThemedText>
       )}
     </>
   );
@@ -541,9 +561,8 @@ function statusText(status: Eligibility, sourceStatus?: string) {
   return sourceStatus || 'Ready for plucking';
 }
 
-function getWaitingTitle(sourceStatus?: string, waitingPeriodDays?: number | null) {
-  const days = sourceStatus?.match(/(\d+)\s*days?/i)?.[1] ?? waitingPeriodDays?.toString();
-  return days ? `WAIT ${days} DAYS` : 'WAITING';
+function getWaitingTitle(daysRemaining: number | null) {
+  return daysRemaining === null ? 'WAITING' : `WAIT ${daysRemaining} DAYS`;
 }
 
 function formatDate(value: string) {

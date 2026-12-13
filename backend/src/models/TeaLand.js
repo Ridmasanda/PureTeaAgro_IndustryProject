@@ -8,6 +8,7 @@ function mapSector(row) {
     teaVariety: row.tea_variety,
     plantAge: row.plant_age_years === null ? '' : String(row.plant_age_years),
     boundaryPoints: row.boundary_points,
+    status: row.status,
     createdAt: row.created_at,
   };
 }
@@ -34,7 +35,7 @@ function mapLand(row, sectors = []) {
 
 async function loadSectors(db, landId) {
   const { rows } = await db.query(
-    `SELECT id, name, area_hectares, tea_variety, plant_age_years,
+    `SELECT id, name, area_hectares, tea_variety, plant_age_years, status,
             boundary_points, created_at
      FROM tea_land_sectors
      WHERE tea_land_id = $1
@@ -88,7 +89,7 @@ async function insertSector(db, landId, sector) {
     `INSERT INTO tea_land_sectors (
       tea_land_id, name, area_hectares, tea_variety, plant_age_years, boundary_points
     ) VALUES ($1, $2, $3, $4, $5, $6::JSONB)
-    RETURNING id, name, area_hectares, tea_variety, plant_age_years, boundary_points, created_at`,
+    RETURNING id, name, area_hectares, tea_variety, plant_age_years, status, boundary_points, created_at`,
     [
       landId,
       sector.name,
@@ -145,7 +146,7 @@ async function addSector(landId, farmerId, sector) {
       `INSERT INTO tea_land_sectors (
         tea_land_id, name, area_hectares, tea_variety, plant_age_years, boundary_points
       ) VALUES ($1, $2, $3, $4, $5, $6::JSONB)
-      RETURNING id, name, area_hectares, tea_variety, plant_age_years, boundary_points, created_at`,
+      RETURNING id, name, area_hectares, tea_variety, plant_age_years, status, boundary_points, created_at`,
       [
         landId,
         sector.name,
@@ -165,4 +166,16 @@ async function addSector(landId, farmerId, sector) {
   }
 }
 
-module.exports = { create, findByFarmer, findById, addSector };
+async function updateSectorStatus(sectorId, status) {
+  const { rows } = await pool.query(
+    `UPDATE tea_land_sectors
+     SET status = $2
+     WHERE id = $1
+     RETURNING id, name, area_hectares, tea_variety, plant_age_years,
+               status, boundary_points, created_at`,
+    [sectorId, status],
+  );
+  return rows[0] ? mapSector(rows[0]) : null;
+}
+
+module.exports = { create, findByFarmer, findById, addSector, updateSectorStatus };

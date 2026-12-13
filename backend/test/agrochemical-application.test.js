@@ -38,11 +38,14 @@ test('accepts fertilizer products for fertilizer records', () => {
   assert.equal(parsed.chemicalType, 'Fertilizer');
 });
 
-test('rejects products that do not match the selected chemical type', () => {
+test('rejects unknown chemical types and empty product names', () => {
   assert.equal(parseAgrochemicalApplication({
     ...validApplication,
-    chemicalType: 'Fertilizer',
-    productName: 'Copper sulphate',
+    chemicalType: 'Unknown',
+  }), null);
+  assert.equal(parseAgrochemicalApplication({
+    ...validApplication,
+    productName: ' ',
   }), null);
 });
 
