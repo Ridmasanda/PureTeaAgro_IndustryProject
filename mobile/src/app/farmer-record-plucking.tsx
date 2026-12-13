@@ -1,11 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { getCollectorsForTeaLand, type Collector } from '@/services/collector-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type FlowScreen = 'record' | 'collector' | 'selfDelivery' | 'review' | 'saved' | 'status' | 'history';
@@ -17,12 +18,6 @@ type PluckingRecord = {
   delivery: string;
 };
 
-const collectors = [
-  { name: 'Nimal Perera', detail: 'Pickup: 2:00–4:00 PM · 2.1 km' },
-  { name: 'Sunil Fernando', detail: 'Pickup: 10:00 AM–12:00 PM · 2.4 km' },
-  { name: 'Kamal Jayasinghe', detail: 'Pickup: 2:00–4:00 PM · 4.8 km' },
-];
-
 const deliveryCentres = [
   { name: 'Hawalawela Collection Centre', detail: '3.2 km · Open 7:00 AM–5:00 PM' },
   { name: 'Hatton Tea Factory', detail: '6.0 km · Open 7:00 AM–5:00 PM' },
@@ -32,7 +27,8 @@ const deliveryCentres = [
 const dateChoices = ['Today', 'Yesterday', '2 days ago'];
 
 export default function FarmerRecordPluckingScreen() {
-  const { landName, sectorName, area, eligibility } = useLocalSearchParams<{
+  const { landId, landName, sectorName, area, eligibility } = useLocalSearchParams<{
+    landId?: string;
     landName?: string;
     sectorName?: string;
     area?: string;
@@ -41,7 +37,11 @@ export default function FarmerRecordPluckingScreen() {
   const [screen, setScreen] = useState<FlowScreen>('record');
   const [date, setDate] = useState(dateChoices[0]);
   const [quantity, setQuantity] = useState(120);
-  const [selectedCollector, setSelectedCollector] = useState(collectors[0].name);
+  const [collectors, setCollectors] = useState<Collector[]>([]);
+  const [selectedCollectorId, setSelectedCollectorId] = useState<string | null>(null);
+  const [collectorsLoading, setCollectorsLoading] = useState(true);
+  const [collectorsError, setCollectorsError] = useState('');
+  const [collectorsReloadKey, setCollectorsReloadKey] = useState(0);
   const [deliveryCentre, setDeliveryCentre] = useState(deliveryCentres[0].name);
   const [deliverPersonally, setDeliverPersonally] = useState(false);
   const [records, setRecords] = useState<PluckingRecord[]>([]);
@@ -63,6 +63,39 @@ export default function FarmerRecordPluckingScreen() {
               : 'History';
   const latestRecord = records[0];
   const isEligible = eligibility === 'Ready';
+  const selectedCollector = collectors.find((collector) => collector.id === selectedCollectorId) ?? null;
+  const collectorErrorMessage = landId
+    ? collectorsError
+    : 'The selected tea land could not be identified.';
+
+  useEffect(() => {
+    let active = true;
+    if (!landId) return undefined;
+    getCollectorsForTeaLand(landId)
+      .then((availableCollectors) => {
+        if (!active) return;
+        setCollectorsError('');
+        setCollectors(availableCollectors);
+        setSelectedCollectorId((currentId) => (
+          availableCollectors.some((collector) => collector.id === currentId)
+            ? currentId
+            : availableCollectors[0]?.id ?? null
+        ));
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setCollectors([]);
+        setSelectedCollectorId(null);
+        setCollectorsError(error instanceof Error ? error.message : 'Could not load collectors.');
+      })
+      .finally(() => {
+        if (active) setCollectorsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [landId, collectorsReloadKey]);
 
   function goBack() {
     if (screen === 'record') {
@@ -83,12 +116,13 @@ export default function FarmerRecordPluckingScreen() {
   }
 
   function saveRecord() {
-    if (!isEligible) return;
+    const collectorName = deliverPersonally ? deliveryCentre : selectedCollector?.fullName;
+    if (!isEligible || !collectorName) return;
     const record: PluckingRecord = {
       reference: `PLK-${Date.now().toString().slice(-6)}`,
       quantity,
       date,
-      collector: deliverPersonally ? deliveryCentre : selectedCollector,
+      collector: collectorName,
       delivery: deliverPersonally ? 'Self delivery' : 'Collector pickup',
     };
     setRecords((current) => [record, ...current]);
@@ -192,14 +226,36 @@ export default function FarmerRecordPluckingScreen() {
             {screen === 'collector' && (
               <>
                 <ThemedText type="smallBold" style={styles.fieldHeading}>Choose how to deliver your plucking</ThemedText>
-                {collectors.map((collector) => (
+                {collectorsLoading ? (
+                  <View style={styles.emptyCard}>
+                    <ThemedText type="small" style={styles.mutedText}>Loading collectors for this district...</ThemedText>
+                  </View>
+                ) : collectorErrorMessage ? (
+                  <View style={styles.emptyCard}>
+                    <ThemedText type="small" style={styles.warningText}>{collectorErrorMessage}</ThemedText>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setCollectorsLoading(true);
+                        setCollectorsError('');
+                        setCollectorsReloadKey((current) => current + 1);
+                      }}
+                      style={styles.editButton}>
+                      <ThemedText type="smallBold" style={styles.editText}>Try again</ThemedText>
+                    </Pressable>
+                  </View>
+                ) : collectors.length === 0 ? (
+                  <View style={styles.emptyCard}>
+                    <ThemedText type="small" style={styles.mutedText}>No collectors are assigned to this district yet.</ThemedText>
+                  </View>
+                ) : collectors.map((collector) => (
                   <SelectCard
-                    key={collector.name}
-                    title={collector.name}
-                    detail={collector.detail}
-                    selected={selectedCollector === collector.name && !deliverPersonally}
+                    key={collector.id}
+                    title={collector.fullName}
+                    detail={collector.mobile || collector.district}
+                    selected={selectedCollectorId === collector.id && !deliverPersonally}
                     onPress={() => {
-                      setSelectedCollector(collector.name);
+                      setSelectedCollectorId(collector.id);
                       setDeliverPersonally(false);
                     }}
                   />
@@ -251,7 +307,10 @@ export default function FarmerRecordPluckingScreen() {
                   <ReviewRow label="Sector" value={sectorName || 'Selected tea sector'} />
                   <ReviewRow label="Date" value={date} />
                   <ReviewRow label="Quantity" value={`${quantity} kg`} />
-                  <ReviewRow label={deliverPersonally ? 'Collection centre' : 'Collector'} value={deliverPersonally ? deliveryCentre : selectedCollector} />
+                  <ReviewRow
+                    label={deliverPersonally ? 'Collection centre' : 'Collector'}
+                    value={deliverPersonally ? deliveryCentre : selectedCollector?.fullName ?? 'No collector selected'}
+                  />
                 </View>
                 <View style={styles.safeNote}>
                   <MaterialCommunityIcons
@@ -373,7 +432,7 @@ export default function FarmerRecordPluckingScreen() {
               <PrimaryButton label="Continue" onPress={() => {
                 setDeliverPersonally(false);
                 setScreen('review');
-              }} />
+              }} disabled={collectorsLoading || Boolean(collectorErrorMessage) || !selectedCollector} />
             )}
             {screen === 'selfDelivery' && <PrimaryButton label="Continue" onPress={() => setScreen('review')} />}
             {screen === 'review' && (

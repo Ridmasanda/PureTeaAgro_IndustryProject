@@ -9,6 +9,7 @@ const agrochemicalApplicationRoutes = require('./routes/agrochemical-application
 const harvestEligibilityRoutes = require('./routes/harvest-eligibility');
 const approvedAgrochemicalRoutes = require('./routes/approved-agrochemicals');
 const sectorStatusRoutes = require('./routes/sector-statuses');
+const collectorRoutes = require('./routes/collectors');
 
 const app = express();
 
@@ -20,6 +21,7 @@ app.use('/api/agrochemical-applications', agrochemicalApplicationRoutes);
 app.use('/api/harvest-eligibility', harvestEligibilityRoutes);
 app.use('/api/approved-agrochemicals', approvedAgrochemicalRoutes);
 app.use('/api/tea-land-sectors', sectorStatusRoutes);
+app.use('/api/collectors', collectorRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
