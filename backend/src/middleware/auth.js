@@ -20,7 +20,11 @@ async function authenticate(req, res, next) {
 
   try {
     const payload = jwt.verify(token, jwtSecret);
-    if (typeof payload !== 'object' || typeof payload.userId !== 'string') {
+    if (
+      typeof payload !== 'object' ||
+      typeof payload.userId !== 'string' ||
+      typeof payload.role !== 'string'
+    ) {
       return res.status(401).json({
         success: false,
         message: 'Invalid authentication token.',
@@ -43,6 +47,7 @@ async function authenticate(req, res, next) {
     }
 
     req.user = user;
+    req.auth = { userId: payload.userId, role: payload.role };
     return next();
   } catch (error) {
     if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
@@ -56,4 +61,15 @@ async function authenticate(req, res, next) {
   }
 }
 
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.auth || !roles.includes(req.auth.role)) {
+      return res.status(403).json({ success: false, message: 'You do not have permission to perform this action.' });
+    }
+    return next();
+  };
+}
+
 module.exports = authenticate;
+module.exports.authenticate = authenticate;
+module.exports.requireRole = requireRole;

@@ -1,12 +1,17 @@
 require('dotenv').config();
 
-const dns = require('dns');
+const dns = require('node:dns');
 const express = require('express');
 const cors = require('cors');
 const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
 const collectorRoutes = require('./routes/collectors');
 const assignmentRoutes = require('./routes/assignments');
+const teaLandRoutes = require('./routes/tea-lands');
+const agrochemicalApplicationRoutes = require('./routes/agrochemical-applications');
+const harvestEligibilityRoutes = require('./routes/harvest-eligibility');
+const approvedAgrochemicalRoutes = require('./routes/approved-agrochemicals');
+const sectorStatusRoutes = require('./routes/sector-statuses');
 
 const dnsServers = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
   .split(',')
@@ -22,6 +27,11 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/collectors', collectorRoutes);
 app.use('/api/assignments', assignmentRoutes);
+app.use('/api/tea-lands', teaLandRoutes);
+app.use('/api/agrochemical-applications', agrochemicalApplicationRoutes);
+app.use('/api/harvest-eligibility', harvestEligibilityRoutes);
+app.use('/api/approved-agrochemicals', approvedAgrochemicalRoutes);
+app.use('/api/tea-land-sectors', sectorStatusRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -33,10 +43,11 @@ app.get('/api/health', (req, res) => {
 app.use((error, _req, res, _next) => {
   console.error(error);
 
-  if (['23502', '23514', '22001'].includes(error.code)) {
+  if (['22001', '23502', '23503', '23514', '22P02'].includes(error.code)) {
     return res.status(400).json({
       success: false,
       message: 'Request validation failed.',
+      errors: ['One or more fields are invalid.'],
     });
   }
 
@@ -56,7 +67,7 @@ async function startServer() {
       console.log(`API server running on port ${port}`);
     });
   } catch (error) {
-    console.error('Unable to connect to Supabase:', error.message);
+    console.error('Unable to connect to Supabase PostgreSQL:', error.message);
     process.exit(1);
   }
 }

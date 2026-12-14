@@ -10,7 +10,24 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npm install
    ```
 
-2. Start the app
+2. Configure the backend URL
+
+   ```bash
+   copy .env.example .env
+   ```
+
+   The default URL is for an Android emulator. If you are using a physical
+   Android device, replace `10.0.2.2` in `.env` with the computer's LAN IPv4
+   address from `ipconfig`, for example:
+
+   ```text
+   EXPO_PUBLIC_API_URL=http://192.168.1.10:5000/api
+   ```
+
+   The phone and computer must be on the same network. Restart Expo after
+   changing `.env` so the value is included in the app.
+
+3. Start the app
 
    ```bash
    npx expo run:android
@@ -18,6 +35,43 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    ```
 
    The first command installs a development build on Android. The second command starts Metro for that dev build, so the app opens directly instead of through Expo Go.
+
+## Start the backend
+
+From the repository root, install the backend dependencies and configure its
+environment:
+
+```bash
+cd backend
+npm install
+copy .env.example .env
+npm start
+```
+
+Set `DATABASE_URL` to a PostgreSQL/Supabase connection string and configure
+`JWT_SECRET` in `backend/.env` before starting the server. The backend creates
+the tables from its schema on startup. The API health check is available at
+`http://localhost:5000/api/health` on the computer running the backend.
+
+Farmer agrochemical records are saved with `POST /api/agrochemical-applications`.
+The authenticated request includes the land ID, selected sector IDs, product,
+quantity, application date (`YYYY-MM-DD`), time of day, and reason. Use
+`GET /api/agrochemical-applications/mine` for the farmer's history, or pass a
+`sectorId` query parameter to load records for one sector.
+
+Harvest eligibility is calculated by `GET /api/harvest-eligibility/mine` from
+all recorded chemicals on each sector, the PHI/minimum-gap values saved for
+those chemicals, and the sector's `Ready for Plucking`, `Fallow`, or `Pruned`
+status. Administrators can list the catalog with
+`GET /api/approved-agrochemicals`, add approved products with
+`POST /api/approved-agrochemicals`, and configure an existing product with
+`PATCH /api/approved-agrochemicals/:chemicalId`. The patch body contains
+`activeIngredient`, `phiDays`, `minimumGapDays`, and optional `isActive`.
+Farmers only see active products with both intervals configured.
+
+Administrators, tea inspectors, and field officers can update sector status
+with `PATCH /api/tea-land-sectors/:sectorId/status` and a JSON body containing
+`status` (`Ready for Plucking`, `Fallow`, or `Pruned`).
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 

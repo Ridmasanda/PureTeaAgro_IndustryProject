@@ -25,6 +25,10 @@ export type AuthUser = {
   collectorId?: string | null;
   factory?: string | null;
   assignedFactory?: string | null;
+  nic?: string | null;
+  organization?: string | null;
+  designation?: string | null;
+  inspectorId?: string | null;
 };
 
 export type AuthResponse = {

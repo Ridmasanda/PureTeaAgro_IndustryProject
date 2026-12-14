@@ -1,10 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { getStoredUser } from '@/services/auth-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -23,6 +25,22 @@ const actions = [
 ];
 
 export default function FarmerDashboardScreen() {
+  const [userName, setUserName] = useState('Farmer');
+
+  useEffect(() => {
+    let isMounted = true;
+
+    getStoredUser().then((user) => {
+      if (isMounted && user?.fullName) {
+        setUserName(user.fullName);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   return (
     <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
       <StatusBar style="dark" />
@@ -41,7 +59,7 @@ export default function FarmerDashboardScreen() {
           </View>
 
           <ThemedText type="small" style={styles.greeting}>Good Morning,</ThemedText>
-          <ThemedText type="subtitle" style={styles.name}>Saman Kumara <ThemedText style={styles.wave}>👋</ThemedText></ThemedText>
+          <ThemedText type="subtitle" style={styles.name}>{userName} <ThemedText style={styles.wave}>👋</ThemedText></ThemedText>
           <ThemedText type="small" style={styles.role}>Farmer  •  FRM-00124</ThemedText>
 
           <Pressable accessibilityRole="button" onPress={() => router.push('/farmer-profile')} style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}>
@@ -51,9 +69,6 @@ export default function FarmerDashboardScreen() {
           </Pressable>
 
           <View style={styles.statsGrid}>{stats.map((stat) => <DashboardCard key={stat.label} {...stat} onPress={stat.label === 'Harvest Eligibility' ? () => router.push('/farmer-harvest-eligibility') : undefined} />)}</View>
-
-          <ThemedText type="smallBold" style={styles.sectionTitle}>Quick Actions</ThemedText>
-          <View style={styles.actionsGrid}>{actions.map((action) => <Pressable key={action.label} accessibilityRole="button" onPress={action.label.startsWith('Add Agrochemical') || action.label.startsWith('View Approved') ? () => router.push('/farmer-agrochemicals') : action.label.startsWith('View Harvest') ? () => router.push('/farmer-harvest-eligibility') : undefined} style={({ pressed }) => [styles.actionCard, pressed && styles.pressed]}><View style={[styles.actionIcon, styles[`${action.tone}Icon` as keyof typeof styles] as object]}><MaterialCommunityIcons name={action.icon} size={21} color="#FFF" /></View><ThemedText type="smallBold" style={styles.actionText}>{action.label}</ThemedText><MaterialCommunityIcons name="chevron-right" size={19} color="#39785B" /></Pressable>)}</View>
 
           <View style={styles.inspectionCard}><View style={styles.inspectionIcon}><MaterialCommunityIcons name="file-document-outline" size={30} color="#FFF" /><View style={styles.inspectionIconBadge}><MaterialCommunityIcons name="check" size={10} color="#FFF" /></View></View><View style={styles.inspectionContent}><ThemedText type="smallBold" style={styles.inspectionTitle}>Inspection Status</ThemedText><ThemedText type="small" style={styles.inspectionLand}>Green Valley Tea Land</ThemedText><View style={styles.inspectionBadge}><MaterialCommunityIcons name="check-circle" size={16} color="#168B3E" /><ThemedText type="smallBold" style={styles.inspectionBadgeText}>Inspection Completed</ThemedText></View><ThemedText type="small" style={styles.inspectionDate}>18 Sep 2026</ThemedText></View><Pressable accessibilityRole="button" accessibilityLabel="View inspection status details" onPress={() => router.push('/farmer-inspection-status')} style={styles.inspectionDetails}><ThemedText type="smallBold" style={styles.inspectionDetailsText}>View Details</ThemedText><MaterialCommunityIcons name="chevron-right" size={21} color="#39785B" /></Pressable></View>
 

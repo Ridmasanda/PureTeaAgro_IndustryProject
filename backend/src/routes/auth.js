@@ -68,7 +68,7 @@ router.post('/register', async (req, res, next) => {
       inspectorId,
       employeeId,
       factory,
-    } = req.body;
+    } = req.body || {};
 
     if (
       typeof fullName !== 'string' ||
@@ -149,7 +149,7 @@ router.post('/register', async (req, res, next) => {
 
 router.post('/login', async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
     if (
       typeof email !== 'string' ||

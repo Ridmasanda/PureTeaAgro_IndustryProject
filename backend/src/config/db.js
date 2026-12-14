@@ -1,4 +1,6 @@
 const { Pool } = require('pg');
+const fs = require('node:fs');
+const path = require('node:path');
 
 let pool;
 
@@ -26,7 +28,11 @@ function getPool() {
 
 async function connectDB() {
   await getPool().query('select 1');
-  console.log('Supabase database connected successfully');
+  const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+  await pool.query(schema);
+  console.log('Supabase PostgreSQL connected successfully');
 }
 
-module.exports = { connectDB, getPool };
+module.exports = getPool();
+module.exports.getPool = getPool;
+module.exports.connectDB = connectDB;
