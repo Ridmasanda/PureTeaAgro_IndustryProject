@@ -21,8 +21,36 @@ export type AuthUser = {
   nic?: string;
   mobile?: string;
   address?: string;
+  organization?: string;
   district?: string;
+  designation?: string;
+  employeeId?: string;
+  vehicleNumber?: string;
 };
+
+export type FieldOfficerProfile = AuthUser & {
+  role: 'field-officer';
+  nic: string;
+  mobile: string;
+  address: string;
+  organization: string;
+  district: string;
+  designation: string;
+  employeeId: string;
+};
+
+export type FieldOfficerProfileUpdate = Pick<
+  FieldOfficerProfile,
+  | 'fullName'
+  | 'nic'
+  | 'mobile'
+  | 'email'
+  | 'address'
+  | 'organization'
+  | 'district'
+  | 'designation'
+  | 'employeeId'
+>;
 
 export type AuthResponse = {
   success: boolean;
@@ -45,6 +73,7 @@ export type RegisterInput = {
   inspectorId?: string;
   employeeId?: string;
   factory?: string;
+  vehicleNumber?: string;
 };
 
 const client = axios.create({
@@ -107,6 +136,32 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
       error,
       'Unable to connect to the backend. Check that the API server is running.',
     );
+  }
+}
+
+export async function getFieldOfficerProfile(): Promise<FieldOfficerProfile> {
+  try {
+    const response = await client.get<{ success: boolean; profile: FieldOfficerProfile }>(
+      '/field-officers/me',
+    );
+    return response.data.profile;
+  } catch (error) {
+    throw getApiErrorMessage(error, 'Unable to load your field officer profile.');
+  }
+}
+
+export async function updateFieldOfficerProfile(
+  profile: FieldOfficerProfileUpdate,
+): Promise<FieldOfficerProfile> {
+  try {
+    const response = await client.patch<{ success: boolean; profile: FieldOfficerProfile }>(
+      '/field-officers/me',
+      profile,
+    );
+    await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(response.data.profile));
+    return response.data.profile;
+  } catch (error) {
+    throw getApiErrorMessage(error, 'Unable to update your field officer profile.');
   }
 }
 

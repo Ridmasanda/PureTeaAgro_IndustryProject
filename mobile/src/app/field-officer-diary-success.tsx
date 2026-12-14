@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 
 export default function FieldOfficerDiarySuccessScreen() {
+  const { diaryId } = useLocalSearchParams<{ diaryId?: string }>();
+
   return (
     <ImageBackground
       source={require('@/assets/images/background.png')}
@@ -37,7 +39,7 @@ export default function FieldOfficerDiarySuccessScreen() {
             </View>
             <View>
               <ThemedText style={styles.diaryLabel}>DIARY ID</ThemedText>
-              <ThemedText type="smallBold" style={styles.diaryId}>FD-000125</ThemedText>
+              <ThemedText type="smallBold" style={styles.diaryId}>{diaryId || 'Saved'}</ThemedText>
             </View>
           </View>
 

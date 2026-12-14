@@ -4,6 +4,9 @@ const express = require('express');
 const cors = require('cors');
 const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
+const fieldOfficerRoutes = require('./routes/field-officers');
+const fieldDiaryRoutes = require('./routes/field-diaries');
+const leafCollectionRoutes = require('./routes/leaf-collections');
 const teaLandRoutes = require('./routes/tea-lands');
 
 const app = express();
@@ -11,6 +14,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use('/api/auth', authRoutes);
+app.use('/api/field-officers', fieldOfficerRoutes);
+app.use('/api/field-diaries', fieldDiaryRoutes);
+app.use('/api/leaf-collections', leafCollectionRoutes);
 app.use('/api/tea-lands', teaLandRoutes);
 
 app.get('/api/health', (req, res) => {
