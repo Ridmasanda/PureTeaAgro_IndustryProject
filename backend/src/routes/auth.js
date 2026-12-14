@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
+const authenticate = require('../middleware/auth');
 const User = require('../models/User');
 
 const router = express.Router();
@@ -35,8 +36,21 @@ function createToken(user) {
 function publicUser(user) {
   const userData = { ...user };
   delete userData.passwordHash;
+
+  if (user.role === 'leaf-collector') {
+    userData.collectorId = user.employeeId;
+    userData.assignedFactory = user.factory;
+  }
+
   return userData;
 }
+
+router.get('/me', authenticate, (req, res) => {
+  return res.status(200).json({
+    success: true,
+    user: publicUser(req.user),
+  });
+});
 
 router.post('/register', async (req, res, next) => {
   try {

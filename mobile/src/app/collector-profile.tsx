@@ -1,18 +1,68 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { CollectorDashboardShell } from '@/app/collector-dashboard-shell';
-
-const details = [
-  { icon: 'account-outline' as const, label: 'Collector Name', values: ['Sampath Wickramasinghe'] },
-  { icon: 'badge-account-outline' as const, label: 'Collector ID', values: ['COL-003'] },
-  { icon: 'factory' as const, label: 'Assigned Factory', values: ['Main Factory'] },
-  { icon: 'phone-outline' as const, label: 'Contact Details', values: ['+94 77 123 4567', 'sampath.w@teaagro.lk'] },
-];
+import { getCurrentUser, getStoredUser, logout, type AuthUser } from '@/services/auth-api';
 
 export default function CollectorProfileScreen() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [profileError, setProfileError] = useState('');
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadProfile() {
+      try {
+        const storedUser = await getStoredUser();
+        if (isMounted && storedUser) {
+          setUser(storedUser);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setProfileError(error instanceof Error ? error.message : 'Unable to read your saved profile.');
+        }
+      }
+
+      try {
+        const currentUser = await getCurrentUser();
+        if (isMounted) {
+          setUser(currentUser);
+          setProfileError('');
+        }
+      } catch (error) {
+        if (isMounted) {
+          setProfileError(error instanceof Error ? error.message : 'Unable to refresh your profile.');
+        }
+      }
+    }
+
+    void loadProfile();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const collectorId = user?.collectorId ?? user?.employeeId;
+  const assignedFactory = user?.assignedFactory ?? user?.factory;
+  const details = user ? [
+    { icon: 'account-outline' as const, label: 'Collector Name', values: [user.fullName] },
+    { icon: 'badge-account-outline' as const, label: 'Collector ID', values: [collectorId || 'Not provided'] },
+    { icon: 'factory' as const, label: 'Assigned Factory', values: [assignedFactory || 'Not assigned'] },
+    {
+      icon: 'phone-outline' as const,
+      label: 'Contact Details',
+      values: [user.mobile || 'Phone not provided', user.email],
+    },
+  ] : [];
+
+  async function signOut() {
+    await logout();
+    router.replace('/login');
+  }
+
   return (
     <CollectorDashboardShell activeTab="Profile">
       <View style={styles.heading}>
@@ -27,11 +77,11 @@ export default function CollectorProfileScreen() {
           </View>
           <MaterialCommunityIcons name="leaf" size={25} color="#76B65B" />
         </View>
-        <ThemedText type="smallBold" style={styles.name}>Sampath Wickramasinghe</ThemedText>
+        <ThemedText type="smallBold" style={styles.name}>{user?.fullName ?? 'Loading profile...'}</ThemedText>
         <ThemedText type="small" style={styles.role}>Collector</ThemedText>
         <View style={styles.idPill}>
           <MaterialCommunityIcons name="badge-account-outline" size={15} color="#37834A" />
-          <ThemedText type="smallBold" style={styles.idText}>COL-003</ThemedText>
+          <ThemedText type="smallBold" style={styles.idText}>{collectorId ?? '—'}</ThemedText>
         </View>
       </View>
       <View style={styles.detailsCard}>
@@ -47,9 +97,14 @@ export default function CollectorProfileScreen() {
           </View>
         ))}
       </View>
+      {profileError ? (
+        <ThemedText accessibilityRole="alert" type="small" style={styles.error}>
+          {profileError}
+        </ThemedText>
+      ) : null}
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.replace('/login')}
+        onPress={signOut}
         style={({ pressed }) => [styles.logoutCard, pressed && styles.pressed]}>
         <MaterialCommunityIcons name="logout" size={22} color="#21723C" />
         <View style={styles.logoutText}>
@@ -58,7 +113,6 @@ export default function CollectorProfileScreen() {
         </View>
         <MaterialCommunityIcons name="chevron-right" size={18} color="#5B8665" />
       </Pressable>
-      <ThemedText type="small" style={styles.demoLabel}>Sample collector profile</ThemedText>
     </CollectorDashboardShell>
   );
 }
@@ -137,5 +191,5 @@ const styles = StyleSheet.create({
   logoutText: { flex: 1 },
   logoutTitle: { color: '#31583B', fontSize: 11, lineHeight: 15 },
   logoutSubtitle: { color: '#7D8B80', fontSize: 9, lineHeight: 13 },
-  demoLabel: { color: '#87958A', fontSize: 9, textAlign: 'center', marginTop: 6, marginBottom: 2 },
+  error: { color: '#A12A2A', marginBottom: 8 },
 });

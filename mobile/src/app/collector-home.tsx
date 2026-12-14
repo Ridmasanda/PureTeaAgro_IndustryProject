@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { CollectorDashboardShell } from '@/app/collector-dashboard-shell';
@@ -41,7 +41,12 @@ function QuickAction({
 export default function CollectorHomeScreen() {
   return (
     <CollectorDashboardShell activeTab="Home">
-      <View style={styles.hero}>
+      <ImageBackground
+        source={require('@/assets/images/background.png')}
+        resizeMode="cover"
+        imageStyle={styles.heroImage}
+        style={styles.hero}>
+        <View style={styles.heroOverlay} />
         <View style={styles.brandIcon}>
           <MaterialCommunityIcons name="leaf" size={24} color="#23823D" />
         </View>
@@ -50,63 +55,68 @@ export default function CollectorHomeScreen() {
           <ThemedText type="smallBold" style={styles.name}>Collector</ThemedText>
           <ThemedText type="small" style={styles.area}>Assigned Area: Galle</ThemedText>
         </View>
-        <Pressable
-          accessibilityLabel="Open notifications"
-          accessibilityRole="button"
-          onPress={() => router.push('/collector-notifications')}
-          style={({ pressed }) => [styles.bellButton, pressed && styles.pressed]}>
-          <MaterialCommunityIcons name="bell-outline" size={23} color="#1D6539" />
-          <View style={styles.unreadDot} />
-        </Pressable>
-        <Pressable
-          accessibilityLabel="Open collector profile"
-          accessibilityRole="button"
-          onPress={() => router.push('/collector-profile')}
-          style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}>
-          <MaterialCommunityIcons name="account-hard-hat" size={30} color="#26743A" />
-        </Pressable>
-      </View>
+        <View style={styles.profileActions}>
+          <Pressable
+            accessibilityLabel="Open collector profile"
+            accessibilityRole="button"
+            onPress={() => router.push('/collector-profile')}
+            style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}>
+            <MaterialCommunityIcons name="account-hard-hat" size={30} color="#26743A" />
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Open notifications"
+            accessibilityRole="button"
+            onPress={() => router.push('/collector-notifications')}
+            style={({ pressed }) => [styles.bellButton, pressed && styles.pressed]}>
+            <MaterialCommunityIcons name="bell" size={15} color="#1D6539" />
+            <View style={styles.unreadDot} />
+          </Pressable>
+        </View>
+      </ImageBackground>
 
-      <View style={styles.statsGrid}>
-        {stats.map((stat) => (
-          <View key={stat.label} style={styles.statCard}>
-            <View style={styles.statIcon}>
-              <MaterialCommunityIcons name={stat.icon} size={24} color="#21803A" />
+      <View style={styles.dashboardContent}>
+        <View style={styles.statsGrid}>
+          {stats.map((stat) => (
+            <View key={stat.label} style={styles.statCard}>
+              <View style={styles.statIcon}>
+                <MaterialCommunityIcons name={stat.icon} size={24} color="#21803A" />
+              </View>
+              <ThemedText type="small" style={styles.statLabel}>{stat.label}</ThemedText>
+              <ThemedText type="smallBold" style={styles.statValue}>{stat.value}</ThemedText>
+              {stat.note && <ThemedText type="small" style={styles.statNote}>{stat.note}</ThemedText>}
             </View>
-            <ThemedText type="small" style={styles.statLabel}>{stat.label}</ThemedText>
-            <ThemedText type="smallBold" style={styles.statValue}>{stat.value}</ThemedText>
-            {stat.note && <ThemedText type="small" style={styles.statNote}>{stat.note}</ThemedText>}
+          ))}
+        </View>
+
+        <View style={styles.sectionHeading}>
+          <ThemedText type="smallBold" style={styles.sectionTitle}>Quick Actions</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/collector-collection-history')}
+            style={styles.viewAll}>
+            <ThemedText type="smallBold" style={styles.viewAllText}>View All</ThemedText>
+            <MaterialCommunityIcons name="chevron-right" size={17} color="#316D42" />
+          </Pressable>
+        </View>
+
+        <View style={styles.actions}>
+          <QuickAction icon="leaf" title="Record" subtitle="Collection" route="/collector-new-collection" />
+          <QuickAction icon="account-group" title="View Assigned" subtitle="Farmers" route="/collector-farmers" />
+          <QuickAction icon="clock-outline" title="View Collection" subtitle="History" route="/collector-collection-history" />
+        </View>
+
+        <View style={styles.syncBanner}>
+          <View style={styles.syncIcon}>
+            <MaterialCommunityIcons name="leaf" size={24} color="#25823E" />
           </View>
-        ))}
-      </View>
-
-      <View style={styles.sectionHeading}>
-        <ThemedText type="smallBold" style={styles.sectionTitle}>Quick Actions</ThemedText>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/collector-collection-history')}
-          style={styles.viewAll}>
-          <ThemedText type="smallBold" style={styles.viewAllText}>View All</ThemedText>
-          <MaterialCommunityIcons name="chevron-right" size={17} color="#316D42" />
-        </Pressable>
-      </View>
-      <View style={styles.actions}>
-        <QuickAction icon="leaf" title="Record" subtitle="Collection" route="/collector-new-collection" />
-        <QuickAction icon="account-group" title="View Assigned" subtitle="Farmers" route="/collector-farmers" />
-        <QuickAction icon="clock-outline" title="View Collection" subtitle="History" route="/collector-collection-history" />
-      </View>
-
-      <View style={styles.syncBanner}>
-        <View style={styles.syncIcon}>
-          <MaterialCommunityIcons name="leaf" size={24} color="#25823E" />
+          <View style={styles.syncText}>
+            <ThemedText type="smallBold" style={styles.syncTitle}>Stay on track</ThemedText>
+            <ThemedText type="small" style={styles.syncDescription}>
+              All collections are updated in real-time.
+            </ThemedText>
+          </View>
+          <MaterialCommunityIcons name="leaf" size={29} color="#77B95D" />
         </View>
-        <View style={styles.syncText}>
-          <ThemedText type="smallBold" style={styles.syncTitle}>Stay on track</ThemedText>
-          <ThemedText type="small" style={styles.syncDescription}>
-            All collections are updated in real-time.
-          </ThemedText>
-        </View>
-        <MaterialCommunityIcons name="leaf" size={29} color="#77B95D" />
       </View>
     </CollectorDashboardShell>
   );
@@ -115,15 +125,21 @@ export default function CollectorHomeScreen() {
 const styles = StyleSheet.create({
   pressed: { opacity: 0.86 },
   hero: {
-    minHeight: 138,
+    minHeight: 132,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 4,
-    paddingTop: 4,
-    paddingBottom: 12,
+    paddingHorizontal: 20,
+    paddingTop: 3,
+    paddingBottom: 14,
     marginHorizontal: -16,
-    marginBottom: 3,
-    backgroundColor: 'rgba(224,246,223,0.45)',
+    marginTop: -4,
+    marginBottom: 0,
+    overflow: 'hidden',
+  },
+  heroImage: { opacity: 0.48 },
+  heroOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(225,247,224,0.64)',
   },
   brandIcon: {
     width: 38,
@@ -138,16 +154,25 @@ const styles = StyleSheet.create({
   greeting: { color: '#25583A', fontSize: 14, lineHeight: 19 },
   name: { color: '#155B35', fontSize: 24, lineHeight: 28 },
   area: { color: '#688376', fontSize: 10, lineHeight: 15, marginTop: 2 },
-  bellButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  profileActions: {
+    width: 52,
+    height: 52,
+    marginLeft: 5,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.88)',
+  },
+  bellButton: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 21,
+    height: 21,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.96)',
     borderWidth: 1,
-    borderColor: 'rgba(43,108,59,0.12)',
-    marginLeft: 3,
+    borderColor: '#D8EBDD',
   },
   unreadDot: {
     position: 'absolute',
@@ -169,15 +194,24 @@ const styles = StyleSheet.create({
     backgroundColor: '#E1F3DB',
     borderWidth: 2,
     borderColor: '#FFFFFF',
-    marginLeft: 5,
-    marginRight: 2,
+  },
+  dashboardContent: {
+    flexGrow: 1,
+    marginHorizontal: -16,
+    marginTop: -10,
+    paddingHorizontal: 20,
+    paddingTop: 11,
+    paddingBottom: 10,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.97)',
   },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     rowGap: 8,
-    marginTop: -7,
+    marginTop: 0,
   },
   statCard: {
     width: '49%',

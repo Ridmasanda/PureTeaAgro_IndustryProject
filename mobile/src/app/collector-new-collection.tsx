@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   Image,
   ImageBackground,
@@ -16,9 +16,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { getAssignedFarmers, type AssignedFarmer } from '@/services/auth-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
-type Farmer = { name: string; id: string };
+type Farmer = AssignedFarmer;
 type TeaLand = { name: string; id: string };
 type CollectionDetails = {
   date: string;
@@ -30,14 +31,6 @@ type CollectionDetails = {
   moisture: string;
   remarks: string;
 };
-
-const farmers: Farmer[] = [
-  { name: 'Nimal Perera', id: 'FRM-0021' },
-  { name: 'Kamala Silva', id: 'FRM-0045' },
-  { name: 'Sampath Wickramasinghe', id: 'FRM-0078' },
-  { name: 'Sunil Fernando', id: 'FRM-0092' },
-  { name: 'Ranjith Silva', id: 'FRM-0101' },
-];
 
 const teaLands: TeaLand[] = [
   { name: 'Land 01 - Thalatu Oya', id: 'LA-001' },
@@ -131,8 +124,11 @@ function InfoRow({
 export default function CollectorNewCollectionScreen() {
   const [step, setStep] = useState(1);
   const [page, setPage] = useState<WorkflowPage>('steps');
+  const [farmers, setFarmers] = useState<Farmer[]>([]);
+  const [isLoadingFarmers, setIsLoadingFarmers] = useState(true);
+  const [farmerLoadError, setFarmerLoadError] = useState('');
   const [farmerSearch, setFarmerSearch] = useState('');
-  const [selectedFarmer, setSelectedFarmer] = useState(farmers[0].id);
+  const [selectedFarmer, setSelectedFarmer] = useState('');
   const [selectedLand, setSelectedLand] = useState(teaLands[0].id);
   const [quality, setQuality] = useState<LeafQuality>('Good');
   const [factoryOptionsVisible, setFactoryOptionsVisible] = useState(false);
@@ -148,7 +144,32 @@ export default function CollectorNewCollectionScreen() {
     remarks: '',
   });
 
-  const farmer = farmers.find((item) => item.id === selectedFarmer) ?? farmers[0];
+  useEffect(() => {
+    let isMounted = true;
+
+    getAssignedFarmers()
+      .then((assignedFarmers) => {
+        if (!isMounted) return;
+        setFarmers(assignedFarmers);
+        setSelectedFarmer(assignedFarmers[0]?.farmerId ?? '');
+      })
+      .catch((loadError: unknown) => {
+        if (isMounted) {
+          setFarmerLoadError(
+            loadError instanceof Error ? loadError.message : 'Unable to load your assigned farmers.',
+          );
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingFarmers(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const farmer = farmers.find((item) => item.farmerId === selectedFarmer);
   const land = teaLands.find((item) => item.id === selectedLand) ?? teaLands[0];
   const collectionId = `CL-${currentDate().replaceAll('-', '')}-001`;
 
@@ -177,6 +198,10 @@ export default function CollectorNewCollectionScreen() {
 
   function goNext() {
     setError('');
+    if (step === 1 && !selectedFarmer) {
+      setError('Select an assigned farmer before continuing.');
+      return;
+    }
     if (step === 3 && (!details.weight.trim() || !Number.isFinite(Number(details.weight)) || Number(details.weight) <= 0)) {
       setError('Enter a valid green leaf weight.');
       return;
@@ -224,7 +249,7 @@ export default function CollectorNewCollectionScreen() {
   function renderStep() {
     if (step === 1) {
       const matchingFarmers = farmers.filter((item) =>
-        `${item.name} ${item.id}`.toLowerCase().includes(farmerSearch.trim().toLowerCase()),
+        `${item.name} ${item.farmerId}`.toLowerCase().includes(farmerSearch.trim().toLowerCase()),
       );
 
       return (
@@ -241,16 +266,23 @@ export default function CollectorNewCollectionScreen() {
               value={farmerSearch}
             />
           </SectionCard>
+          {isLoadingFarmers ? (
+            <ThemedText type="small" style={styles.emptySearch}>Loading assigned farmers...</ThemedText>
+          ) : farmerLoadError ? (
+            <ThemedText accessibilityRole="alert" type="small" style={styles.emptySearch}>
+              {farmerLoadError}
+            </ThemedText>
+          ) : (
           <View style={styles.list}>
             {matchingFarmers.map((item) => {
-              const selected = selectedFarmer === item.id;
+              const selected = selectedFarmer === item.farmerId;
               const index = farmers.indexOf(item);
               return (
                 <Pressable
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
                   key={item.id}
-                  onPress={() => setSelectedFarmer(item.id)}
+                  onPress={() => setSelectedFarmer(item.farmerId)}
                   style={({ pressed }) => [styles.farmerCard, selected && styles.selectedCard, pressed && styles.pressed]}>
                   <View style={styles.personAvatar}>
                     <MaterialCommunityIcons
@@ -261,7 +293,7 @@ export default function CollectorNewCollectionScreen() {
                   </View>
                   <View style={styles.personText}>
                     <ThemedText type="smallBold" style={styles.personName}>{item.name}</ThemedText>
-                    <ThemedText type="small" style={styles.personId}>{item.id}</ThemedText>
+                    <ThemedText type="small" style={styles.personId}>{item.farmerId}</ThemedText>
                   </View>
                   <MaterialCommunityIcons
                     name={selected ? 'check-circle' : 'chevron-right'}
@@ -273,10 +305,11 @@ export default function CollectorNewCollectionScreen() {
             })}
             {matchingFarmers.length === 0 && (
               <ThemedText type="small" style={styles.emptySearch}>
-                No farmers match that search.
+                {farmers.length === 0 ? 'No farmers are assigned to your account.' : 'No farmers match that search.'}
               </ThemedText>
             )}
           </View>
+          )}
         </View>
       );
     }
@@ -290,8 +323,8 @@ export default function CollectorNewCollectionScreen() {
               <MaterialCommunityIcons name="account-tie-hat-outline" size={25} color="#2D7A43" />
             </View>
             <View style={styles.personText}>
-              <ThemedText type="smallBold" style={styles.personName}>{farmer.name}</ThemedText>
-              <ThemedText type="small" style={styles.personId}>{farmer.id}</ThemedText>
+              <ThemedText type="smallBold" style={styles.personName}>{farmer?.name}</ThemedText>
+              <ThemedText type="small" style={styles.personId}>{farmer?.farmerId}</ThemedText>
             </View>
           </SectionCard>
           <ThemedText type="smallBold" style={styles.subsectionTitle}>Associated Lands</ThemedText>
@@ -430,7 +463,7 @@ export default function CollectorNewCollectionScreen() {
         <ThemedText type="smallBold" style={styles.stepTitle}>Review &amp; Submit</ThemedText>
         <ThemedText type="small" style={styles.reviewHint}>Confirm your details before recording.</ThemedText>
         <SectionCard style={styles.reviewCard}>
-          <InfoRow icon="account-outline" label="Farmer" value={`${farmer.name} (${farmer.id})`} />
+          <InfoRow icon="account-outline" label="Farmer" value={`${farmer?.name ?? ''} (${farmer?.farmerId ?? ''})`} />
           <InfoRow icon="leaf" label="Land" value={`${land.id} · ${land.name}`} />
           <View style={styles.reviewDivider} />
           <InfoRow icon="calendar-clock-outline" label="Collection Details" value={`${details.date}  ·  ${details.time}`} />
@@ -475,7 +508,7 @@ export default function CollectorNewCollectionScreen() {
         <SectionCard style={styles.summaryCard}>
           <Image source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.summaryLogo} />
           <ThemedText type="smallBold" style={styles.summaryHeading}>Green Leaf Collection</ThemedText>
-          <InfoRow icon="account-outline" label="Farmer" value={`${farmer.name} (${farmer.id})`} />
+          <InfoRow icon="account-outline" label="Farmer" value={`${farmer?.name ?? ''} (${farmer?.farmerId ?? ''})`} />
           <InfoRow icon="leaf" label="Land" value={`${land.id} · ${land.name}`} />
           <InfoRow icon="weight-kilogram" label="Weight" value={`${details.weight} kg`} />
           <InfoRow icon="truck-outline" label="Vehicle" value={details.vehicle} />

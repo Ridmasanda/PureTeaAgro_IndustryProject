@@ -14,6 +14,7 @@ const userColumns = {
   inspectorId: 'inspector_id',
   employeeId: 'employee_id',
   factory: 'factory',
+  farmerCode: 'farmer_code',
   status: 'status',
 };
 
@@ -62,6 +63,14 @@ async function findByEmail(email) {
   return rows[0] ? fromDatabase(rows[0]) : null;
 }
 
+async function findById(id) {
+  const { rows } = await getPool().query(
+    'select * from public.users where id = $1 limit 1',
+    [id],
+  );
+  return rows[0] ? fromDatabase(rows[0]) : null;
+}
+
 async function create(user) {
   const databaseUser = toDatabase(user);
   const columns = Object.values(userColumns).filter((column) => column in databaseUser);
@@ -75,4 +84,4 @@ async function create(user) {
   return fromDatabase(rows[0]);
 }
 
-module.exports = { create, findByEmail };
+module.exports = { create, findByEmail, findById };

@@ -5,6 +5,8 @@ const express = require('express');
 const cors = require('cors');
 const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
+const collectorRoutes = require('./routes/collectors');
+const assignmentRoutes = require('./routes/assignments');
 
 const dnsServers = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
   .split(',')
@@ -18,6 +20,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use('/api/auth', authRoutes);
+app.use('/api/collectors', collectorRoutes);
+app.use('/api/assignments', assignmentRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({

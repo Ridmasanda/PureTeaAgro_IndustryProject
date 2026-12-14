@@ -51,6 +51,7 @@ const initialDetails: CollectorDetails = {
 };
 
 function FormField({
+  label,
   icon,
   placeholder,
   value,
@@ -60,6 +61,7 @@ function FormField({
   secureTextEntry = false,
   trailingIcon,
 }: {
+  label: string;
   icon: IconName;
   placeholder: string;
   value: string;
@@ -70,20 +72,23 @@ function FormField({
   trailingIcon?: IconName;
 }) {
   return (
-    <View style={styles.inputWrap}>
-      <MaterialCommunityIcons name={icon} size={17} color="#4D7D4F" />
-      <TextInput
-        accessibilityLabel={placeholder}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor="#839087"
-        style={styles.input}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize}
-        secureTextEntry={secureTextEntry}
-      />
-      {trailingIcon && <MaterialCommunityIcons name={trailingIcon} size={17} color="#4D7D4F" />}
+    <View style={styles.field}>
+      <ThemedText type="small" style={styles.fieldLabel}>{label}</ThemedText>
+      <View style={styles.inputWrap}>
+        <MaterialCommunityIcons name={icon} size={17} color="#4D7D4F" />
+        <TextInput
+          accessibilityLabel={label}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor="#839087"
+          style={styles.input}
+          keyboardType={keyboardType}
+          autoCapitalize={autoCapitalize}
+          secureTextEntry={secureTextEntry}
+        />
+        {trailingIcon && <MaterialCommunityIcons name={trailingIcon} size={17} color="#4D7D4F" />}
+      </View>
     </View>
   );
 }
@@ -92,28 +97,90 @@ export default function CollectorRegistrationScreen() {
   const [details, setDetails] = useState(initialDetails);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeStep, setActiveStep] = useState(1);
 
   function updateField(field: keyof CollectorDetails, value: string) {
     setDetails((current) => ({ ...current, [field]: value }));
     if (error) setError('');
   }
 
+  function validateStep(step: number): string {
+    if (step === 1) {
+      const personalInformation = [
+        details.fullName,
+        details.nic,
+        details.mobile,
+        details.email,
+        details.address,
+        details.district,
+      ];
+      if (personalInformation.some((value) => !value.trim())) {
+        return 'Please complete all personal information fields.';
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email.trim())) {
+        return 'Please enter a valid email address.';
+      }
+    }
+
+    if (step === 2) {
+      const collectionInformation = [
+        details.collectorId,
+        details.collectionArea,
+        details.factory,
+      ];
+      if (collectionInformation.some((value) => !value.trim())) {
+        return 'Please complete all collection information fields.';
+      }
+    }
+
+    if (step === 3 && !details.vehicleNumber.trim()) {
+      return 'Please enter your vehicle number.';
+    }
+
+    if (step === 4) {
+      if (!details.password.trim() || !details.confirmPassword.trim()) {
+        return 'Please enter and confirm your password.';
+      }
+      if (details.password.length < 8) {
+        return 'Password must be at least 8 characters long.';
+      }
+      if (details.password !== details.confirmPassword) {
+        return 'Your passwords do not match.';
+      }
+      if (!acceptedTerms) {
+        return 'Please agree to the terms and conditions to continue.';
+      }
+    }
+
+    return '';
+  }
+
+  function continueToNextStep() {
+    const stepError = validateStep(activeStep);
+    if (stepError) {
+      setError(stepError);
+      return;
+    }
+
+    setError('');
+    setActiveStep((step) => Math.min(step + 1, 4));
+  }
+
   async function submitRegistration() {
-    if (Object.values(details).some((value) => !value.trim())) {
-      setError('Please complete all fields before creating your account.');
-      return;
+    if (isSubmitting) return;
+
+    for (let step = 1; step <= 4; step += 1) {
+      const stepError = validateStep(step);
+      if (stepError) {
+        setActiveStep(step);
+        setError(stepError);
+        return;
+      }
     }
 
-    if (details.password !== details.confirmPassword) {
-      setError('Your passwords do not match.');
-      return;
-    }
-
-    if (!acceptedTerms) {
-      setError('Please agree to the terms and conditions to continue.');
-      return;
-    }
-
+    setError('');
+    setIsSubmitting(true);
     try {
       await register({
         fullName: details.fullName.trim(),
@@ -130,6 +197,8 @@ export default function CollectorRegistrationScreen() {
       router.push('/collector-registration-success');
     } catch (registrationError) {
       setError(registrationError instanceof Error ? registrationError.message : 'Registration failed.');
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -150,167 +219,190 @@ export default function CollectorRegistrationScreen() {
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            <Pressable
-              accessibilityLabel="Go back"
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              style={styles.backButton}>
-              <MaterialCommunityIcons name="arrow-left" size={22} color="#163E25" />
-            </Pressable>
-
-            <View style={styles.brandRow}>
+            <View style={styles.header}>
+              <Pressable
+                accessibilityLabel="Go back"
+                accessibilityRole="button"
+                onPress={() => router.back()}
+                style={styles.backButton}>
+                <MaterialCommunityIcons name="arrow-left" size={22} color="#163E25" />
+              </Pressable>
               <Image source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.logo} />
-              <ThemedText type="smallBold" style={styles.brandText}>
-                PureTeaAgro
-              </ThemedText>
+              <View style={styles.headerSpacer} />
             </View>
 
             <ThemedText type="smallBold" style={styles.title}>
               Leaf Collector Registration
             </ThemedText>
             <ThemedText type="small" style={styles.subtitle}>
-              Create your Leaf Collector account
+              Create your PureTeaAgro leaf collector account
             </ThemedText>
 
             <View style={styles.progressRow}>
-              <View style={styles.progressStepActive}>
-                <ThemedText type="smallBold" style={styles.progressTextActive}>1</ThemedText>
-              </View>
-              <View style={styles.progressLine} />
-              <View style={styles.progressStep}>
-                <ThemedText type="smallBold" style={styles.progressText}>2</ThemedText>
-              </View>
-              <View style={styles.progressLine} />
-              <View style={styles.progressStep}>
-                <ThemedText type="smallBold" style={styles.progressText}>3</ThemedText>
-              </View>
-              <View style={styles.progressLine} />
-              <View style={styles.progressStep}>
-                <ThemedText type="smallBold" style={styles.progressText}>4</ThemedText>
-              </View>
+              {[1, 2, 3, 4].map((step) => (
+                <View key={step} style={styles.progressItem}>
+                  <Pressable
+                    accessibilityLabel={`Step ${step}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: activeStep === step }}
+                    hitSlop={8}
+                    onPress={() => {
+                      setActiveStep(step);
+                      setError('');
+                    }}
+                    style={[styles.progressStep, activeStep === step && styles.progressStepActive]}>
+                    <ThemedText
+                      type="smallBold"
+                      style={[styles.progressText, activeStep === step && styles.progressTextActive]}>
+                      {step}
+                    </ThemedText>
+                  </Pressable>
+                  {step < 4 && <View style={styles.progressLine} />}
+                </View>
+              ))}
             </View>
 
             <View style={styles.formCard}>
-              <ThemedText type="smallBold" style={styles.sectionTitle}>
-                1. Personal Information
-              </ThemedText>
-              <FormField
-                icon="account-outline"
-                placeholder="Full Name"
-                value={details.fullName}
-                onChangeText={(value) => updateField('fullName', value)}
-              />
-              <FormField
-                icon="card-account-details-outline"
-                placeholder="NIC Number"
-                value={details.nic}
-                onChangeText={(value) => updateField('nic', value)}
-                autoCapitalize="characters"
-              />
-              <FormField
-                icon="cellphone"
-                placeholder="Mobile Number"
-                value={details.mobile}
-                onChangeText={(value) => updateField('mobile', value)}
-                keyboardType="phone-pad"
-              />
-              <FormField
-                icon="email-outline"
-                placeholder="Email Address"
-                value={details.email}
-                onChangeText={(value) => updateField('email', value)}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-              <FormField
-                icon="map-marker-outline"
-                placeholder="Address"
-                value={details.address}
-                onChangeText={(value) => updateField('address', value)}
-              />
+              {activeStep === 1 && (
+                <>
+                  <ThemedText type="smallBold" style={styles.sectionTitle}>1. Personal Information</ThemedText>
+                  <FormField
+                    label="Full Name"
+                    icon="account-outline"
+                    placeholder="Enter your full name"
+                    value={details.fullName}
+                    onChangeText={(value) => updateField('fullName', value)}
+                  />
+                  <FormField
+                    label="NIC Number"
+                    icon="card-account-details-outline"
+                    placeholder="Enter your NIC number"
+                    value={details.nic}
+                    onChangeText={(value) => updateField('nic', value)}
+                    autoCapitalize="characters"
+                  />
+                  <FormField
+                    label="Mobile Number"
+                    icon="cellphone"
+                    placeholder="Enter your mobile number"
+                    value={details.mobile}
+                    onChangeText={(value) => updateField('mobile', value)}
+                    keyboardType="phone-pad"
+                  />
+                  <FormField
+                    label="Email Address"
+                    icon="email-outline"
+                    placeholder="Enter your email address"
+                    value={details.email}
+                    onChangeText={(value) => updateField('email', value)}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+                  <FormField
+                    label="Address"
+                    icon="map-marker-outline"
+                    placeholder="Enter your address"
+                    value={details.address}
+                    onChangeText={(value) => updateField('address', value)}
+                  />
+                  <FormField
+                    label="District"
+                    icon="map-marker-outline"
+                    placeholder="Select your district"
+                    value={details.district}
+                    onChangeText={(value) => updateField('district', value)}
+                    trailingIcon="chevron-down"
+                  />
+                </>
+              )}
 
-              <ThemedText type="smallBold" style={styles.sectionTitle}>
-                2. Collection Information
-              </ThemedText>
-              <FormField
-                icon="badge-account-outline"
-                placeholder="Collector ID"
-                value={details.collectorId}
-                onChangeText={(value) => updateField('collectorId', value)}
-                autoCapitalize="characters"
-              />
-              <FormField
-                icon="map-outline"
-                placeholder="Assigned District"
-                value={details.district}
-                onChangeText={(value) => updateField('district', value)}
-                trailingIcon="chevron-down"
-              />
-              <FormField
-                icon="briefcase-outline"
-                placeholder="Collection Area"
-                value={details.collectionArea}
-                onChangeText={(value) => updateField('collectionArea', value)}
-              />
-              <FormField
-                icon="factory"
-                placeholder="Assigned Factory"
-                value={details.factory}
-                onChangeText={(value) => updateField('factory', value)}
-                trailingIcon="chevron-down"
-              />
+              {activeStep === 2 && (
+                <>
+                  <ThemedText type="smallBold" style={styles.sectionTitle}>2. Collection Information</ThemedText>
+                  <FormField
+                    label="Collector ID"
+                    icon="badge-account-outline"
+                    placeholder="Enter your collector ID"
+                    value={details.collectorId}
+                    onChangeText={(value) => updateField('collectorId', value)}
+                    autoCapitalize="characters"
+                  />
+                  <FormField
+                    label="Collection Area"
+                    icon="briefcase-outline"
+                    placeholder="Enter your collection area"
+                    value={details.collectionArea}
+                    onChangeText={(value) => updateField('collectionArea', value)}
+                  />
+                  <FormField
+                    label="Assigned Factory"
+                    icon="factory"
+                    placeholder="Select your assigned factory"
+                    value={details.factory}
+                    onChangeText={(value) => updateField('factory', value)}
+                    trailingIcon="chevron-down"
+                  />
+                </>
+              )}
 
-              <ThemedText type="smallBold" style={styles.sectionTitle}>
-                3. Vehicle Information
-              </ThemedText>
-              <FormField
-                icon="truck-outline"
-                placeholder="Vehicle Number"
-                value={details.vehicleNumber}
-                onChangeText={(value) => updateField('vehicleNumber', value)}
-                autoCapitalize="characters"
-              />
+              {activeStep === 3 && (
+                <>
+                  <ThemedText type="smallBold" style={styles.sectionTitle}>3. Vehicle Information</ThemedText>
+                  <FormField
+                    label="Vehicle Number"
+                    icon="truck-outline"
+                    placeholder="Enter your vehicle number"
+                    value={details.vehicleNumber}
+                    onChangeText={(value) => updateField('vehicleNumber', value)}
+                    autoCapitalize="characters"
+                  />
+                </>
+              )}
 
-              <ThemedText type="smallBold" style={styles.sectionTitle}>
-                4. Account Security
-              </ThemedText>
-              <FormField
-                icon="lock-outline"
-                placeholder="Password"
-                value={details.password}
-                onChangeText={(value) => updateField('password', value)}
-                autoCapitalize="none"
-                secureTextEntry
-                trailingIcon="eye-off-outline"
-              />
-              <FormField
-                icon="lock-outline"
-                placeholder="Confirm Password"
-                value={details.confirmPassword}
-                onChangeText={(value) => updateField('confirmPassword', value)}
-                autoCapitalize="none"
-                secureTextEntry
-                trailingIcon="eye-off-outline"
-              />
+              {activeStep === 4 && (
+                <>
+                  <ThemedText type="smallBold" style={styles.sectionTitle}>4. Account Security</ThemedText>
+                  <FormField
+                    label="Password"
+                    icon="lock-outline"
+                    placeholder="Enter your password"
+                    value={details.password}
+                    onChangeText={(value) => updateField('password', value)}
+                    autoCapitalize="none"
+                    secureTextEntry
+                    trailingIcon="eye-off-outline"
+                  />
+                  <FormField
+                    label="Confirm Password"
+                    icon="lock-outline"
+                    placeholder="Confirm your password"
+                    value={details.confirmPassword}
+                    onChangeText={(value) => updateField('confirmPassword', value)}
+                    autoCapitalize="none"
+                    secureTextEntry
+                    trailingIcon="eye-off-outline"
+                  />
 
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: acceptedTerms }}
-                onPress={() => {
-                  setAcceptedTerms((current) => !current);
-                  if (error) setError('');
-                }}
-                style={styles.termsRow}>
-                <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
-                  {acceptedTerms && <MaterialCommunityIcons name="check" size={13} color="#FFFFFF" />}
-                </View>
-                <ThemedText type="small" style={styles.termsText}>
-                  I agree to the PureTeaAgro{' '}
-                  <ThemedText type="smallBold" style={styles.termsLink}>
-                    terms and conditions
-                  </ThemedText>
-                </ThemedText>
-              </Pressable>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: acceptedTerms }}
+                    onPress={() => {
+                      setAcceptedTerms((current) => !current);
+                      if (error) setError('');
+                    }}
+                    style={styles.termsRow}>
+                    <View style={[styles.checkbox, acceptedTerms && styles.checkboxChecked]}>
+                      {acceptedTerms && <MaterialCommunityIcons name="check" size={13} color="#FFFFFF" />}
+                    </View>
+                    <ThemedText type="small" style={styles.termsText}>
+                      I agree to the PureTeaAgro{' '}
+                      <ThemedText type="smallBold" style={styles.termsLink}>
+                        terms and conditions
+                      </ThemedText>
+                    </ThemedText>
+                  </Pressable>
+                </>
+              )}
 
               {error ? (
                 <ThemedText accessibilityRole="alert" type="small" style={styles.errorText}>
@@ -318,14 +410,46 @@ export default function CollectorRegistrationScreen() {
                 </ThemedText>
               ) : null}
 
-              <Pressable
-                accessibilityRole="button"
-                onPress={submitRegistration}
-                style={({ pressed }) => [styles.submitButton, pressed && styles.buttonPressed]}>
-                <ThemedText type="smallBold" style={styles.submitText}>
-                  Create Collector Account
-                </ThemedText>
-              </Pressable>
+              <View style={styles.navigationRow}>
+                {activeStep > 1 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setActiveStep((step) => step - 1);
+                      setError('');
+                    }}
+                    style={[styles.navigationButton, styles.previousButton]}>
+                    <ThemedText type="smallBold" style={styles.previousText}>Back</ThemedText>
+                  </Pressable>
+                ) : <View />}
+
+                {activeStep < 4 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={continueToNextStep}
+                    style={({ pressed }) => [styles.navigationButton, styles.nextButton, pressed && styles.buttonPressed]}>
+                    <ThemedText type="smallBold" style={styles.submitText}>Next</ThemedText>
+                    <MaterialCommunityIcons name="arrow-right" size={19} color="#FFFFFF" />
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: isSubmitting }}
+                    disabled={isSubmitting}
+                    onPress={submitRegistration}
+                    style={({ pressed }) => [
+                      styles.navigationButton,
+                      styles.nextButton,
+                      pressed && !isSubmitting && styles.buttonPressed,
+                      isSubmitting && styles.submitButtonDisabled,
+                    ]}>
+                    <ThemedText type="smallBold" style={styles.submitText}>
+                      {isSubmitting ? 'Creating Account...' : 'Create Collector Account'}
+                    </ThemedText>
+                    {!isSubmitting && <MaterialCommunityIcons name="arrow-right" size={19} color="#FFFFFF" />}
+                  </Pressable>
+                )}
+              </View>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -344,52 +468,60 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
   },
   keyboardArea: {
     flex: 1,
   },
   content: {
-    paddingTop: 0,
-    paddingBottom: 12,
+    paddingTop: 5,
+    paddingBottom: 24,
+  },
+  header: {
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   backButton: {
     width: 36,
-    height: 30,
+    height: 36,
     justifyContent: 'center',
-    marginBottom: 0,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
+    alignSelf: 'flex-start',
   },
   logo: {
-    width: 30,
-    height: 30,
-    marginRight: 6,
+    width: 32,
+    height: 32,
+    position: 'absolute',
   },
-  brandText: {
-    color: '#176B32',
-    fontSize: 13,
+  headerSpacer: {
+    width: 36,
+    height: 36,
+    position: 'absolute',
+    right: 0,
   },
   title: {
     color: '#143F25',
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 19,
+    lineHeight: 24,
   },
   subtitle: {
     color: '#5A6E5D',
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 1,
+    marginTop: 0,
   },
   progressRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 9,
+    marginTop: 10,
+    marginBottom: 12,
     paddingHorizontal: 10,
+  },
+  progressItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   progressStepActive: {
     width: 23,
@@ -422,39 +554,43 @@ const styles = StyleSheet.create({
     marginHorizontal: 7,
   },
   formCard: {
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.91)',
-    borderWidth: 1,
-    borderColor: 'rgba(42,103,52,0.12)',
-    paddingHorizontal: 11,
-    paddingTop: 10,
-    paddingBottom: 11,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
   sectionTitle: {
     color: '#1B5130',
-    fontSize: 11,
-    lineHeight: 15,
-    marginTop: 2,
-    marginBottom: 4,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 0,
+    marginBottom: 8,
+  },
+  field: {
+    marginBottom: 7,
+  },
+  fieldLabel: {
+    color: '#21432B',
+    fontSize: 10,
+    lineHeight: 14,
+    marginBottom: 3,
   },
   inputWrap: {
-    minHeight: 34,
-    borderRadius: 9,
+    minHeight: 38,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#D5E3D7',
-    paddingHorizontal: 9,
+    borderColor: '#C8DCCB',
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    marginBottom: 4,
+    backgroundColor: 'rgba(255,255,255,0.96)',
   },
   input: {
     flex: 1,
     minWidth: 0,
-    height: 34,
+    height: 36,
     color: '#1D3222',
     fontSize: 12,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 0,
   },
   termsRow: {
@@ -492,13 +628,36 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginBottom: 8,
   },
-  submitButton: {
-    minHeight: 40,
+  navigationRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  navigationButton: {
+    minHeight: 42,
     borderRadius: 10,
-    backgroundColor: '#176B32',
+    flexDirection: 'row',
+    gap: 7,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
+    flex: 1,
+  },
+  previousButton: {
+    borderWidth: 1,
+    borderColor: '#176B32',
+    backgroundColor: 'rgba(255,255,255,0.9)',
+  },
+  previousText: {
+    color: '#176B32',
+    fontSize: 13,
+  },
+  nextButton: {
+    backgroundColor: '#176B32',
+  },
+  submitButtonDisabled: {
+    opacity: 0.7,
   },
   submitText: {
     color: '#FFFFFF',
