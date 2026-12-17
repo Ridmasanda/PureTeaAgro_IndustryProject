@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,8 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 
 export default function FieldOfficerDiarySuccessScreen() {
-  const { diaryId } = useLocalSearchParams<{ diaryId?: string }>();
-
   return (
     <ImageBackground
       source={require('@/assets/images/background.png')}
@@ -18,38 +16,43 @@ export default function FieldOfficerDiarySuccessScreen() {
       <View style={styles.overlay} />
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.content}>
-          <View style={styles.successDecor}>
-            <MaterialCommunityIcons name="leaf" size={27} color="#56D889" style={styles.leftLeaf} />
-            <MaterialCommunityIcons name="leaf" size={34} color="#49C97D" style={styles.rightLeaf} />
-            <View style={styles.successCircleOuter}>
+          <View style={styles.successCard}>
+            <View style={styles.successDecor}>
+              <View style={[styles.confetti, styles.confettiTeal]} />
+              <View style={[styles.confetti, styles.confettiYellow]} />
+              <View style={[styles.confetti, styles.confettiGreen]} />
+              <View style={[styles.confetti, styles.confettiRight]} />
               <View style={styles.successCircle}>
-                <MaterialCommunityIcons name="check" size={43} color="#FFFFFF" />
+                <MaterialCommunityIcons name="check-bold" size={38} color="#FFFFFF" />
               </View>
             </View>
-          </View>
 
-          <ThemedText type="subtitle" style={styles.title}>
-            Saved Successfully
-          </ThemedText>
-          <ThemedText style={styles.subtitle}>Field diary has been recorded.</ThemedText>
+            <ThemedText type="subtitle" style={styles.title}>
+              Field Diary Saved{'\n'}Successfully!
+            </ThemedText>
 
-          <View style={styles.diaryCard}>
-            <View style={styles.diaryIcon}>
-              <MaterialCommunityIcons name="file-document-outline" size={22} color="#FFFFFF" />
+            <Pressable
+              accessibilityLabel="Back to Dashboard"
+              accessibilityRole="button"
+              onPress={() => router.replace('/field-officer-dashboard')}
+              style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]}>
+              <ThemedText type="smallBold" style={styles.primaryText}>Back to Dashboard</ThemedText>
+            </Pressable>
+
+            <Pressable
+              accessibilityLabel="View Diary History"
+              accessibilityRole="button"
+              onPress={() => router.replace('/field-officer-diary-history')}
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}>
+              <ThemedText type="smallBold" style={styles.secondaryText}>View Diary History</ThemedText>
+            </Pressable>
+
+            <View pointerEvents="none" style={styles.bottomDecoration}>
+              <View style={styles.leftHill} />
+              <View style={styles.rightHill} />
+              <MaterialCommunityIcons name="sprout" size={54} color="#53A85A" style={styles.sprout} />
             </View>
-            <View>
-              <ThemedText style={styles.diaryLabel}>DIARY ID</ThemedText>
-              <ThemedText type="smallBold" style={styles.diaryId}>{diaryId || 'Saved'}</ThemedText>
-            </View>
           </View>
-
-          <Pressable
-            accessibilityLabel="Done"
-            accessibilityRole="button"
-            onPress={() => router.replace('/field-officer-dashboard')}
-            style={({ pressed }) => [styles.doneButton, pressed && styles.buttonPressed]}>
-            <ThemedText type="smallBold" style={styles.doneText}>Done</ThemedText>
-          </Pressable>
         </View>
       </SafeAreaView>
     </ImageBackground>
@@ -58,74 +61,63 @@ export default function FieldOfficerDiarySuccessScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.29)' },
-  safeArea: { flex: 1, paddingHorizontal: 7 },
-  content: { flex: 1, alignItems: 'center', paddingTop: 90 },
-  successDecor: { width: 140, height: 130, alignItems: 'center', justifyContent: 'center' },
-  successCircleOuter: {
-    width: 99,
-    height: 99,
-    borderRadius: 50,
-    borderWidth: 1,
-    borderColor: 'rgba(27, 143, 82, 0.3)',
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(246,255,248,0.58)' },
+  safeArea: { flex: 1, paddingHorizontal: 18 },
+  content: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  successCard: {
+    width: '100%',
+    maxWidth: 390,
+    minHeight: 430,
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successCircle: {
-    width: 87,
-    height: 87,
-    borderRadius: 44,
-    backgroundColor: '#168C4C',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0E6D3B',
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 92,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: '#16834B',
+    backgroundColor: 'rgba(250,255,250,0.94)',
+    overflow: 'hidden',
+    shadowColor: '#176A3C',
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 5 },
     elevation: 4,
   },
-  leftLeaf: { position: 'absolute', left: 6, top: 43, transform: [{ rotate: '-35deg' }] },
-  rightLeaf: { position: 'absolute', right: 1, top: 25, transform: [{ rotate: '55deg' }] },
+  successDecor: { width: 180, height: 112, alignItems: 'center', justifyContent: 'center' },
+  successCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: '#35A23B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#176A3C',
+    shadowOpacity: 0.2,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  confetti: { position: 'absolute', width: 8, height: 3, borderRadius: 2 },
+  confettiTeal: { left: 20, top: 42, backgroundColor: '#319BA0', transform: [{ rotate: '35deg' }] },
+  confettiYellow: { left: 43, top: 19, backgroundColor: '#C8C936', transform: [{ rotate: '50deg' }] },
+  confettiGreen: { left: 37, top: 68, width: 5, backgroundColor: '#64B765', transform: [{ rotate: '-35deg' }] },
+  confettiRight: { right: 25, top: 27, backgroundColor: '#E4A62B', transform: [{ rotate: '-50deg' }] },
   title: {
-    color: '#165631',
-    fontSize: 20,
+    color: '#155D32',
+    fontSize: 22,
     lineHeight: 27,
     fontWeight: '800',
-    marginTop: 8,
+    textAlign: 'center',
+    marginTop: 2,
+    marginBottom: 19,
   },
-  subtitle: { color: '#6D8477', fontSize: 11, lineHeight: 16, marginTop: 3 },
-  diaryCard: {
-    width: '82%',
-    height: 59,
-    borderRadius: 12,
-    backgroundColor: 'rgba(237, 252, 243, 0.94)',
-    borderWidth: 1,
-    borderColor: '#D4EFDE',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    marginTop: 14,
-  },
-  diaryIcon: {
-    width: 35,
-    height: 35,
-    borderRadius: 8,
-    backgroundColor: '#177D4A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 11,
-  },
-  diaryLabel: { color: '#589076', fontSize: 8, lineHeight: 11 },
-  diaryId: { color: '#205239', fontSize: 12, lineHeight: 16, marginTop: 1 },
-  doneButton: {
-    width: '82%',
-    height: 43,
-    borderRadius: 23,
-    backgroundColor: '#075F31',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 103,
-  },
-  doneText: { color: '#FFFFFF', fontSize: 12, lineHeight: 16 },
+  primaryButton: { width: '100%', minHeight: 48, borderRadius: 25, backgroundColor: '#087A32', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  primaryText: { color: '#FFFFFF', fontSize: 15, lineHeight: 20 },
+  secondaryButton: { width: '100%', minHeight: 48, borderRadius: 25, borderWidth: 1.5, borderColor: '#23834D', backgroundColor: 'rgba(255,255,255,0.72)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, marginTop: 10 },
+  secondaryText: { color: '#172B20', fontSize: 15, lineHeight: 20 },
+  bottomDecoration: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 83 },
+  leftHill: { position: 'absolute', left: -20, right: 75, bottom: -34, height: 83, borderRadius: 80, backgroundColor: 'rgba(195,237,182,0.8)', transform: [{ rotate: '-8deg' }] },
+  rightHill: { position: 'absolute', left: 90, right: -25, bottom: -47, height: 95, borderRadius: 90, backgroundColor: 'rgba(166,222,141,0.72)', transform: [{ rotate: '8deg' }] },
+  sprout: { position: 'absolute', right: 19, bottom: 9 },
   buttonPressed: { opacity: 0.84, transform: [{ scale: 0.99 }] },
 });

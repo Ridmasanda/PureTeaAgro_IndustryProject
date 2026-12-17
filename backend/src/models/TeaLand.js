@@ -20,6 +20,7 @@ function mapLand(row, sectors = []) {
     registrationNumber: row.registration_number,
     address: row.address,
     district: row.district,
+    division: row.division,
     area: Number(row.area_hectares),
     ownership: row.ownership,
     location: row.location,
@@ -50,9 +51,9 @@ async function create(farmerId, land, sectors) {
     await db.query('BEGIN');
     const { rows } = await db.query(
       `INSERT INTO tea_lands (
-        farmer_id, land_name, registration_number, address, district,
+        farmer_id, land_name, registration_number, address, district, division,
         area_hectares, ownership, location, tea_variety, tea_bushes, irrigation
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING *`,
       [
         farmerId,
@@ -60,6 +61,7 @@ async function create(farmerId, land, sectors) {
         land.registrationNumber || null,
         land.address,
         land.district,
+        land.division,
         land.area,
         land.ownership || null,
         land.location,

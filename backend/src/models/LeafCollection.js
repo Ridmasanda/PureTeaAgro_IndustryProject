@@ -106,7 +106,7 @@ async function findCollectors(vehicleNumber = '') {
        AND COALESCE(status, '') NOT IN ('suspended', 'rejected')
        AND vehicle_number IS NOT NULL
        AND BTRIM(vehicle_number) <> ''
-       AND ($1 = '' OR UPPER(BTRIM(vehicle_number)) = UPPER(BTRIM($1)))
+       AND ($1 = '' OR UPPER(BTRIM(COALESCE(vehicle_number, ''))) = UPPER(BTRIM($1)))
      ORDER BY full_name, id`,
     [vehicleNumber.trim()],
   );
@@ -115,21 +115,34 @@ async function findCollectors(vehicleNumber = '') {
 
 async function create(fieldOfficerId, collection) {
   const { rows } = await pool.query(
-    `INSERT INTO leaf_collections (
-       field_officer_id, farmer_id, tea_land_id, collector_id, vehicle_number,
-       collection_date, collection_time, green_leaf_weight_kg, leaf_quality, remarks
+    `WITH inserted AS (
+       INSERT INTO leaf_collections (
+         field_officer_id, farmer_id, tea_land_id, collector_id, vehicle_number,
+         collection_date, collection_time, green_leaf_weight_kg, leaf_quality, remarks,
+         collected_at, weight_kg, quality
+       )
+       SELECT $1, f.id, l.id, c.id, UPPER(BTRIM(c.vehicle_number)),
+              $5::DATE, $6::TIME, $7::NUMERIC, $8, $9,
+              ($5::DATE + $6::TIME) AT TIME ZONE 'Asia/Colombo', $7::NUMERIC, $8
+       FROM users f
+       JOIN tea_lands l ON l.farmer_id = f.id AND l.id = $3
+       JOIN users c ON c.id = $4
+       WHERE f.id = $2
+         AND f.role = 'farmer'
+         AND c.role = 'leaf-collector'
+         AND COALESCE(c.status, '') NOT IN ('suspended', 'rejected')
+         AND c.vehicle_number IS NOT NULL
+         AND BTRIM(c.vehicle_number) <> ''
+         AND UPPER(BTRIM(c.vehicle_number)) = $10
+       RETURNING *
      )
-     SELECT $1, f.id, l.id, c.id, UPPER(BTRIM(c.vehicle_number)),
-            $5::DATE, $6::TIME, $7::NUMERIC, $8, $9
-     FROM users f
-     JOIN tea_lands l ON l.farmer_id = f.id AND l.id = $3
-     JOIN users c ON c.id = $4
-     WHERE f.id = $2
-       AND f.role = 'farmer'
-       AND c.role = 'leaf-collector'
-       AND COALESCE(c.status, '') NOT IN ('suspended', 'rejected')
-       AND UPPER(BTRIM(c.vehicle_number)) = $10
-     RETURNING id`,
+     SELECT inserted.*, f.full_name AS farmer_name, f.district AS farmer_district,
+            l.land_name, c.full_name AS collector_name,
+            c.employee_id AS collector_employee_id
+     FROM inserted
+     JOIN users f ON f.id = inserted.farmer_id
+     JOIN tea_lands l ON l.id = inserted.tea_land_id
+     JOIN users c ON c.id = inserted.collector_id`,
     [
       fieldOfficerId,
       collection.farmerId,
@@ -142,23 +155,6 @@ async function create(fieldOfficerId, collection) {
       collection.remarks || null,
       collection.vehicleNumber,
     ],
-  );
-  if (!rows[0]) return null;
-  return findById(rows[0].id, fieldOfficerId);
-}
-
-async function findById(collectionId, fieldOfficerId) {
-  const { rows } = await pool.query(
-    `SELECT lc.*, f.full_name AS farmer_name, f.district AS farmer_district,
-            l.land_name, c.full_name AS collector_name,
-            c.employee_id AS collector_employee_id
-     FROM leaf_collections lc
-     JOIN users f ON f.id = lc.farmer_id
-     JOIN tea_lands l ON l.id = lc.tea_land_id
-     JOIN users c ON c.id = lc.collector_id
-     WHERE lc.id = $1 AND lc.field_officer_id = $2
-     LIMIT 1`,
-    [collectionId, fieldOfficerId],
   );
   return rows[0] ? mapCollection(rows[0]) : null;
 }

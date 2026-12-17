@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS tea_lands (
   registration_number TEXT,
   address TEXT NOT NULL,
   district TEXT NOT NULL,
+  division TEXT NOT NULL DEFAULT 'Division A',
   area_hectares NUMERIC(12, 4) NOT NULL CHECK (area_hectares > 0),
   ownership TEXT,
   location TEXT NOT NULL,
@@ -15,6 +16,9 @@ CREATE TABLE IF NOT EXISTS tea_lands (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE tea_lands
+  ADD COLUMN IF NOT EXISTS division TEXT NOT NULL DEFAULT 'Division A';
 
 CREATE INDEX IF NOT EXISTS tea_lands_farmer_id_created_at_idx
   ON tea_lands (farmer_id, created_at DESC);
@@ -61,7 +65,13 @@ ALTER TABLE leaf_collections
   ADD COLUMN IF NOT EXISTS green_leaf_weight_kg NUMERIC(12, 3),
   ADD COLUMN IF NOT EXISTS leaf_quality TEXT,
   ADD COLUMN IF NOT EXISTS remarks TEXT,
-  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ;
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS collected_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS weight_kg NUMERIC,
+  ADD COLUMN IF NOT EXISTS quality TEXT;
+
+ALTER TABLE leaf_collections
+  ALTER COLUMN vehicle_number DROP NOT NULL;
 
 CREATE INDEX IF NOT EXISTS leaf_collections_officer_date_idx
   ON leaf_collections (field_officer_id, collection_date DESC, collection_time DESC);

@@ -129,6 +129,9 @@ export async function saveLeafCollection(
     () => authClient.post<ApiResponse<{ collection: LeafCollection }>>('/leaf-collections', input),
     'Unable to save the leaf collection.',
   );
+  if (!response.success || !response.collection?.id) {
+    throw new Error('The server did not confirm that the collection was saved.');
+  }
   return response.collection;
 }
 

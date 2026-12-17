@@ -9,6 +9,12 @@ function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function normalizeDivision(value) {
+  if (!isNonEmptyString(value)) return null;
+  const match = /^division\s+([a-z]+)$/i.exec(value.trim());
+  return match ? `Division ${match[1].toUpperCase()}` : null;
+}
+
 function parseSector(value) {
   if (!value || typeof value !== 'object'
     || !isNonEmptyString(value.name)
@@ -30,9 +36,11 @@ function parseSector(value) {
 }
 
 function parseLand(body) {
+  const division = body && normalizeDivision(body.division);
   if (!body || !isNonEmptyString(body.landName)
     || !isNonEmptyString(body.address)
     || !isNonEmptyString(body.district)
+    || !division
     || !isNonEmptyString(body.location)
     || !Number.isFinite(Number(body.area))
     || Number(body.area) <= 0
@@ -51,6 +59,7 @@ function parseLand(body) {
       registrationNumber: typeof body.registrationNumber === 'string' ? body.registrationNumber.trim() : '',
       address: body.address.trim(),
       district: body.district.trim(),
+      division,
       area: Number(body.area),
       ownership: typeof body.ownership === 'string' ? body.ownership.trim() : '',
       location: body.location.trim(),

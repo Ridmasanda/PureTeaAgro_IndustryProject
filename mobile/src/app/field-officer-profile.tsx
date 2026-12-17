@@ -79,7 +79,7 @@ function SettingRow({
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.settingRow, pressed && styles.pressed]}>
-      <MaterialCommunityIcons name={icon} size={16} color="#168C63" />
+      <MaterialCommunityIcons name={icon} size={19} color="#168C63" />
       <ThemedText style={styles.settingLabel}>{label}</ThemedText>
       {value && <ThemedText style={styles.settingValue}>{value}</ThemedText>}
       <MaterialCommunityIcons name="chevron-right" size={17} color="#9AAAB0" />
@@ -98,21 +98,36 @@ export default function FieldOfficerProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
+  const fetchProfile = useCallback(() => getFieldOfficerProfile(), []);
+
   const loadProfile = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
-      setProfile(await getFieldOfficerProfile());
+      setProfile(await fetchProfile());
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Unable to load your profile.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchProfile]);
 
   useEffect(() => {
-    void loadProfile();
-  }, [loadProfile]);
+    let active = true;
+    void fetchProfile()
+      .then((result) => {
+        if (active) setProfile(result);
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Unable to load your profile.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchProfile]);
 
   const openEditProfile = () => {
     if (!profile) return;
@@ -294,46 +309,46 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, paddingHorizontal: 7 },
   page: { flex: 1 },
   content: { paddingBottom: 18 },
-  header: { height: 51, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(250,255,251,0.72)' },
-  backButton: { position: 'absolute', left: 5, width: 30, height: 30, justifyContent: 'center' },
-  logo: { width: 106, height: 25 },
-  title: { color: '#174B2F', fontSize: 15, lineHeight: 20, marginHorizontal: 14, marginTop: 3, marginBottom: 10 },
-  profileCard: { minHeight: 74, marginHorizontal: 14, borderRadius: 13, backgroundColor: 'rgba(235,250,241,0.94)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
-  avatar: { width: 43, height: 43, borderRadius: 23, backgroundColor: '#D5F9E5', borderWidth: 1, borderColor: '#8AE3B7', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
+  header: { height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(250,255,251,0.78)' },
+  backButton: { position: 'absolute', left: 7, width: 40, height: 40, justifyContent: 'center' },
+  logo: { width: 116, height: 30 },
+  title: { color: '#174B2F', fontSize: 19, lineHeight: 25, marginHorizontal: 14, marginTop: 8, marginBottom: 12 },
+  profileCard: { minHeight: 98, marginHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(235,250,241,0.88)', borderWidth: 1, borderColor: 'rgba(198,230,210,0.9)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10 },
+  avatar: { width: 56, height: 56, borderRadius: 29, backgroundColor: '#D5F9E5', borderWidth: 1, borderColor: '#8AE3B7', alignItems: 'center', justifyContent: 'center', marginRight: 13 },
   profileCopy: { flex: 1 },
-  name: { color: '#243B42', fontSize: 10, lineHeight: 13 },
-  role: { color: '#278B61', fontSize: 8, lineHeight: 11 },
-  officerId: { color: '#0A9A60', fontSize: 8, lineHeight: 11, fontWeight: '700' },
-  organization: { color: '#718582', fontSize: 7, lineHeight: 10, marginTop: 2 },
-  loading: { marginTop: 7 },
-  loadError: { marginHorizontal: 14, marginTop: 7, alignItems: 'center' },
-  errorText: { color: '#B42318', fontSize: 9, lineHeight: 13, textAlign: 'center' },
-  retryText: { color: '#087A4A', fontSize: 9, lineHeight: 13, fontWeight: '700', marginTop: 3 },
-  settingsCard: { marginHorizontal: 14, marginTop: 10, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.96)', overflow: 'hidden' },
-  settingRow: { minHeight: 35, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#EEF2F0' },
-  settingLabel: { color: '#263D43', fontSize: 8, lineHeight: 11, marginLeft: 10, flex: 1 },
-  settingValue: { color: '#7E8C93', fontSize: 8, lineHeight: 11, marginRight: 8 },
-  logoutButton: { height: 34, marginHorizontal: 14, marginTop: 10, borderRadius: 17, backgroundColor: 'rgba(255,239,241,0.98)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13 },
-  logoutText: { color: '#E54B58', fontSize: 8, lineHeight: 11, marginLeft: 8 },
-  bottomNavigation: { height: 55, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderTopColor: '#E4E8E6', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  name: { color: '#243B42', fontSize: 16, lineHeight: 21 },
+  role: { color: '#278B61', fontSize: 13, lineHeight: 18, marginTop: 1 },
+  officerId: { color: '#0A8056', fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  organization: { color: '#526D62', fontSize: 11, lineHeight: 15, marginTop: 3 },
+  loading: { marginTop: 10 },
+  loadError: { marginHorizontal: 12, marginTop: 10, alignItems: 'center' },
+  errorText: { color: '#A32620', fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  retryText: { color: '#087A4A', fontSize: 13, lineHeight: 18, fontWeight: '700', marginTop: 4 },
+  settingsCard: { marginHorizontal: 12, marginTop: 12, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(222,235,226,0.9)', overflow: 'hidden' },
+  settingRow: { minHeight: 51, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(231,239,234,0.95)' },
+  settingLabel: { color: '#263D43', fontSize: 14, lineHeight: 19, marginLeft: 12, flex: 1 },
+  settingValue: { color: '#526A60', fontSize: 12, lineHeight: 16, marginRight: 8 },
+  logoutButton: { minHeight: 46, marginHorizontal: 12, marginTop: 12, borderRadius: 23, backgroundColor: 'rgba(255,239,241,0.92)', borderWidth: 1, borderColor: 'rgba(245,214,218,0.92)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15 },
+  logoutText: { color: '#D94250', fontSize: 14, lineHeight: 19, marginLeft: 9 },
+  bottomNavigation: { height: 59, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderTopColor: '#E4E8E6', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   bottomTab: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 45 },
-  bottomLabel: { color: '#A8B5BB', fontSize: 7, lineHeight: 10 },
+  bottomLabel: { color: '#667A70', fontSize: 10, lineHeight: 14 },
   bottomLabelActive: { color: '#087A4A', fontWeight: '700' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,31,22,0.45)', justifyContent: 'center', padding: 18 },
   modalCard: { maxHeight: '90%', borderRadius: 14, backgroundColor: '#FFFFFF', padding: 16 },
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  modalTitle: { color: '#174B2F', fontSize: 15 },
+  modalTitle: { color: '#174B2F', fontSize: 18, lineHeight: 24 },
   modalClose: { padding: 4 },
   editFields: { flexGrow: 0 },
-  editField: { marginBottom: 9 },
-  editLabel: { color: '#536372', fontSize: 9, lineHeight: 13, marginBottom: 3 },
-  editInput: { height: 38, borderRadius: 7, borderWidth: 1, borderColor: '#D6E0E8', paddingHorizontal: 10, color: '#26384D', fontSize: 11 },
-  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 10 },
-  modalButton: { minWidth: 82, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  editField: { marginBottom: 11 },
+  editLabel: { color: '#405A4D', fontSize: 12, lineHeight: 17, marginBottom: 4 },
+  editInput: { height: 44, borderRadius: 9, borderWidth: 1, borderColor: '#D6E0E8', paddingHorizontal: 11, color: '#26384D', fontSize: 14 },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 9, marginTop: 12 },
+  modalButton: { minWidth: 94, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13 },
   cancelButton: { backgroundColor: '#F1F4F2' },
-  cancelText: { color: '#536372', fontSize: 10, fontWeight: '700' },
+  cancelText: { color: '#536372', fontSize: 13, fontWeight: '700' },
   saveButton: { backgroundColor: '#087A4A' },
-  saveText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
+  saveText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   disabledButton: { opacity: 0.6 },
   pressed: { opacity: 0.78 },
 });

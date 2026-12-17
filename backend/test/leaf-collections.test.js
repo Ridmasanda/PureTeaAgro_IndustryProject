@@ -115,14 +115,15 @@ test('farmers and farmer-specific tea lands come from the API data source', asyn
   assert.equal(landsBody.lands[0].landName, 'North Tea Estate');
 });
 
-test('collector lookup passes the vehicle number and returns registered details', async () => {
-  const response = await fetch(`${baseUrl}/collectors?vehicleNumber=KA-1234`, { headers: headers() });
+test('collector lookup returns registered collectors with assigned vehicles', async () => {
+  const response = await fetch(`${baseUrl}/collectors`, { headers: headers() });
   const body = await response.json();
 
   assert.equal(response.status, 200);
-  assert.equal(receivedVehicle, 'KA-1234');
+  assert.equal(receivedVehicle, '');
   assert.equal(body.collectors[0].fullName, 'Sampath Silva');
   assert.equal(body.collectors[0].mobile, collector.mobile);
+  assert.equal(body.collectors[0].vehicleNumber, 'KA-1234');
 });
 
 test('collection creation validates and persists linked record IDs', async () => {
@@ -167,8 +168,22 @@ test('collection creation rejects invalid quality and non-field-officer access',
       quality: 'Unknown',
     }),
   });
+  const missingVehicleResponse = await fetch(baseUrl, {
+    method: 'POST',
+    headers: { ...headers(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      farmerId: ids.farmer,
+      landId: ids.land,
+      collectorId: ids.collector,
+      collectionDate: '2026-10-02',
+      collectionTime: '10:30',
+      weightKg: 245,
+      quality: 'Good',
+    }),
+  });
   const forbiddenResponse = await fetch(`${baseUrl}/farmers`, { headers: headers('farmer') });
 
   assert.equal(invalidResponse.status, 400);
+  assert.equal(missingVehicleResponse.status, 400);
   assert.equal(forbiddenResponse.status, 403);
 });

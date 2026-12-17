@@ -21,7 +21,7 @@ function parseCollection(body) {
     typeof farmerId !== 'string' || !uuidPattern.test(farmerId)
     || typeof landId !== 'string' || !uuidPattern.test(landId)
     || typeof collectorId !== 'string' || !uuidPattern.test(collectorId)
-    || typeof vehicleNumber !== 'string' || !vehicleNumber.trim()
+    || typeof vehicleNumber !== 'string' || !vehicleNumber.trim() || vehicleNumber.trim().length > 32
     || typeof collectionDate !== 'string' || !isValidDate(collectionDate)
     || typeof collectionTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(collectionTime)
     || !Number.isFinite(numericWeight) || numericWeight <= 0

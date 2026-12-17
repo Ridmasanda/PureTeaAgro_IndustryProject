@@ -13,6 +13,7 @@ type Form = {
   registrationNumber: string;
   address: string;
   district: string;
+  division: string;
   area: string;
   ownership: string;
   location: string;
@@ -36,13 +37,14 @@ const initialForm: Form = {
   registrationNumber: '',
   address: '',
   district: '',
+  division: '',
   area: '',
   ownership: '',
   location: '',
 };
 
 function validateStep(step: number, form: Form) {
-  if (step === 0) return Boolean(form.landName.trim() && form.address.trim() && form.district.trim());
+  if (step === 0) return Boolean(form.landName.trim() && form.address.trim() && form.district.trim() && /^division\s+[a-z]+$/i.test(form.division.trim()));
   if (step === 1) return Number.isFinite(Number(form.area)) && Number(form.area) > 0;
   if (step === 2) return Boolean(form.location.trim());
   return true;
@@ -120,6 +122,7 @@ export default function FarmerRegisterTeaLandScreen() {
           registrationNumber: form.registrationNumber.trim() || null,
           address: form.address.trim(),
           district: form.district.trim(),
+          division: form.division.trim(),
           area: Number(form.area),
           ownership: form.ownership.trim() || null,
           location: form.location.trim(),
@@ -197,7 +200,22 @@ function Progress({ step }: { step: number }) {
 }
 
 function BasicInfo({ form, update, districtOpen, setDistrictOpen }: { form: Form; update: (key: keyof Form, value: string) => void; districtOpen: boolean; setDistrictOpen: (open: boolean) => void }) {
-  return <View><SectionTitle title="1. Basic Land Information" /><Field label="Land Name *" placeholder="e.g. Green Valley" value={form.landName} onChangeText={(value) => update('landName', value)} /><Field label="Land Registration Number (if applicable)" placeholder="e.g. REG-12345" value={form.registrationNumber} onChangeText={(value) => update('registrationNumber', value)} /><Field label="Address *" placeholder="e.g. No. 12, Green Lane" value={form.address} onChangeText={(value) => update('address', value)} /><ThemedText type="small" style={styles.fieldLabel}>District *</ThemedText><Pressable onPress={() => setDistrictOpen(!districtOpen)} style={styles.select}><MaterialCommunityIcons name="map-marker-outline" size={18} color="#168B3E" /><ThemedText type="small" style={[styles.selectText, !form.district && styles.placeholder]}>{form.district || 'Select District'}</ThemedText><MaterialCommunityIcons name="chevron-down" size={18} color="#39785B" /></Pressable>{districtOpen && <View style={styles.menu}>{districts.map((district) => <Pressable key={district} onPress={() => { update('district', district); setDistrictOpen(false); }} style={styles.menuItem}><ThemedText type="small">{district}</ThemedText></Pressable>)}</View>}</View>;
+  return (
+    <View>
+      <SectionTitle title="1. Basic Land Information" />
+      <Field label="Land Name *" placeholder="e.g. Green Valley" value={form.landName} onChangeText={(value) => update('landName', value)} />
+      <Field label="Land Registration Number (if applicable)" placeholder="e.g. REG-12345" value={form.registrationNumber} onChangeText={(value) => update('registrationNumber', value)} />
+      <Field label="Address *" placeholder="e.g. No. 12, Green Lane" value={form.address} onChangeText={(value) => update('address', value)} />
+      <ThemedText type="small" style={styles.fieldLabel}>District *</ThemedText>
+      <Pressable onPress={() => setDistrictOpen(!districtOpen)} style={styles.select}>
+        <MaterialCommunityIcons name="map-marker-outline" size={18} color="#168B3E" />
+        <ThemedText type="small" style={[styles.selectText, !form.district && styles.placeholder]}>{form.district || 'Select District'}</ThemedText>
+        <MaterialCommunityIcons name="chevron-down" size={18} color="#39785B" />
+      </Pressable>
+      {districtOpen && <View style={styles.menu}>{districts.map((district) => <Pressable key={district} onPress={() => { update('district', district); setDistrictOpen(false); }} style={styles.menuItem}><ThemedText type="small">{district}</ThemedText></Pressable>)}</View>}
+      <Field label="Division *" placeholder="e.g. Division A" value={form.division} onChangeText={(value) => update('division', value)} />
+    </View>
+  );
 }
 
 function SizeInfo({ form, update }: { form: Form; update: (key: keyof Form, value: string) => void }) {
@@ -323,7 +341,7 @@ function SectorList({ sectors, remainingArea, landArea, onAdd }: { sectors: Sect
 }
 
 function Review({ form, sectors }: { form: Form; sectors: Sector[] }) {
-  const rows: [string, string][] = [['Land Name', form.landName], ['Registration No.', form.registrationNumber || 'Not provided'], ['Address', form.address], ['District', form.district], ['Land Area', `${form.area} hectares`], ['GPS Location', form.location]];
+  const rows: [string, string][] = [['Land Name', form.landName], ['Registration No.', form.registrationNumber || 'Not provided'], ['Address', form.address], ['District', form.district], ['Division', form.division], ['Land Area', `${form.area} hectares`], ['GPS Location', form.location]];
   return <View><SectionTitle title="5. Review Details" /><View style={styles.reviewCard}>{rows.map(([label, value]) => <View key={label} style={styles.reviewRow}><ThemedText type="small" style={styles.reviewLabel}>{label}</ThemedText><ThemedText type="smallBold" style={styles.reviewValue}>{value}</ThemedText></View>)}<ThemedText type="smallBold" style={styles.reviewSectorHeading}>Sectors ({sectors.length})</ThemedText>{sectors.map((sector) => <View key={sector.id} style={styles.reviewSectorRow}><ThemedText type="small" style={styles.reviewLabel}>{sector.name}</ThemedText><ThemedText type="smallBold" style={styles.reviewValue}>{sector.area.toFixed(1)} ha • {sector.teaVariety}</ThemedText></View>)}</View><View style={styles.notice}><MaterialCommunityIcons name="information-outline" size={18} color="#168B3E" /><ThemedText type="small" style={styles.noticeText}>Your tea land will be reviewed before it becomes active.</ThemedText></View></View>;
 }
 
