@@ -1,157 +1,668 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { getMyAgrochemicalApplications, type AgrochemicalApplication } from '@/services/agrochemical-api';
+import { getMyHarvestEligibility } from '@/services/harvest-eligibility-api';
+import { getMyTeaLands, type TeaLand, type TeaLandSector } from '@/services/tea-land-api';
 
-type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-
-const calendarWeeks = [
-  ['30', '31', '1', '2', '3', '4', '5'],
-  ['6', '7', '8', '9', '10', '11', '12'],
-  ['13', '14', '15', '16', '17', '18', '19'],
-  ['20', '21', '22', '23', '24', '25', '26'],
-  ['27', '28', '29', '30', '1', '2', '3'],
-];
+type Eligibility = 'Ready' | 'Waiting' | 'Fallow' | 'Unknown';
 
 export default function FarmerHarvestEligibilityScreen() {
+  const [lands, setLands] = useState<TeaLand[]>([]);
+  const [applications, setApplications] = useState<AgrochemicalApplication[]>([]);
+  const [loadingLands, setLoadingLands] = useState(true);
+  const [loadingApplications, setLoadingApplications] = useState(true);
+  const [loadingEligibility, setLoadingEligibility] = useState(true);
+  const [landsError, setLandsError] = useState('');
+  const [applicationsError, setApplicationsError] = useState('');
+  const [eligibilityError, setEligibilityError] = useState('');
+  const [eligibilityBySector, setEligibilityBySector] = useState<Record<string, {
+    status: Eligibility;
+    pluckDate: string | null;
+    sprayAgainDate: string | null;
+    waitingPeriodDays: number | null;
+    daysRemaining: number | null;
+    reason: string | null;
+    limitingApplication: { productName: string; applicationDate: string } | null;
+  }>>({});
+  const [selectedLandId, setSelectedLandId] = useState('');
+  const [selectedSectorId, setSelectedSectorId] = useState('');
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoadingLands(true);
+    setLoadingApplications(true);
+    setLoadingEligibility(true);
+    setEligibilityBySector({});
+
+    getMyTeaLands().then((items) => {
+      if (active) {
+        setLands(items);
+        setLandsError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setLandsError(error instanceof Error ? error.message : 'Could not load your tea lands.');
+    }).finally(() => {
+      if (active) setLoadingLands(false);
+    });
+
+    getMyAgrochemicalApplications().then((items) => {
+      if (active) {
+        setApplications(items);
+        setApplicationsError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setApplicationsError(error instanceof Error ? error.message : 'Could not load agrochemical records.');
+    }).finally(() => {
+      if (active) setLoadingApplications(false);
+    });
+
+    getMyHarvestEligibility().then((items) => {
+      if (active) {
+        setEligibilityBySector(Object.fromEntries(items.map((item) => [item.sectorId, item])));
+        setEligibilityError('');
+      }
+    }).catch((error: unknown) => {
+      if (active) setEligibilityError(error instanceof Error ? error.message : 'Could not load harvest eligibility.');
+    }).finally(() => {
+      if (active) setLoadingEligibility(false);
+    });
+
+    return () => { active = false; };
+  }, []));
+
+  const landsWithEligibility = lands.map((land) => ({
+    ...land,
+    sectors: land.sectors.map((sector) => ({
+      ...sector,
+      status: eligibilityBySector[sector.id]?.status ?? 'Unknown',
+    })),
+  }));
+  const selectedLand = landsWithEligibility.find((land) => land.id === selectedLandId);
+  const selectedSector = selectedLand?.sectors.find((sector) => sector.id === selectedSectorId);
+  const selectedApplications = selectedLand && selectedSector
+    ? applications.filter((application) =>
+      application.landId === selectedLand.id
+      && application.sectors.some((sector) => sector.id === selectedSector.id))
+    : [];
+  const latestApplication = selectedApplications.slice().sort((first, second) =>
+    second.applicationDate.localeCompare(first.applicationDate))[0];
+  const selectedEligibility = selectedSector ? eligibilityBySector[selectedSector.id] : undefined;
+  const pluckDate = selectedEligibility?.pluckDate ?? null;
+  const sprayAgainDate = selectedEligibility?.sprayAgainDate ?? null;
+  const goBack = () => {
+    if (selectedSectorId) setSelectedSectorId('');
+    else if (selectedLandId) setSelectedLandId('');
+    else router.back();
+  };
+
   return (
+   
     <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
       <StatusBar style="dark" />
       <View pointerEvents="none" style={styles.overlay} />
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.header}>
-            <Pressable accessibilityLabel="Go back to farmer dashboard" accessibilityRole="button" onPress={() => router.back()} style={styles.backButton}>
-              <MaterialCommunityIcons name="arrow-left" size={24} color="#173F25" />
-            </Pressable>
-            <ThemedText type="smallBold" style={styles.title}>Harvest Eligibility</ThemedText>
-            <MaterialCommunityIcons name="leaf" size={29} color="#13813C" />
-          </View>
-
-          <ThemedText type="smallBold" style={styles.label}>Select Land</ThemedText>
-          <Pressable accessibilityRole="button" accessibilityLabel="Selected land: Green Valley Tea Land" style={styles.landPicker}>
-            <Image source={require('@/assets/images/background.png')} style={styles.landImage} />
-            <ThemedText type="smallBold" style={styles.landName}>Green Valley Tea Land</ThemedText>
-            <MaterialCommunityIcons name="chevron-down" size={20} color="#255C50" />
-          </Pressable>
-
-          <View style={styles.eligibilityCard}>
-            <View style={styles.eligibilityHeading}>
-              <MaterialCommunityIcons name="leaf" size={43} color="#07863C" />
-              <View>
-                <ThemedText type="subtitle" style={styles.eligibleTitle}>ELIGIBLE</ThemedText>
-                <ThemedText type="small" style={styles.eligibleSubtitle}>Harvest Eligibility</ThemedText>
+        <View style={styles.page}>
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <View style={styles.header}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={goBack} style={styles.backButton}>
+                <MaterialCommunityIcons name="chevron-left" size={23} color="#12552F" />
+              </Pressable>
+              <View style={styles.headerCopy}>
+                <ThemedText type="smallBold" style={styles.title}>Harvest Eligibility</ThemedText>
+                <ThemedText type="small" style={styles.subtitle}>
+                  {selectedSector && selectedLand
+                    ? `${selectedSector.name} · ${selectedLand.landName}`
+                    : selectedLand
+                      ? `${selectedLand.landName} · ${selectedLand.sectors.length} sectors`
+                      : `All your lands · ${landsWithEligibility.length} lands, ${landsWithEligibility.reduce((total, land) => total + land.sectors.length, 0)} sectors`}
+                </ThemedText>
               </View>
+              <View style={styles.leafBadge}><MaterialCommunityIcons name="leaf" size={17} color="#168B3E" /></View>
             </View>
-            <View style={styles.nextHarvest}>
-              <MaterialCommunityIcons name="calendar-month-outline" size={27} color="#0B6B3B" />
-              <View>
-                <ThemedText type="small" style={styles.nextLabel}>Next Eligible Harvest</ThemedText>
-                <ThemedText type="smallBold" style={styles.nextDate}>28 Sep 2026</ThemedText>
-              </View>
-            </View>
-          </View>
 
-          <View style={styles.timeline}>
-            <TimelineItem icon="file-document-outline" label="Last Application" value="12 Sep 2026" />
-            <TimelineItem icon="timer-outline" label="Waiting Period" value="15 days" />
-            <TimelineItem icon="leaf" label="Earliest Harvest" value="27 Sep 2026" />
-          </View>
+            {!!landsError && <ThemedText type="small" style={styles.error}>{landsError}</ThemedText>}
+            {!!applicationsError && selectedSector && <ThemedText type="small" style={styles.error}>{applicationsError}</ThemedText>}
+            {!!eligibilityError && <ThemedText type="small" style={styles.error}>{eligibilityError}</ThemedText>}
 
-          <View style={styles.calendarCard}>
-            <View style={styles.monthHeader}>
-              <ThemedText type="smallBold" style={styles.month}>September 2026</ThemedText>
-              <MaterialCommunityIcons name="chevron-right" size={21} color="#327761" />
-            </View>
-            <View style={styles.weekHeader}>
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <ThemedText key={day} type="small" style={styles.weekDay}>{day}</ThemedText>)}
-            </View>
-            {calendarWeeks.map((week, weekIndex) => (
-              <View key={`${weekIndex}`} style={styles.weekRow}>
-                {week.map((day, dayIndex) => {
-                  const isOutsideMonth = (weekIndex === 0 && dayIndex < 2) || (weekIndex === 4 && dayIndex > 3);
-                  const isRestricted = ['27', '28'].includes(day) && weekIndex === 3;
-                  const isEligible = day === '20' && weekIndex === 3;
-                  return (
-                    <View key={`${weekIndex}-${dayIndex}`} style={styles.dayCell}>
-                      {isEligible ? <View style={styles.selectedDay}><ThemedText type="smallBold" style={styles.selectedDayText}>{day}</ThemedText></View> : <ThemedText type="small" style={[styles.day, isOutsideMonth && styles.outsideDay, isRestricted && styles.restrictedDay]}>{day}</ThemedText>}
-                      {isRestricted && <View style={styles.redDot} />}
-                    </View>
-                  );
+            {!selectedLand && (
+              <>
+                <OverviewCounts lands={landsWithEligibility} />
+                {loadingLands && <ThemedText type="small" style={styles.message}>Loading your tea lands...</ThemedText>}
+                {!loadingLands && !landsError && lands.length === 0 && (
+                  <ThemedText type="small" style={styles.message}>No tea lands are registered to your account yet.</ThemedText>
+                )}
+                {landsWithEligibility.map((land) => (
+                  <LandCard key={land.id} land={land} onPress={() => setSelectedLandId(land.id)} />
+                ))}
+                <ThemedText type="small" style={styles.hint}>Tap a land to see its sectors and harvest dates.</ThemedText>
+              </>
+            )}
+
+            {selectedLand && !selectedSector && (
+              <>
+                <SectorTabs
+                  sectors={selectedLand.sectors}
+                  selectedSectorId={selectedSectorId}
+                  onSelect={setSelectedSectorId}
+                />
+                <LandSummary land={selectedLand} />
+                {selectedLand.sectors.map((sector) => (
+                  <SectorCard
+                    key={sector.id}
+                    sector={sector}
+                    onPress={() => setSelectedSectorId(sector.id)}
+                  />
+                ))}
+                {selectedLand.sectors.length === 0 && (
+                  <ThemedText type="small" style={styles.message}>No sectors have been added to this land yet.</ThemedText>
+                )}
+                <ThemedText type="small" style={styles.hint}>Tap a sector to see its calendar and dates.</ThemedText>
+              </>
+            )}
+
+            {selectedLand && selectedSector && (
+              <>
+                <SectorTabs
+                  sectors={selectedLand.sectors}
+                  selectedSectorId={selectedSector.id}
+                  onSelect={setSelectedSectorId}
+                />
+                <SectorEligibility
+                  sector={selectedSector}
+                  latestApplication={latestApplication}
+                  pluckDate={pluckDate}
+                  sprayAgainDate={sprayAgainDate}
+                  waitingPeriodDays={selectedEligibility?.waitingPeriodDays ?? null}
+                  daysRemaining={selectedEligibility?.daysRemaining ?? null}
+                  limitingApplication={selectedEligibility?.limitingApplication ?? null}
+                  eligibilityReason={selectedEligibility?.reason ?? null}
+                  loadingApplications={loadingApplications}
+                  loadingEligibility={loadingEligibility}
+                />
+                <EligibilityCalendar pluckDate={pluckDate} />
+              </>
+            )}
+          </ScrollView>
+
+          {selectedSector && selectedLand ? (
+            <View style={styles.footer}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push({
+                  pathname: '/farmer-record-plucking',
+                  params: {
+                    landId: selectedLand.id,
+                    landName: selectedLand.landName,
+                    sectorId: selectedSector.id,
+                    sectorName: selectedSector.name,
+                    area: String(selectedSector.area),
+                    eligibility: getEligibility(selectedSector),
+                  },
                 })}
-              </View>
-            ))}
-            <View style={styles.legend}>
-              <LegendDot color="#159447" label="Eligible" />
-              <LegendDot color="#E43C2F" label="Restricted" />
-              <LegendDot color="#8FAFC3" label="Application" />
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  getEligibility(selectedSector) !== 'Ready' && styles.reviewEligibilityButton,
+                  pressed && styles.pressed,
+                ]}>
+                <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                  {getEligibility(selectedSector) === 'Waiting'
+                    ? pluckDate ? `Plucking locked until ${formatShortDate(pluckDate)}` : 'Plucking is not available yet'
+                    : getEligibility(selectedSector) === 'Fallow'
+                      ? 'Not available for plucking'
+                      : getEligibility(selectedSector) === 'Unknown'
+                        ? 'Eligibility status unavailable'
+                        : 'Record Plucking'}
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push({
+                  pathname: '/farmer-agrochemicals',
+                  params: { landId: selectedLand.id, sectorId: selectedSector.id },
+                })}
+                style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
+                <ThemedText type="smallBold" style={styles.secondaryButtonText}>Record Agrochemical</ThemedText>
+              </Pressable>
             </View>
-          </View>
-        </ScrollView>
+          ) : null}
+        </View>
       </SafeAreaView>
     </ImageBackground>
   );
 }
 
-function TimelineItem({ icon, label, value }: { icon: IconName; label: string; value: string }) {
-  return <View style={styles.timelineItem}><View style={styles.timelineIcon}><MaterialCommunityIcons name={icon} size={19} color="#168B3E" /></View><ThemedText type="small" style={styles.timelineLabel}>{label}</ThemedText><ThemedText type="smallBold" style={styles.timelineValue}>{value}</ThemedText></View>;
+function OverviewCounts({ lands }: { lands: TeaLand[] }) {
+  const counts = lands.flatMap((land) => land.sectors).reduce(
+    (result, sector) => {
+      result[getEligibility(sector)] += 1;
+      return result;
+    },
+    { Ready: 0, Waiting: 0, Fallow: 0, Unknown: 0 },
+  );
+
+  return (
+    <View style={styles.countRow}>
+      <CountCard label="Ready" count={counts.Ready} tone="Ready" />
+      <CountCard label="Waiting" count={counts.Waiting} tone="Waiting" />
+      <CountCard label="Fallow" count={counts.Fallow + counts.Unknown} tone="Fallow" />
+    </View>
+  );
+}
+
+function CountCard({ label, count, tone }: { label: string; count: number; tone: Eligibility }) {
+  return (
+    <View style={[styles.countCard, getCountCardStyle(tone)]}>
+      <ThemedText type="smallBold" style={[styles.countValue, getStatusTextStyle(tone)]}>{count}</ThemedText>
+      <ThemedText type="small" style={[styles.countLabel, getStatusTextStyle(tone)]}>{label}</ThemedText>
+    </View>
+  );
+}
+
+function LandCard({ land, onPress }: { land: TeaLand; onPress: () => void }) {
+  const counts = countSectors(land.sectors);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`View sectors for ${land.landName}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.landCard, pressed && styles.pressed]}>
+      <View style={styles.landHeading}>
+        <View style={styles.landCopy}>
+          <ThemedText type="smallBold" style={styles.landName}>{land.landName}</ThemedText>
+          <ThemedText type="small" style={styles.landArea}>{land.area} ha</ThemedText>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={19} color="#69877A" />
+      </View>
+      <View style={styles.badgeRow}>
+        {land.sectors.map((sector, index) => {
+          const status = getEligibility(sector);
+          return (
+            <View key={sector.id} style={[styles.statusPill, getStatusPillStyle(status)]}>
+              <ThemedText type="smallBold" style={[styles.statusPillText, getStatusTextStyle(status)]}>
+                {index + 1} {statusLabel(status)}
+              </ThemedText>
+            </View>
+          );
+        })}
+      </View>
+      <ThemedText type="small" style={styles.landSummary}>
+        {counts.Ready} ready · {counts.Waiting} waiting · {counts.Fallow + counts.Unknown} follow
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+function LandSummary({ land }: { land: TeaLand }) {
+  const counts = countSectors(land.sectors);
+  const readyCount = counts.Ready;
+  return (
+    <View style={styles.summaryCard}>
+      <ThemedText type="smallBold" style={styles.summaryTitle}>
+        {readyCount} of {land.sectors.length} ready
+      </ThemedText>
+      <ThemedText type="small" style={styles.summarySubtitle}>
+        {readyCount > 0 ? 'Select a ready sector to see its dates.' : 'No sectors are currently marked ready.'}
+      </ThemedText>
+    </View>
+  );
+}
+
+function SectorTabs({
+  sectors, selectedSectorId, onSelect,
+}: {
+  sectors: TeaLandSector[];
+  selectedSectorId: string;
+  onSelect: (sectorId: string) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+      <Tab label="All" active={!selectedSectorId} onPress={() => onSelect('')} />
+      {sectors.map((sector, index) => (
+        <Tab
+          key={sector.id}
+          label={`${index + 1}`}
+          active={selectedSectorId === sector.id}
+          onPress={() => onSelect(sector.id)}
+        />
+      ))}
+    </ScrollView>
+  );
+}
+
+function Tab({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[styles.tab, active && styles.activeTab]}>
+      <ThemedText type="smallBold" style={[styles.tabText, active && styles.activeTabText]}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+function SectorCard({ sector, onPress }: { sector: TeaLandSector; onPress: () => void }) {
+  const status = getEligibility(sector);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`View harvest dates for ${sector.name}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.sectorCard, pressed && styles.pressed]}>
+      <View style={styles.sectorCopy}>
+        <ThemedText type="smallBold" style={styles.sectorName}>{sector.name}</ThemedText>
+        <ThemedText type="small" style={styles.sectorSubtitle}>
+          {status === 'Ready' ? 'Pluck now · Spray again allowed' : statusText(status, sector.status)}
+        </ThemedText>
+      </View>
+      <View style={[styles.sectorBadge, getStatusPillStyle(status)]}>
+        <ThemedText type="smallBold" style={[styles.sectorBadgeText, getStatusTextStyle(status)]}>
+          {statusLabel(status)}
+        </ThemedText>
+      </View>
+    </Pressable>
+  );
+}
+
+function SectorEligibility({
+  sector, latestApplication, pluckDate, sprayAgainDate, waitingPeriodDays, daysRemaining,
+  limitingApplication, eligibilityReason, loadingApplications, loadingEligibility,
+}: {
+  sector: TeaLandSector;
+  latestApplication?: AgrochemicalApplication;
+  pluckDate: string | null;
+  sprayAgainDate: string | null;
+  waitingPeriodDays: number | null;
+  daysRemaining: number | null;
+  limitingApplication: { productName: string; applicationDate: string } | null;
+  eligibilityReason: string | null;
+  loadingApplications: boolean;
+  loadingEligibility: boolean;
+}) {
+  const status = getEligibility(sector);
+
+  return (
+    <>
+      <View style={[styles.eligibilityCard, status === 'Waiting' && styles.waitingEligibilityCard]}>
+        <ThemedText type="smallBold" style={[styles.eligibilityTitle, status === 'Waiting' && styles.waitingTitle]}>
+          {status === 'Ready' ? 'ELIGIBLE' : status === 'Waiting' ? getWaitingTitle(daysRemaining) : statusLabel(status).toUpperCase()}
+        </ThemedText>
+        <ThemedText type="small" style={styles.eligibilitySubtitle}>
+          {status === 'Ready'
+            ? `You can pluck ${sector.name} now`
+            : status === 'Waiting'
+              ? `Do not pluck ${sector.name} yet`
+              : statusText(status, sector.status)}
+        </ThemedText>
+      </View>
+
+      <View style={styles.dateRow}>
+        <DateCard
+          title="Pluck from"
+          value={loadingApplications || loadingEligibility ? 'Loading...' : pluckDate ? formatDate(pluckDate) : 'No record'}
+        />
+        <DateCard
+          title="Spray again from"
+          value={loadingApplications || loadingEligibility ? 'Loading...' : sprayAgainDate ? formatDate(sprayAgainDate) : 'No record'}
+        />
+      </View>
+      {latestApplication && (
+        <ThemedText type="small" style={styles.lastApplication}>
+          Last application: {latestApplication.productName} · {formatDate(latestApplication.applicationDate)}
+        </ThemedText>
+      )}
+      {limitingApplication && waitingPeriodDays !== null && (
+        <ThemedText type="small" style={styles.lastApplication}>
+          PHI limit: {limitingApplication.productName} · {waitingPeriodDays} days
+        </ThemedText>
+      )}
+      {eligibilityReason === 'PHI_NOT_CONFIGURED' && (
+        <ThemedText type="small" style={styles.error}>PHI is not configured for a recorded chemical. Contact an administrator.</ThemedText>
+      )}
+      {eligibilityReason === 'MINIMUM_GAP_NOT_CONFIGURED' && (
+        <ThemedText type="small" style={styles.error}>Minimum gap is not configured for a recorded chemical. Contact an administrator.</ThemedText>
+      )}
+    </>
+  );
+}
+
+function DateCard({ title, value }: { title: string; value: string }) {
+  return (
+    <View style={styles.dateCard}>
+      <ThemedText type="small" style={styles.dateLabel}>{title}</ThemedText>
+      <ThemedText type="smallBold" style={styles.dateValue}>{value}</ThemedText>
+    </View>
+  );
+}
+
+function EligibilityCalendar({
+  pluckDate,
+}: {
+  pluckDate: string | null;
+}) {
+  const today = new Date();
+  const year = today.getFullYear();
+  const monthIndex = today.getMonth();
+  const monthName = today.toLocaleString('en', { month: 'long' });
+  const firstDay = new Date(year, monthIndex, 1).getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const cells: (number | null)[] = [
+    ...Array.from({ length: firstDay }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  return (
+    <View style={styles.calendarCard}>
+      <View style={styles.monthHeader}>
+        <ThemedText type="smallBold" style={styles.month}>{monthName} {year}</ThemedText>
+        <MaterialCommunityIcons name="chevron-right" size={19} color="#327761" />
+      </View>
+      <View style={styles.weekHeader}>
+        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => (
+          <ThemedText key={day} type="small" style={styles.weekDay}>{day}</ThemedText>
+        ))}
+      </View>
+      {Array.from({ length: cells.length / 7 }, (_, weekIndex) => (
+        <View key={weekIndex} style={styles.weekRow}>
+          {cells.slice(weekIndex * 7, weekIndex * 7 + 7).map((day, dayIndex) => {
+            const isToday = day === today.getDate();
+            const date = day === null
+              ? null
+              : `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const canPluck = date !== null && pluckDate !== null ? date >= pluckDate : null;
+            return (
+              <View key={`${weekIndex}-${dayIndex}`} style={styles.dayCell}>
+                {day !== null && (
+                  <View style={[styles.dayNumber, isToday && styles.selectedDay]}>
+                    <ThemedText type={isToday ? 'smallBold' : 'small'} style={[
+                      styles.day,
+                      isToday && styles.selectedDayText,
+                    ]}>{day}</ThemedText>
+                  </View>
+                )}
+                {canPluck !== null && (
+                  <View style={[styles.calendarDot, canPluck ? styles.canPluckDot : styles.cannotPluckDot]} />
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ))}
+      <View style={styles.legend}>
+        <LegendDot color="#159447" label="Can pluck" />
+        <LegendDot color="#E43C2F" label="Cannot pluck" />
+      </View>
+    </View>
+  );
 }
 
 function LegendDot({ color, label }: { color: string; label: string }) {
-  return <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: color }]} /><ThemedText type="small" style={styles.legendText}>{label}</ThemedText></View>;
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <ThemedText type="small" style={styles.legendText}>{label}</ThemedText>
+    </View>
+  );
 }
 
-function NavItem({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress?: () => void }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={styles.navItem}><MaterialCommunityIcons name={icon} size={21} color={active ? '#168B3E' : '#58776A'} /><ThemedText type="small" style={[styles.navLabel, active && styles.activeLabel]}>{label}</ThemedText>{active && <View style={styles.indicator} />}</Pressable>;
+function countSectors(sectors: TeaLandSector[]) {
+  return sectors.reduce(
+    (result, sector) => {
+      result[getEligibility(sector)] += 1;
+      return result;
+    },
+    { Ready: 0, Waiting: 0, Fallow: 0, Unknown: 0 },
+  );
+}
+
+function getCountCardStyle(status: Eligibility) {
+  if (status === 'Ready') return styles.readyCountCard;
+  if (status === 'Waiting') return styles.waitingCountCard;
+  return styles.fallowCountCard;
+}
+
+function getStatusPillStyle(status: Eligibility) {
+  if (status === 'Ready') return styles.readypill;
+  if (status === 'Waiting') return styles.waitingpill;
+  if (status === 'Fallow') return styles.fallowpill;
+  return styles.unknownpill;
+}
+
+function getStatusTextStyle(status: Eligibility) {
+  if (status === 'Ready') return styles.readyText;
+  if (status === 'Waiting') return styles.waitingText;
+  if (status === 'Fallow') return styles.fallowText;
+  return styles.unknownText;
+}
+
+function getEligibility(sector: TeaLandSector): Eligibility {
+  const status = (sector.status ?? '').toLowerCase();
+  if (status.includes('fallow') || status.includes('prun')) return 'Fallow';
+  if (status.includes('wait') || status.includes('lock') || status.includes('restrict')) return 'Waiting';
+  if (status.includes('ready') || status.includes('eligib') || status.includes('pluck')) return 'Ready';
+  return 'Unknown';
+}
+
+function statusLabel(status: Eligibility) {
+  return status === 'Unknown' ? 'Follow' : status;
+}
+
+function statusText(status: Eligibility, sourceStatus?: string) {
+  if (status === 'Waiting') return sourceStatus || 'Harvest is temporarily unavailable';
+  if (status === 'Fallow') return sourceStatus || 'No harvest right now';
+  if (status === 'Unknown') return 'Harvest status is not available';
+  return sourceStatus || 'Ready for plucking';
+}
+
+function getWaitingTitle(daysRemaining: number | null) {
+  return daysRemaining === null ? 'WAITING' : `WAIT ${daysRemaining} DAYS`;
+}
+
+function formatDate(value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (!year || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return value;
+  return `${String(day).padStart(2, '0')} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]} ${year}`;
+}
+
+function formatShortDate(value: string) {
+  return formatDate(value).replace(/ \d{4}$/, '');
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5FCF7' },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#F7FFF8', opacity: 0.65 },
+  container: { flex: 1, backgroundColor: '#F3F8F1' },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#F7FFF8', opacity: 0.4 },
   safeArea: { flex: 1 },
-  content: { paddingHorizontal: 14, paddingTop: 7, paddingBottom: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  backButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  title: { color: '#173F35', fontSize: 18 },
-  label: { color: '#4A7180', fontSize: 15, marginBottom: 5 },
-  landPicker: { height: 50, borderRadius: 10, borderWidth: 1, borderColor: '#C8E5D8', backgroundColor: 'rgba(255,255,255,0.9)', flexDirection: 'row', alignItems: 'center', paddingRight: 10, gap: 9 },
-  landImage: { width: 60, height: 48, borderRadius: 8 },
-  landName: { flex: 1, color: '#47736D', fontSize: 12 },
-  eligibilityCard: { borderRadius: 12, borderWidth: 1.5, borderColor: '#9BE0A8', backgroundColor: 'rgba(239, 255, 237, 0.88)', padding: 12, alignItems: 'center', marginTop: 15 },
-  eligibilityHeading: { flexDirection: 'row', alignItems: 'center', gap: 13 },
-  eligibleTitle: { color: '#0B713B', fontSize: 25, lineHeight: 29, fontWeight: '800' },
-  eligibleSubtitle: { color: '#50906C', fontSize: 11 },
-  nextHarvest: { width: '68%', minHeight: 66, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.65)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8 },
-  nextLabel: { color: '#4E8068', fontSize: 10 },
-  nextDate: { color: '#1C6748', fontSize: 20, marginTop: 2 },
-  timeline: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E2F1E7', marginTop: 15, paddingVertical: 10 },
-  timelineItem: { flex: 1, alignItems: 'center', borderRightWidth: 1, borderRightColor: '#E2F1E7' },
-  timelineIcon: { height: 24, justifyContent: 'center' },
-  timelineLabel: { color: '#64847B', fontSize: 9, textAlign: 'center', marginTop: 2 },
-  timelineValue: { color: '#34705A', fontSize: 10, marginTop: 2 },
-  calendarCard: { borderRadius: 12, borderWidth: 1, borderColor: '#CFE8DA', backgroundColor: 'rgba(255,255,255,0.88)', padding: 12, marginTop: 13 },
+  page: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20 },
+  header: { minHeight: 50, flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  backButton: { width: 36, height: 40, justifyContent: 'center' },
+  headerCopy: { flex: 1, alignItems: 'center' },
+  title: { color: '#173F35', fontSize: 16 },
+  subtitle: { color: '#688276', fontSize: 10, marginTop: 2 },
+  leafBadge: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#DDF5E6', alignItems: 'center', justifyContent: 'center' },
+  countRow: { flexDirection: 'row', gap: 7, marginBottom: 9 },
+  countCard: { flex: 1, minHeight: 54, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  readyCountCard: { backgroundColor: '#E1F7E5' },
+  waitingCountCard: { backgroundColor: '#FCE4E3' },
+  fallowCountCard: { backgroundColor: '#E8ECEE' },
+  countValue: { fontSize: 16, lineHeight: 20 },
+  countLabel: { fontSize: 10 },
+  readyText: { color: '#087A38' },
+  waitingText: { color: '#B42318' },
+  fallowText: { color: '#607078' },
+  unknownText: { color: '#607078' },
+  landCard: { borderRadius: 12, backgroundColor: '#FFF', padding: 12, marginBottom: 9, borderWidth: 1, borderColor: '#E5EEE7' },
+  landHeading: { flexDirection: 'row', alignItems: 'center' },
+  landCopy: { flex: 1 },
+  landName: { color: '#234A37', fontSize: 12 },
+  landArea: { color: '#738A7E', fontSize: 10, marginTop: 2 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 7 },
+  statusPill: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
+  readypill: { backgroundColor: '#E1F7E5' },
+  waitingpill: { backgroundColor: '#FCE4E3' },
+  fallowpill: { backgroundColor: '#E8ECEE' },
+  unknownpill: { backgroundColor: '#E8ECEE' },
+  statusPillText: { fontSize: 9 },
+  landSummary: { color: '#6A8275', fontSize: 10, marginTop: 7 },
+  hint: { color: '#668075', fontSize: 10, marginTop: 5 },
+  message: { color: '#527565', fontSize: 12, textAlign: 'center', marginVertical: 20 },
+  error: { color: '#B42318', fontSize: 11, marginBottom: 9 },
+  tabs: { gap: 7, paddingBottom: 9 },
+  tab: { minWidth: 54, height: 32, borderRadius: 17, borderWidth: 1, borderColor: '#A8CBB7', backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  activeTab: { borderColor: '#12552F', backgroundColor: '#12552F' },
+  tabText: { color: '#47705C', fontSize: 10 },
+  activeTabText: { color: '#FFF' },
+  summaryCard: { minHeight: 64, borderRadius: 12, borderWidth: 1, borderColor: '#CEE8D4', backgroundColor: '#EFF9EF', alignItems: 'center', justifyContent: 'center', marginBottom: 9, paddingHorizontal: 10, paddingVertical: 8 },
+  summaryTitle: { color: '#126032', fontSize: 18 },
+  summarySubtitle: { color: '#688276', fontSize: 10, marginTop: 4 },
+  sectorCard: { minHeight: 58, borderRadius: 11, borderWidth: 1, borderColor: '#E4ECE6', backgroundColor: '#FFF', paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  sectorCopy: { flex: 1 },
+  sectorName: { color: '#274A38', fontSize: 12 },
+  sectorSubtitle: { color: '#71877C', fontSize: 10, marginTop: 3 },
+  sectorBadge: { borderRadius: 11, paddingHorizontal: 9, paddingVertical: 5 },
+  sectorBadgeText: { fontSize: 9 },
+  eligibilityCard: { minHeight: 62, borderRadius: 12, borderWidth: 1, borderColor: '#CDEBD1', backgroundColor: '#EFF9EF', alignItems: 'center', justifyContent: 'center', marginBottom: 9, paddingHorizontal: 10, paddingVertical: 8 },
+  waitingEligibilityCard: { borderColor: '#F5C7C4', backgroundColor: '#FCE4E3' },
+  eligibilityTitle: { color: '#126032', fontSize: 18, lineHeight: 22 },
+  waitingTitle: { color: '#B42318' },
+  eligibilitySubtitle: { color: '#688276', fontSize: 10, marginTop: 4 },
+  dateRow: { flexDirection: 'row', gap: 8 },
+  dateCard: { flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: '#E2ECE4', backgroundColor: '#FFF', justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 6 },
+  dateLabel: { color: '#72887D', fontSize: 9 },
+  dateValue: { color: '#294D39', fontSize: 11, marginTop: 3 },
+  lastApplication: { color: '#71877D', fontSize: 9, marginTop: 7 },
+  calendarCard: { borderRadius: 12, borderWidth: 1, borderColor: '#D7E8DC', backgroundColor: '#FFF', padding: 12, marginTop: 9 },
   monthHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  month: { color: '#2A5C4F', fontSize: 15 },
-  weekHeader: { flexDirection: 'row', marginTop: 12 },
-  weekDay: { flex: 1, textAlign: 'center', color: '#8AA09C', fontSize: 8 },
-  weekRow: { flexDirection: 'row', minHeight: 29, alignItems: 'center' },
-  dayCell: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 29 },
+  month: { color: '#2A5C4F', fontSize: 12 },
+  weekHeader: { flexDirection: 'row', marginTop: 9 },
+  weekDay: { flex: 1, textAlign: 'center', color: '#8AA09C', fontSize: 9 },
+  weekRow: { flexDirection: 'row', minHeight: 30, alignItems: 'center' },
+  dayCell: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 30 },
+  dayNumber: { width: 23, height: 23, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   day: { color: '#47736D', fontSize: 10 },
-  outsideDay: { color: '#C2D0CE' },
-  restrictedDay: { color: '#E23B36', fontWeight: '700' },
-  selectedDay: { width: 21, height: 21, borderRadius: 11, backgroundColor: '#119448', alignItems: 'center', justifyContent: 'center' },
-  selectedDayText: { color: '#FFF', fontSize: 10 },
-  redDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#EA493C', position: 'absolute', bottom: -1, right: 8 },
-  legend: { flexDirection: 'row', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: '#E4F1E7', paddingTop: 11, marginTop: 6 },
+  selectedDay: { backgroundColor: '#119448' },
+  selectedDayText: { color: '#FFF' },
+  calendarDot: { position: 'absolute', width: 5, height: 5, borderRadius: 3, bottom: 0 },
+  canPluckDot: { backgroundColor: '#159447' },
+  cannotPluckDot: { backgroundColor: '#E43C2F' },
+  legend: { flexDirection: 'row', justifyContent: 'center', gap: 18, borderTopWidth: 1, borderTopColor: '#E4F1E7', paddingTop: 9, marginTop: 5 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendDot: { width: 9, height: 9, borderRadius: 5 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { color: '#70908A', fontSize: 9 },
-  bottomNav: { height: 61, borderTopWidth: 1, borderTopColor: '#D9E9DC', backgroundColor: 'rgba(255,255,255,0.98)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
-  navItem: { alignItems: 'center', justifyContent: 'center', minWidth: 58, height: 58 },
-  navLabel: { color: '#648074', fontSize: 8, marginTop: 2 },
-  activeLabel: { color: '#168B3E', fontWeight: '700' },
-  indicator: { width: 20, height: 2, borderRadius: 1, backgroundColor: '#168B3E', marginTop: 3 },
+  footer: { paddingHorizontal: 14, paddingTop: 7, paddingBottom: 10, gap: 7 },
+  primaryButton: { minHeight: 46, borderRadius: 10, backgroundColor: '#12552F', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  disabledButton: { backgroundColor: '#9BAAA3' },
+  reviewEligibilityButton: { backgroundColor: '#8D6A00' },
+  primaryButtonText: { color: '#FFF', fontSize: 11, textAlign: 'center' },
+  secondaryButton: { minHeight: 42, borderRadius: 10, borderWidth: 1, borderColor: '#8BB79B', backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center' },
+  secondaryButtonText: { color: '#12552F', fontSize: 10 },
+  pressed: { opacity: 0.78 },
 });

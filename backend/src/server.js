@@ -5,6 +5,11 @@ const cors = require('cors');
 const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
 const teaLandRoutes = require('./routes/tea-lands');
+const agrochemicalApplicationRoutes = require('./routes/agrochemical-applications');
+const harvestEligibilityRoutes = require('./routes/harvest-eligibility');
+const approvedAgrochemicalRoutes = require('./routes/approved-agrochemicals');
+const sectorStatusRoutes = require('./routes/sector-statuses');
+const collectorRoutes = require('./routes/collectors');
 
 const app = express();
 
@@ -12,6 +17,11 @@ app.use(cors());
 app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/tea-lands', teaLandRoutes);
+app.use('/api/agrochemical-applications', agrochemicalApplicationRoutes);
+app.use('/api/harvest-eligibility', harvestEligibilityRoutes);
+app.use('/api/approved-agrochemicals', approvedAgrochemicalRoutes);
+app.use('/api/tea-land-sectors', sectorStatusRoutes);
+app.use('/api/collectors', collectorRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
