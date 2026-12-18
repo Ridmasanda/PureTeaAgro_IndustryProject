@@ -1,14 +1,24 @@
-const mongoose = require('mongoose');
+const { Pool } = require('pg');
+const fs = require('node:fs');
+const path = require('node:path');
 
-async function connectDB() {
-  const mongoUri = process.env.MONGODB_URI;
+const connectionString = process.env.DATABASE_URL;
 
-  if (!mongoUri) {
-    throw new Error('MONGODB_URI is not configured in the environment.');
-  }
-
-  await mongoose.connect(mongoUri);
-  console.log('MongoDB connected successfully');
+if (!connectionString) {
+  throw new Error('DATABASE_URL is not configured in the environment.');
 }
 
-module.exports = connectDB;
+const pool = new Pool({
+  connectionString,
+  connectionTimeoutMillis: 10000,
+});
+
+async function connectDB() {
+  await pool.query('SELECT 1');
+  const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+  await pool.query(schema);
+  console.log('Supabase PostgreSQL connected successfully');
+}
+
+module.exports = pool;
+module.exports.connectDB = connectDB;

@@ -1,23 +1,17 @@
 require('dotenv').config();
 
-const dns = require('dns');
 const express = require('express');
 const cors = require('cors');
-const connectDB = require('./config/db');
+const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
-
-const dnsServers = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
-  .split(',')
-  .map((server) => server.trim())
-  .filter(Boolean);
-
-dns.setServers(dnsServers);
+const teaLandRoutes = require('./routes/tea-lands');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 app.use('/api/auth', authRoutes);
+app.use('/api/tea-lands', teaLandRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -29,11 +23,11 @@ app.get('/api/health', (req, res) => {
 app.use((error, _req, res, _next) => {
   console.error(error);
 
-  if (error.name === 'ValidationError') {
+  if (['22001', '23502', '23503', '23514', '22P02'].includes(error.code)) {
     return res.status(400).json({
       success: false,
       message: 'Request validation failed.',
-      errors: Object.values(error.errors).map((validationError) => validationError.message),
+      errors: ['One or more fields are invalid.'],
     });
   }
 
@@ -53,7 +47,7 @@ async function startServer() {
       console.log(`API server running on port ${port}`);
     });
   } catch (error) {
-    console.error('Unable to connect to MongoDB:', error.message);
+    console.error('Unable to connect to Supabase PostgreSQL:', error.message);
     process.exit(1);
   }
 }

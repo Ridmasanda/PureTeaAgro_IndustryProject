@@ -1,90 +1,67 @@
-const mongoose = require('mongoose');
+const pool = require('../config/db');
 
-const userSchema = new mongoose.Schema(
-  {
-    fullName: {
-      type: String,
-      required: [true, 'Full name is required'],
-      trim: true,
-      maxlength: 100,
-    },
-    nic: {
-      type: String,
-      trim: true,
-      uppercase: true,
-      maxlength: 20,
-    },
-    mobile: {
-      type: String,
-      trim: true,
-      maxlength: 20,
-    },
-    email: {
-      type: String,
-      required: [true, 'Email is required'],
-      unique: true,
-      lowercase: true,
-      trim: true,
-      maxlength: 254,
-    },
-    passwordHash: {
-      type: String,
-      required: [true, 'Password hash is required'],
-      select: false,
-    },
-    role: {
-      type: String,
-      enum: ['administrator', 'farmer', 'tea-inspector', 'field-officer', 'factory-officer', 'leaf-collector'],
-      required: [true, 'User role is required'],
-    },
-    address: {
-      type: String,
-      trim: true,
-      maxlength: 250,
-    },
-    organization: {
-      type: String,
-      trim: true,
-      maxlength: 150,
-    },
-    district: {
-      type: String,
-      trim: true,
-      maxlength: 100,
-    },
-    designation: {
-      type: String,
-      trim: true,
-      maxlength: 100,
-    },
-    inspectorId: {
-      type: String,
-      trim: true,
-      uppercase: true,
-      sparse: true,
-      unique: true,
-    },
-    employeeId: {
-      type: String,
-      trim: true,
-      uppercase: true,
-      sparse: true,
-      unique: true,
-    },
-    factory: {
-      type: String,
-      trim: true,
-      maxlength: 150,
-    },
-    status: {
-      type: String,
-      enum: ['pending', 'approved', 'rejected', 'suspended'],
-      default: 'pending',
-    },
-  },
-  {
-    timestamps: true,
-  },
-);
+function mapUser(row) {
+  if (!row) {
+    return null;
+  }
 
-module.exports = mongoose.model('User', userSchema);
+  return {
+    _id: row.id,
+    fullName: row.full_name,
+    nic: row.nic,
+    mobile: row.mobile,
+    email: row.email,
+    passwordHash: row.password_hash,
+    role: row.role,
+    address: row.address,
+    organization: row.organization,
+    district: row.district,
+    designation: row.designation,
+    inspectorId: row.inspector_id,
+    employeeId: row.employee_id,
+    factory: row.factory,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function findByEmail(email) {
+  const { rows } = await pool.query(
+    'SELECT * FROM users WHERE email = $1 LIMIT 1',
+    [email],
+  );
+
+  return mapUser(rows[0]);
+}
+
+async function create(user) {
+  const { rows } = await pool.query(
+    `INSERT INTO users (
+      full_name, nic, mobile, email, password_hash, role, address,
+      organization, district, designation, inspector_id, employee_id, factory
+    ) VALUES (
+      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+    )
+    RETURNING *`,
+    [
+      user.fullName.trim(),
+      user.nic?.trim().toUpperCase() || null,
+      user.mobile?.trim() || null,
+      user.email.trim().toLowerCase(),
+      user.passwordHash,
+      user.role,
+      user.address?.trim() || null,
+      user.organization?.trim() || null,
+      user.district?.trim() || null,
+      user.designation?.trim() || null,
+      user.inspectorId?.trim().toUpperCase() || null,
+      user.employeeId?.trim().toUpperCase() || null,
+      user.factory?.trim() || null,
+    ],
+  );
+
+  return mapUser(rows[0]);
+}
+
+module.exports = { findByEmail, create };
