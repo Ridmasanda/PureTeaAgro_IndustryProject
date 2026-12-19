@@ -3,6 +3,7 @@ const TeaInspectorController = require('../controllers/tea-inspector');
 const TeaInspectorVisitsController = require('../controllers/tea-inspector-visits');
 const TeaInspectorDashboardController = require('../controllers/tea-inspector-dashboard');
 const TeaInspectorAlertsController = require('../controllers/tea-inspector-alerts');
+const TeaInspectorAccountController = require('../controllers/tea-inspector-account');
 const {
   authenticate,
   requireRole,
@@ -18,6 +19,14 @@ router.get('/alerts', TeaInspectorAlertsController.listAlerts);
 router.get('/alerts/unread-count', TeaInspectorAlertsController.getUnreadCount);
 router.post('/alerts/mark-all-read', TeaInspectorAlertsController.markAllRead);
 router.patch('/alerts/:id/read', TeaInspectorAlertsController.markRead);
+
+router.get('/me/notification-settings', TeaInspectorAccountController.getNotificationSettings);
+router.put('/me/notification-settings', TeaInspectorAccountController.updateNotificationSettings);
+router.put('/me/password', TeaInspectorAccountController.updatePassword);
+router.get('/me', TeaInspectorAccountController.getMe);
+router.put('/me', TeaInspectorAccountController.updateMe);
+router.post('/support/tickets', TeaInspectorAccountController.createSupportTicket);
+router.get('/support/faqs', TeaInspectorAccountController.getSupportFaqs);
 
 router.get('/areas', TeaInspectorController.listAreas);
 router.get('/farmers', TeaInspectorController.listFarmers);
