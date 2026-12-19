@@ -32,7 +32,9 @@ function createToken(user) {
 }
 
 function publicUser(user) {
-  const { passwordHash, ...userData } = user;
+  const userData = { ...user };
+  delete userData.passwordHash;
+  delete userData.password_hash;
   return {
     ...userData,
     _id: user._id.toString(),
@@ -157,6 +159,15 @@ router.post('/login', async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: `This account is ${user.status}.`,
+      });
+    }
+
+    if (user.role === 'tea-inspector' && user.approvalStatus !== 'approved') {
+      return res.status(403).json({
+        success: false,
+        message: user.approvalStatus === 'pending'
+          ? 'Your account is pending approval.'
+          : 'Your account has not been approved.',
       });
     }
 

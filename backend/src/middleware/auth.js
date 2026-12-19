@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
 function authenticate(req, res, next) {
   const authorization = req.get('Authorization');
@@ -19,6 +20,7 @@ function authenticate(req, res, next) {
       return res.status(401).json({ success: false, message: 'Invalid authentication token.' });
     }
 
+    req.user = { id: payload.userId, role: payload.role };
     req.auth = { userId: payload.userId, role: payload.role };
     return next();
   } catch {
@@ -35,4 +37,33 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { authenticate, requireRole };
+const requireTeaInspector = requireRole('tea-inspector');
+
+async function requireApprovedInspector(req, res, next) {
+  if (!req.user || typeof req.user.id !== 'string') {
+    return res.status(401).json({ success: false, message: 'Authentication is required.' });
+  }
+
+  try {
+    const approvalStatus = await User.findApprovalStatusById(req.user.id);
+    if (approvalStatus !== 'approved') {
+      return res.status(403).json({
+        success: false,
+        message: approvalStatus === 'pending'
+          ? 'Your account is pending approval.'
+          : 'Your account has not been approved.',
+      });
+    }
+
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = {
+  authenticate,
+  requireRole,
+  requireTeaInspector,
+  requireApprovedInspector,
+};

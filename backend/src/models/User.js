@@ -21,6 +21,7 @@ function mapUser(row) {
     employeeId: row.employee_id,
     factory: row.factory,
     status: row.status,
+    approvalStatus: row.approval_status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -33,6 +34,15 @@ async function findByEmail(email) {
   );
 
   return mapUser(rows[0]);
+}
+
+async function findApprovalStatusById(id) {
+  const { rows } = await pool.query(
+    'SELECT approval_status FROM users WHERE id = $1 LIMIT 1',
+    [id],
+  );
+
+  return rows[0]?.approval_status ?? null;
 }
 
 async function create(user) {
@@ -64,4 +74,4 @@ async function create(user) {
   return mapUser(rows[0]);
 }
 
-module.exports = { findByEmail, create };
+module.exports = { findByEmail, findApprovalStatusById, create };

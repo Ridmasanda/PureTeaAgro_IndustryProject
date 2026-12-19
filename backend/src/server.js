@@ -33,6 +33,13 @@ app.get('/api/health', (req, res) => {
 app.use((error, _req, res, _next) => {
   console.error(error);
 
+  if ([403, 404].includes(error.statusCode)) {
+    return res.status(error.statusCode).json({
+      success: false,
+      message: error.message,
+    });
+  }
+
   if (['22001', '23502', '23503', '23514', '22P02'].includes(error.code)) {
     return res.status(400).json({
       success: false,
