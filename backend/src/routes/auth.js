@@ -1,12 +1,22 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { rateLimit } = require('express-rate-limit');
 const User = require('../models/User');
 
 const router = express.Router();
+const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many login attempts. Please try again later.',
+  },
+});
 
 const allowedRoles = [
-  'administrator',
   'farmer',
   'tea-inspector',
   'field-officer',
@@ -74,6 +84,13 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
+    if (role === 'administrator') {
+      return res.status(403).json({
+        success: false,
+        message: 'Administrator accounts must be provisioned by an authorized administrator.',
+      });
+    }
+
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({
         success: false,
@@ -135,7 +152,7 @@ router.post('/register', async (req, res, next) => {
   }
 });
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', loginRateLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
 

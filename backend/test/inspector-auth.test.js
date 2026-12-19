@@ -169,4 +169,69 @@ test('login blocks pending tea inspectors and never returns their password hash'
   assert.equal(approvedResponse.status, 200);
   assert.equal('passwordHash' in approvedBody.user, false);
   assert.equal('password_hash' in approvedBody.user, false);
+
+  let limitedResponse;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'inspector@example.com', password: 'password' }),
+    });
+    if (attempt < 3) {
+      assert.equal(response.status, 200);
+    } else {
+      limitedResponse = response;
+    }
+  }
+  const limitedBody = await limitedResponse.json();
+  assert.equal(limitedResponse.status, 429);
+  assert.equal(limitedBody.message, 'Too many login attempts. Please try again later.');
+});
+
+test('public registration cannot create administrator accounts', async (t) => {
+  const authRoutes = require('../src/routes/auth');
+  const originalFindByEmail = User.findByEmail;
+  const originalCreate = User.create;
+  let databaseCalls = 0;
+  const app = express();
+  app.use(express.json());
+  app.use('/api/auth', authRoutes);
+  const server = http.createServer(app);
+
+  t.after(async () => {
+    User.findByEmail = originalFindByEmail;
+    User.create = originalCreate;
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  User.findByEmail = async () => {
+    databaseCalls += 1;
+    return null;
+  };
+  User.create = async () => {
+    databaseCalls += 1;
+    throw new Error('Public registration must not create administrator users.');
+  };
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const response = await fetch(`http://127.0.0.1:${address.port}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Unauthorized Administrator',
+      email: 'admin@example.com',
+      password: 'valid-password',
+      role: 'administrator',
+    }),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 403);
+  assert.equal(
+    body.message,
+    'Administrator accounts must be provisioned by an authorized administrator.',
+  );
+  assert.equal(databaseCalls, 0);
+  assert.equal('token' in body, false);
 });
