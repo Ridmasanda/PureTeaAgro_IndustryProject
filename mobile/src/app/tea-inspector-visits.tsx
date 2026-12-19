@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { useVisit } from '@/hooks/useTeaInspector';
+import { useFarmer, useFarmerLands, useVisit } from '@/hooks/useTeaInspector';
 import type { Visit as ApiVisit } from '@/services/teaInspector';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -238,23 +238,44 @@ function ActionButton({
 }
 
 export default function TeaInspectorVisitsScreen() {
-  const { fullName, inspectorId, district, mobile, organization, visitId } = useLocalSearchParams<{
+  const {
+    fullName,
+    inspectorId,
+    district,
+    mobile,
+    organization,
+    visitId,
+    screen: requestedScreen,
+    farmerId,
+    landId,
+  } = useLocalSearchParams<{
     fullName?: string;
     inspectorId?: string;
     district?: string;
     mobile?: string;
     organization?: string;
     visitId?: string;
+    screen?: string;
+    farmerId?: string;
+    landId?: string;
   }>();
   const routeVisitId = Array.isArray(visitId) ? visitId[0] : visitId;
+  const routeFarmerId = Array.isArray(farmerId) ? farmerId[0] : farmerId;
+  const routeLandId = Array.isArray(landId) ? landId[0] : landId;
   const routeVisitQuery = useVisit(routeVisitId ?? '');
-  const [screen, setScreen] = useState<Screen>(routeVisitId ? 'details' : 'visits');
+  const routeFarmerQuery = useFarmer(routeFarmerId ?? '');
+  const routeLandsQuery = useFarmerLands(routeFarmerId ?? '');
+  const preselectedFarmer = routeFarmerQuery.data;
+  const preselectedLands = routeLandsQuery.data ?? [];
+  const [screen, setScreen] = useState<Screen>(
+    routeVisitId ? 'details' : requestedScreen === 'record' && routeFarmerId ? 'record' : 'visits',
+  );
   const [visits, setVisits] = useState(initialVisits);
   const [selectedVisit, setSelectedVisit] = useState<Visit>(initialVisits[0]);
   const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('All Visits');
   const [search, setSearch] = useState('');
-  const [selectedFarmer, setSelectedFarmer] = useState('');
-  const [selectedLand, setSelectedLand] = useState('');
+  const [selectedFarmer, setSelectedFarmer] = useState(routeFarmerId ?? '');
+  const [selectedLand, setSelectedLand] = useState(routeLandId ?? '');
   const [visitDate, setVisitDate] = useState('02 Oct 2026');
   const [selectedCategory, setSelectedCategory] = useState('Fertilizer Use');
   const [advice, setAdvice] = useState('');
@@ -456,13 +477,39 @@ export default function TeaInspectorVisitsScreen() {
               icon="account"
               label="FARMER"
               placeholder="Search by name or ID"
-              value={selectedFarmer ? farmers.find((farmer) => farmer.id === selectedFarmer)?.name ?? '' : ''}
+              value={
+                selectedFarmer
+                  ? routeFarmerId && selectedFarmer === routeFarmerId
+                    ? preselectedFarmer?.name ?? 'Loading farmer...'
+                    : farmers.find((farmer) => farmer.id === selectedFarmer)?.name ?? ''
+                  : ''
+              }
               expanded={showFarmerOptions}
               onPress={() => setShowFarmerOptions((current) => !current)}
             />
             {showFarmerOptions ? (
               <View style={styles.optionList}>
-                {farmers.map((farmer) => (
+                {routeFarmerId ? (
+                  preselectedFarmer ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={preselectedFarmer.id}
+                      onPress={() => {
+                        setSelectedFarmer(preselectedFarmer.id);
+                        setShowFarmerOptions(false);
+                      }}
+                      style={styles.selectOption}>
+                      <ThemedText type="smallBold" style={styles.selectOptionTitle}>
+                        {preselectedFarmer.name}
+                      </ThemedText>
+                      <ThemedText type="small" style={styles.selectOptionMeta}>
+                        {preselectedFarmer.farmerCode || preselectedFarmer.id}
+                      </ThemedText>
+                    </Pressable>
+                  ) : (
+                    <ThemedText type="small" style={styles.selectOptionMeta}>Loading farmer...</ThemedText>
+                  )
+                ) : farmers.map((farmer) => (
                   <Pressable
                     accessibilityRole="button"
                     key={farmer.id}
@@ -483,13 +530,29 @@ export default function TeaInspectorVisitsScreen() {
               icon="sprout"
               label="TEA LAND"
               placeholder="Select tea land"
-              value={selectedLand}
+              value={
+                routeFarmerId
+                ? preselectedLands.find((land) => land.id === selectedLand)?.landCode ?? ''
+                  : selectedLand
+              }
               expanded={showLandOptions}
               onPress={() => setShowLandOptions((current) => !current)}
             />
             {showLandOptions ? (
               <View style={styles.optionList}>
-                {(selectedFarmer ? farmers.filter((farmer) => farmer.id === selectedFarmer) : farmers).map((farmer) => (
+                {routeFarmerId ? preselectedLands.map((land) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={land.id}
+                    onPress={() => {
+                      setSelectedLand(land.id);
+                      setShowLandOptions(false);
+                    }}
+                    style={styles.selectOption}>
+                    <ThemedText type="smallBold" style={styles.selectOptionTitle}>{land.landCode}</ThemedText>
+                    <ThemedText type="small" style={styles.selectOptionMeta}>{land.location}</ThemedText>
+                  </Pressable>
+                )) : (selectedFarmer ? farmers.filter((farmer) => farmer.id === selectedFarmer) : farmers).map((farmer) => (
                   <Pressable
                     accessibilityRole="button"
                     key={farmer.land}
