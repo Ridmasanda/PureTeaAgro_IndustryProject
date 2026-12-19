@@ -28,6 +28,8 @@ export type AuthUser = {
   fullName: string;
   email: string;
   role: AuthRole;
+  employeeId?: string;
+  approvalStatus?: 'pending' | 'approved' | 'rejected' | null;
   nic?: string;
   mobile?: string;
   address?: string;
@@ -123,10 +125,17 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
   try {
     const response = await client.post<AuthResponse>('/auth/register', input);
 
-    await AsyncStorage.multiSet([
-      [AUTH_TOKEN_KEY, response.data.token],
-      [AUTH_USER_KEY, JSON.stringify(response.data.user)],
-    ]);
+    if (
+      response.data.user.role === 'tea-inspector'
+      && response.data.user.approvalStatus !== 'approved'
+    ) {
+      await logout();
+    } else {
+      await AsyncStorage.multiSet([
+        [AUTH_TOKEN_KEY, response.data.token],
+        [AUTH_USER_KEY, JSON.stringify(response.data.user)],
+      ]);
+    }
 
     return response.data;
   } catch (error) {

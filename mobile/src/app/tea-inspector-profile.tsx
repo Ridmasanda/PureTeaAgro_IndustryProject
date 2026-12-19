@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { logout } from '@/services/auth-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
@@ -78,10 +79,11 @@ export default function TeaInspectorProfileScreen() {
     });
   };
 
-  const handleAction = (action: ProfileAction) => {
+  const handleAction = async (action: ProfileAction) => {
     if (action === 'Logout') {
       setActiveAction(null);
-      router.replace('/');
+      await logout();
+      router.replace('/login');
       return;
     }
     setActiveAction(action);

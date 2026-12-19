@@ -53,7 +53,12 @@ export default function LoginScreen() {
       router.replace('/collector-home');
       }
     } catch (error) {
-      setLoginError(error instanceof Error ? error.message : 'Login failed.');
+      const message = error instanceof Error ? error.message : 'Login failed.';
+      setLoginError(
+        message.toLowerCase().includes('pending approval')
+          ? 'Your tea inspector account is pending approval. Please wait for administrator approval before logging in.'
+          : message,
+      );
     } finally {
       setIsSigningIn(false);
     }
