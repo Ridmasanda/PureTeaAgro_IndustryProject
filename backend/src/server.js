@@ -11,6 +11,7 @@ const approvedAgrochemicalRoutes = require('./routes/approved-agrochemicals');
 const sectorStatusRoutes = require('./routes/sector-statuses');
 const collectorRoutes = require('./routes/collectors');
 const teaInspectorRoutes = require('./routes/tea-inspector');
+const { scheduleUpcomingVisitAlertJob } = require('./services/tea-inspector-alert-scheduler');
 
 const app = express();
 
@@ -59,6 +60,10 @@ app.use((error, _req, res, _next) => {
 async function startServer() {
   try {
     await connectDB();
+
+    if (process.env.NODE_ENV !== 'test') {
+      scheduleUpcomingVisitAlertJob();
+    }
 
     const port = process.env.PORT || 5000;
 

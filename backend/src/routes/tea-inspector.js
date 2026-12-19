@@ -1,6 +1,8 @@
 const express = require('express');
 const TeaInspectorController = require('../controllers/tea-inspector');
 const TeaInspectorVisitsController = require('../controllers/tea-inspector-visits');
+const TeaInspectorDashboardController = require('../controllers/tea-inspector-dashboard');
+const TeaInspectorAlertsController = require('../controllers/tea-inspector-alerts');
 const {
   authenticate,
   requireRole,
@@ -10,6 +12,12 @@ const {
 const router = express.Router();
 
 router.use(authenticate, requireRole('tea-inspector'), requireApprovedInspector);
+
+router.get('/dashboard', TeaInspectorDashboardController.getDashboard);
+router.get('/alerts', TeaInspectorAlertsController.listAlerts);
+router.get('/alerts/unread-count', TeaInspectorAlertsController.getUnreadCount);
+router.post('/alerts/mark-all-read', TeaInspectorAlertsController.markAllRead);
+router.patch('/alerts/:id/read', TeaInspectorAlertsController.markRead);
 
 router.get('/areas', TeaInspectorController.listAreas);
 router.get('/farmers', TeaInspectorController.listFarmers);
