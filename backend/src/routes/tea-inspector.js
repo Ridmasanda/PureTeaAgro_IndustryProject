@@ -1,5 +1,6 @@
 const express = require('express');
 const TeaInspectorController = require('../controllers/tea-inspector');
+const TeaInspectorVisitsController = require('../controllers/tea-inspector-visits');
 const {
   authenticate,
   requireRole,
@@ -15,5 +16,14 @@ router.get('/farmers', TeaInspectorController.listFarmers);
 router.get('/farmers/:id/lands', TeaInspectorController.listFarmerLands);
 router.get('/farmers/:id/agrochemical-records', TeaInspectorController.listFarmerAgrochemicalRecords);
 router.get('/farmers/:id', TeaInspectorController.getFarmer);
+
+router.post('/visits', TeaInspectorVisitsController.createVisit);
+router.get('/visits', TeaInspectorVisitsController.listVisits);
+router.get('/visits/recent', TeaInspectorVisitsController.listRecentVisits);
+router.get('/visits/today', TeaInspectorVisitsController.listTodayVisits);
+router.get('/visits/upcoming', TeaInspectorVisitsController.listUpcomingVisits);
+router.get('/visits/follow-ups-due', TeaInspectorVisitsController.listFollowUpsDue);
+router.get('/visits/:id', TeaInspectorVisitsController.getVisit);
+router.put('/visits/:id', TeaInspectorVisitsController.updateVisit);
 
 module.exports = router;
