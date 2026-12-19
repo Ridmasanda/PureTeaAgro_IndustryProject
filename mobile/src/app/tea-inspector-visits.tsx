@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import {
+  ActivityIndicator,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -13,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { useVisit } from '@/hooks/useTeaInspector';
+import type { Visit as ApiVisit } from '@/services/teaInspector';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Screen = 'visits' | 'record' | 'history' | 'details';
@@ -30,6 +33,28 @@ type Visit = {
   followUpDate: string;
 };
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
+
+function toScreenVisit(visit: ApiVisit): Visit {
+  const categories: Record<ApiVisit['adviceCategory'], string> = {
+    approved_chemicals: 'Approved Chemicals',
+    safe_chemical_application: 'Safe Chemical Application',
+    phi_waiting_period: 'PHI Harvest Waiting Period',
+    fertilizer_use: 'Fertilizer Use',
+    other: 'Other',
+  };
+  return {
+    id: visit.visitCode,
+    name: visit.farmerName,
+    farmerId: visit.farmerId,
+    land: visit.landCode,
+    area: visit.location || 'Location not set',
+    date: visit.visitDate,
+    category: categories[visit.adviceCategory],
+    advice: visit.adviceText,
+    status: visit.status === 'follow_up_required' ? 'Follow-up Required' : 'Completed',
+    followUpDate: visit.nextVisitDate || 'Not scheduled',
+  };
+}
 
 const initialVisits: Visit[] = [
   {
@@ -213,14 +238,17 @@ function ActionButton({
 }
 
 export default function TeaInspectorVisitsScreen() {
-  const { fullName, inspectorId, district, mobile, organization } = useLocalSearchParams<{
+  const { fullName, inspectorId, district, mobile, organization, visitId } = useLocalSearchParams<{
     fullName?: string;
     inspectorId?: string;
     district?: string;
     mobile?: string;
     organization?: string;
+    visitId?: string;
   }>();
-  const [screen, setScreen] = useState<Screen>('visits');
+  const routeVisitId = Array.isArray(visitId) ? visitId[0] : visitId;
+  const routeVisitQuery = useVisit(routeVisitId ?? '');
+  const [screen, setScreen] = useState<Screen>(routeVisitId ? 'details' : 'visits');
   const [visits, setVisits] = useState(initialVisits);
   const [selectedVisit, setSelectedVisit] = useState<Visit>(initialVisits[0]);
   const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('All Visits');
@@ -234,6 +262,13 @@ export default function TeaInspectorVisitsScreen() {
   const [showFarmerOptions, setShowFarmerOptions] = useState(false);
   const [showLandOptions, setShowLandOptions] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    if (routeVisitQuery.data) {
+      setSelectedVisit(toScreenVisit(routeVisitQuery.data));
+      setScreen('details');
+    }
+  }, [routeVisitQuery.data]);
 
   const visibleVisits = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -629,7 +664,28 @@ export default function TeaInspectorVisitsScreen() {
           </View>
         ) : null}
 
-        {screen === 'details' ? (
+        {screen === 'details' && routeVisitId && routeVisitQuery.isLoading ? (
+          <View style={styles.emptyState}>
+            <ActivityIndicator size="small" color="#087B56" />
+          </View>
+        ) : null}
+        {screen === 'details' && routeVisitId && routeVisitQuery.isError ? (
+          <View style={styles.emptyState}>
+            <ThemedText type="small" style={styles.emptyStateText}>
+              {routeVisitQuery.error instanceof Error
+                ? routeVisitQuery.error.message
+                : 'Could not load visit details.'}
+            </ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { void routeVisitQuery.refetch(); }}
+              style={styles.viewVisitButton}>
+              <ThemedText type="smallBold" style={styles.viewVisitText}>Retry</ThemedText>
+              <MaterialCommunityIcons name="refresh" size={11} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        ) : null}
+        {screen === 'details' && (!routeVisitId || routeVisitQuery.data) ? (
           <View style={styles.detailsContent}>
             <View style={styles.visitIdRow}>
               <ThemedText type="smallBold" style={styles.visitIdText}>{selectedVisit.id}</ThemedText>
