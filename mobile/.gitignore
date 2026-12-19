@@ -32,11 +32,8 @@ yarn-error.*
 
 # local env files
 .env
-<<<<<<< HEAD
 .env.*
 !.env.example
-=======
->>>>>>> 97714027c7a27c7be56791c5b44f5b3446708cb3
 .env*.local
 
 # typescript

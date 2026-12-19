@@ -1,14 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 const expoHost = Constants.expoConfig?.hostUri?.replace(/:\d+$/, '');
 const defaultApiHost =
   expoHost || (Platform.OS === 'android' ? '10.0.2.2' : 'localhost');
-const API_URL = (
-  process.env.EXPO_PUBLIC_API_URL || `http://${defaultApiHost}:5000/api`
-).replace(/\/+$/, '');
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+const configuredApiBaseUrl = configuredApiUrl
+  ? (/\/api$/i.test(configuredApiUrl) ? configuredApiUrl : `${configuredApiUrl}/api`)
+  : `http://${defaultApiHost}:5000/api`;
+const API_URL = configuredApiBaseUrl.replace(/\/+$/, '');
 const AUTH_TOKEN_KEY = '@pureteaagro/auth-token';
 const AUTH_USER_KEY = '@pureteaagro/auth-user';
 
@@ -70,6 +73,21 @@ client.interceptors.request.use(async (config) => {
   return config;
 });
 
+client.interceptors.response.use(
+  (response) => response,
+  async (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      try {
+        await logout();
+      } finally {
+        router.replace('/login');
+      }
+    }
+
+    return Promise.reject(error);
+  },
+);
+
 function getApiErrorMessage(error: unknown, fallback: string): Error {
   if (axios.isAxiosError(error) && typeof error.response?.data?.message === 'string') {
     return new Error(error.response.data.message);
@@ -128,4 +146,4 @@ export async function logout(): Promise<void> {
   await AsyncStorage.multiRemove([AUTH_TOKEN_KEY, AUTH_USER_KEY]);
 }
 
-export { client as authClient };
+export { client as authClient, getApiErrorMessage };
