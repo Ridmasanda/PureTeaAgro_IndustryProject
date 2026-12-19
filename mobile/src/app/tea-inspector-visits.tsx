@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -265,6 +265,7 @@ export default function TeaInspectorVisitsScreen() {
   const [showFarmerOptions, setShowFarmerOptions] = useState(false);
   const [showLandOptions, setShowLandOptions] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const saveVisitInProgress = useRef(false);
 
   const selectedVisitQuery = useVisit(selectedVisitId);
   const selectedFarmerQuery = useFarmer(selectedFarmer);
@@ -380,6 +381,7 @@ export default function TeaInspectorVisitsScreen() {
   };
 
   const saveVisit = async () => {
+    if (saveVisitInProgress.current) return;
     const errors: FormErrors = {};
     if (!selectedFarmer) errors.farmer = 'Choose a farmer.';
     if (!selectedLand) errors.land = 'Choose a tea land.';
@@ -406,6 +408,7 @@ export default function TeaInspectorVisitsScreen() {
 
     setFormErrors({});
     const wasEditing = Boolean(editingVisitId);
+    saveVisitInProgress.current = true;
     try {
       const savedVisit = editingVisitId
         ? await updateVisitMutation.mutateAsync({ id: editingVisitId, visit: input })
@@ -422,6 +425,8 @@ export default function TeaInspectorVisitsScreen() {
       setFormErrors({
         form: error instanceof Error ? error.message : 'Could not save this visit. Please try again.',
       });
+    } finally {
+      saveVisitInProgress.current = false;
     }
   };
 

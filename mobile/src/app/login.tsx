@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Image,
   ImageBackground,
@@ -25,6 +25,7 @@ export default function LoginScreen() {
   const [loginError, setLoginError] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [language, setLanguage] = useState<(typeof languages)[number]>('English');
+  const signInInProgress = useRef(false);
 
   const changeLanguage = () => {
     const currentIndex = languages.indexOf(language);
@@ -32,6 +33,8 @@ export default function LoginScreen() {
   };
 
   const signIn = async () => {
+    if (signInInProgress.current) return;
+    signInInProgress.current = true;
     setLoginError('');
 
     setIsSigningIn(true);
@@ -60,6 +63,7 @@ export default function LoginScreen() {
           : message,
       );
     } finally {
+      signInInProgress.current = false;
       setIsSigningIn(false);
     }
   };
@@ -194,8 +198,10 @@ export default function LoginScreen() {
             <Pressable
               accessibilityLabel="Login"
               accessibilityRole="button"
+              accessibilityState={{ disabled: isSigningIn }}
+              disabled={isSigningIn}
               onPress={signIn}
-              style={({ pressed }) => [styles.loginButton, pressed && styles.loginPressed]}>
+              style={({ pressed }) => [styles.loginButton, isSigningIn && styles.disabledButton, pressed && styles.loginPressed]}>
               <MaterialCommunityIcons name="login" size={22} color="#F8FFF6" />
               <ThemedText type="smallBold" style={styles.loginText}>
                 Login
@@ -432,6 +438,9 @@ const styles = StyleSheet.create({
   loginPressed: {
     opacity: 0.92,
     transform: [{ scale: 0.99 }],
+  },
+  disabledButton: {
+    opacity: 0.6,
   },
   loginText: {
     color: '#F8FFF6',

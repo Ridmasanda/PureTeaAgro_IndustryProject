@@ -45,9 +45,11 @@ const tabs: { label: DashboardTab; icon: IconName }[] = [
 function AlertCard({
   alert,
   onPress,
+  disabled,
 }: {
   alert: ApiAlert;
   onPress: () => void;
+  disabled: boolean;
 }) {
   const presentation = alertPresentation[alert.type];
   const iconColor = presentation.tone === 'green' ? '#10A976' : presentation.tone === 'amber' ? '#E99810' : '#3682F2';
@@ -67,6 +69,8 @@ function AlertCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${alert.title}${!alert.isRead ? ', unread' : ''}`}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.alertCard, !alert.isRead && styles.alertCardUnread, pressed && styles.pressed]}>
       <View style={[styles.alertIconBox, styles[`alertIconBox_${presentation.tone}`]]}>
@@ -224,7 +228,12 @@ export default function TeaInspectorAlertsScreen() {
               </View>
             ) : alertsQuery.data?.alerts.length ? (
               alertsQuery.data.alerts.map((alert) => (
-                <AlertCard key={alert.id} alert={alert} onPress={() => { void openAlert(alert); }} />
+                <AlertCard
+                  key={alert.id}
+                  alert={alert}
+                  disabled={markAlertReadMutation.isPending}
+                  onPress={() => { void openAlert(alert); }}
+                />
               ))
             ) : (
               <View style={styles.emptyState}>

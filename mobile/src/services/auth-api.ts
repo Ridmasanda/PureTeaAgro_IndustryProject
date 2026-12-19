@@ -4,6 +4,8 @@ import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { queryClient } from '@/services/query-client';
+
 const expoHost = Constants.expoConfig?.hostUri?.replace(/:\d+$/, '');
 const defaultApiHost =
   expoHost || (Platform.OS === 'android' ? '10.0.2.2' : 'localhost');
@@ -66,11 +68,15 @@ const client = axios.create({
 });
 
 client.interceptors.request.use(async (config) => {
-  const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-
-  if (token) {
-    config.headers.set('Authorization', `Bearer ${token}`);
+  const path = config.url?.split('?')[0];
+  if (path === '/auth/login' || path === '/auth/register') {
+    config.headers.delete('Authorization');
+    return config;
   }
+
+  const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  if (!token) return Promise.reject(new Error('Authentication is required. Please log in.'));
+  config.headers.set('Authorization', `Bearer ${token}`);
 
   return config;
 });
@@ -95,6 +101,7 @@ function getApiErrorMessage(error: unknown, fallback: string): Error {
     return new Error(error.response.data.message);
   }
 
+  if (error instanceof Error) return error;
   return new Error(fallback);
 }
 
@@ -107,6 +114,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
       password,
     });
 
+    queryClient.clear();
     await AsyncStorage.multiSet([
       [AUTH_TOKEN_KEY, response.data.token],
       [AUTH_USER_KEY, JSON.stringify(response.data.user)],
@@ -153,6 +161,7 @@ export async function getStoredUser(): Promise<AuthUser | null> {
 
 export async function logout(): Promise<void> {
   await AsyncStorage.multiRemove([AUTH_TOKEN_KEY, AUTH_USER_KEY]);
+  queryClient.clear();
 }
 
 export { client as authClient, getApiErrorMessage };

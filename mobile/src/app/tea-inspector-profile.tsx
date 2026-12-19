@@ -15,7 +15,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQueryClient } from '@tanstack/react-query';
 
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -58,7 +57,6 @@ export default function TeaInspectorProfileScreen() {
     organization?: string;
   }>();
   const [activeAction, setActiveAction] = useState<ProfileAction | null>(null);
-  const queryClient = useQueryClient();
   const meQuery = useMe();
   const settingsQuery = useNotificationSettings();
   const faqsQuery = useFaqs();
@@ -117,7 +115,6 @@ export default function TeaInspectorProfileScreen() {
             void (async () => {
               try {
                 await logout();
-                queryClient.clear();
                 router.replace('/login');
               } catch (error) {
                 Alert.alert('Logout failed', error instanceof Error ? error.message : 'Could not clear the saved login.');

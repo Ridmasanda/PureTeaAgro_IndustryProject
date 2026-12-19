@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ImageBackground,
   KeyboardAvoidingView,
@@ -177,6 +177,7 @@ export default function TeaInspectorRegistrationScreen() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [registeredEmployeeId, setRegisteredEmployeeId] = useState('');
+  const registrationInProgress = useRef(false);
 
   const updateField = (field: FormField, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -217,6 +218,7 @@ export default function TeaInspectorRegistrationScreen() {
   };
 
   const createAccount = async () => {
+    if (registrationInProgress.current) return;
     const nextErrors: FormErrors = {};
     if (!form.password) {
       nextErrors.password = 'Password is required.';
@@ -237,6 +239,7 @@ export default function TeaInspectorRegistrationScreen() {
       return;
     }
 
+    registrationInProgress.current = true;
     setSubmitting(true);
     setErrors({});
     try {
@@ -271,6 +274,7 @@ export default function TeaInspectorRegistrationScreen() {
         setErrors({ registration: message });
       }
     } finally {
+      registrationInProgress.current = false;
       setSubmitting(false);
     }
   };

@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ComponentProps } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   ImageBackground,
@@ -20,12 +21,15 @@ import {
   useFarmer,
   useFarmerLands,
   useFarmers,
+  teaInspectorQueryKeys,
 } from '@/hooks/useTeaInspector';
 import type {
   AgrochemicalRecord,
   Farmer as FarmerDetailsData,
   FarmerLand,
   FarmerListItem,
+  FarmersPage,
+  FarmersQuery,
 } from '@/services/teaInspector';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -259,22 +263,18 @@ export default function TeaInspectorFarmersScreen() {
     mobile?: string;
     organization?: string;
   }>();
+  const queryClient = useQueryClient();
   const [selectedFarmer, setSelectedFarmer] = useState<FarmerListItem | null>(null);
   const [farmerSearch, setFarmerSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedArea, setSelectedArea] = useState('All Areas');
   const [showAreaOptions, setShowAreaOptions] = useState(false);
   const [page, setPage] = useState(1);
-  const [loadedFarmers, setLoadedFarmers] = useState<{
-    filterKey: string;
-    items: FarmerListItem[];
-    total: number;
-  }>({ filterKey: '', items: [], total: 0 });
 
-  const filterKey = JSON.stringify({ search: debouncedSearch, area: selectedArea });
+  const areaFilter = selectedArea === 'All Areas' ? undefined : selectedArea;
   const farmersQuery = useFarmers({
     search: debouncedSearch || undefined,
-    area: selectedArea === 'All Areas' ? undefined : selectedArea,
+    area: areaFilter,
     page,
     pageSize: 10,
   });
@@ -283,8 +283,30 @@ export default function TeaInspectorFarmersScreen() {
   const farmerQuery = useFarmer(selectedFarmerId);
   const landsQuery = useFarmerLands(selectedFarmerId);
   const recordsQuery = useAgrochemicalRecords(selectedFarmerId, 3);
-  const farmerItems = loadedFarmers.filterKey === filterKey ? loadedFarmers.items : [];
-  const totalFarmers = loadedFarmers.filterKey === filterKey ? loadedFarmers.total : farmersQuery.data?.total ?? 0;
+  const cachedPages = queryClient
+    .getQueriesData<FarmersPage>({ queryKey: teaInspectorQueryKeys.farmers })
+    .flatMap(([queryKey, data]) => {
+      const filters = queryKey[2];
+      if (!data || !filters || typeof filters !== 'object') return [];
+      const pageFilters = filters as FarmersQuery;
+      if (
+        (pageFilters.search ?? '') !== debouncedSearch
+        || pageFilters.area !== areaFilter
+        || pageFilters.pageSize !== 10
+        || (pageFilters.page ?? data.page) > page
+      ) {
+        return [];
+      }
+      return [{ page: data.page, data }];
+    })
+    .sort((left, right) => left.page - right.page);
+  const farmerItems: FarmerListItem[] = [];
+  for (const cachedPage of cachedPages) {
+    for (const item of cachedPage.data.items) {
+      if (!farmerItems.some((existing) => existing.id === item.id)) farmerItems.push(item);
+    }
+  }
+  const totalFarmers = farmersQuery.data?.total ?? cachedPages[0]?.data.total ?? 0;
   const detailQueries = [farmerQuery, landsQuery, recordsQuery];
   const detailError = detailQueries.find((query) => query.isError);
   const detailLoading = detailQueries.some((query) => query.isLoading);
@@ -293,22 +315,6 @@ export default function TeaInspectorFarmersScreen() {
     const timer = setTimeout(() => setDebouncedSearch(farmerSearch.trim()), 400);
     return () => clearTimeout(timer);
   }, [farmerSearch]);
-
-  useEffect(() => {
-    const result = farmersQuery.data;
-    if (!result || result.page !== page) return;
-
-    setLoadedFarmers((current) => {
-      const previousItems = current.filterKey === filterKey ? current.items : [];
-      const items = page === 1
-        ? result.items
-        : [
-            ...previousItems,
-            ...result.items.filter((item) => !previousItems.some((previous) => previous.id === item.id)),
-          ];
-      return { filterKey, items, total: result.total };
-    });
-  }, [farmersQuery.data, filterKey, page]);
 
   const refreshFarmers = () => {
     void Promise.all([farmersQuery.refetch(), areasQuery.refetch()]);
