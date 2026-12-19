@@ -20,6 +20,7 @@ function mapUser(row) {
     inspectorId: row.inspector_id,
     employeeId: row.employee_id,
     factory: row.factory,
+    vehicleNumber: row.vehicle_number,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -35,13 +36,58 @@ async function findByEmail(email) {
   return mapUser(rows[0]);
 }
 
+async function findFieldOfficerById(id) {
+  const { rows } = await pool.query(
+    `SELECT * FROM users
+     WHERE id = $1 AND role = 'field-officer'
+     LIMIT 1`,
+    [id],
+  );
+
+  return mapUser(rows[0]);
+}
+
+async function updateFieldOfficerProfile(id, profile) {
+  const columns = {
+    fullName: 'full_name',
+    nic: 'nic',
+    mobile: 'mobile',
+    email: 'email',
+    address: 'address',
+    organization: 'organization',
+    district: 'district',
+    designation: 'designation',
+    employeeId: 'employee_id',
+  };
+  const fields = Object.entries(profile);
+
+  if (fields.length === 0 || fields.some(([field]) => !columns[field])) {
+    throw new Error('Invalid field officer profile update.');
+  }
+
+  const values = fields.map(([, value]) => value);
+  const assignments = fields.map(
+    ([field], index) => `${columns[field]} = $${index + 2}`,
+  );
+  const { rows } = await pool.query(
+    `UPDATE users
+     SET ${assignments.join(', ')}, updated_at = NOW()
+     WHERE id = $1 AND role = 'field-officer'
+     RETURNING *`,
+    [id, ...values],
+  );
+
+  return mapUser(rows[0]);
+}
+
 async function create(user) {
   const { rows } = await pool.query(
     `INSERT INTO users (
       full_name, nic, mobile, email, password_hash, role, address,
-      organization, district, designation, inspector_id, employee_id, factory
+      organization, district, designation, inspector_id, employee_id, factory,
+      vehicle_number
     ) VALUES (
-      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
     )
     RETURNING *`,
     [
@@ -58,10 +104,16 @@ async function create(user) {
       user.inspectorId?.trim().toUpperCase() || null,
       user.employeeId?.trim().toUpperCase() || null,
       user.factory?.trim() || null,
+      user.vehicleNumber?.trim().toUpperCase() || null,
     ],
   );
 
   return mapUser(rows[0]);
 }
 
-module.exports = { findByEmail, create };
+module.exports = {
+  findByEmail,
+  findFieldOfficerById,
+  updateFieldOfficerProfile,
+  create,
+};

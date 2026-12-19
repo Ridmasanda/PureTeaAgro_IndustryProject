@@ -90,14 +90,11 @@ export default function FieldOfficerFarmersScreen() {
                 accessibilityRole="button"
                 onPress={() => router.back()}
                 style={styles.headerButton}>
-                <MaterialCommunityIcons name="arrow-left" size={21} color="#233A4B" />
+                <MaterialCommunityIcons name="arrow-left" size={23} color="#FFFFFF" />
               </Pressable>
               <ThemedText type="smallBold" style={styles.headerTitle}>
                 Farmers
               </ThemedText>
-              <Pressable accessibilityLabel="Add farmer" accessibilityRole="button" style={styles.headerButton}>
-                <MaterialCommunityIcons name="account-plus-outline" size={21} color="#16834B" />
-              </Pressable>
             </View>
 
             <View style={styles.searchWrap}>
@@ -110,12 +107,15 @@ export default function FieldOfficerFarmersScreen() {
                 style={styles.searchInput}
                 value={search}
               />
-              <MaterialCommunityIcons name="leaf" size={15} color="#C1D993" />
+                <MaterialCommunityIcons name="leaf" size={17} color="#7CA98A" />
             </View>
 
-            <ThemedText type="smallBold" style={styles.countText}>
-              {filteredFarmers.length === farmers.length ? farmers.length : filteredFarmers.length} Farmers
-            </ThemedText>
+              <View style={styles.countBadge}>
+                <MaterialCommunityIcons name="account-group-outline" size={17} color="#397458" />
+                <ThemedText type="smallBold" style={styles.countText}>
+                  {filteredFarmers.length} Farmers
+                </ThemedText>
+              </View>
 
             <View style={styles.farmerList}>
               {filteredFarmers.map((farmer) => (
@@ -132,19 +132,22 @@ export default function FieldOfficerFarmersScreen() {
                   style={({ pressed }) => [styles.farmerCard, pressed && styles.cardPressed]}>
                   <FarmerAvatar type={farmer.avatar} />
                   <View style={styles.farmerDetails}>
-                    <ThemedText type="smallBold" style={styles.farmerName}>
-                      {farmer.name}
-                    </ThemedText>
-                    <ThemedText style={styles.farmerId}>Farmer ID: {farmer.id}</ThemedText>
-                    <View style={styles.farmerMeta}>
-                      <MaterialCommunityIcons name="map-marker" size={11} color="#14905A" />
-                      <ThemedText style={styles.areaText}>{farmer.area}</ThemedText>
+                    <View style={styles.farmerNameRow}>
+                      <ThemedText type="smallBold" style={styles.farmerName}>
+                        {farmer.name}
+                      </ThemedText>
                       <View style={styles.activeBadge}>
+                        <View style={styles.activeDot} />
                         <ThemedText style={styles.activeText}>Active</ThemedText>
                       </View>
                     </View>
+                    <ThemedText style={styles.farmerId}>Farmer ID: {farmer.id}</ThemedText>
+                    <View style={styles.farmerMeta}>
+                      <MaterialCommunityIcons name="leaf" size={14} color="#14905A" />
+                      <ThemedText style={styles.areaText}>{farmer.area}</ThemedText>
+                    </View>
                   </View>
-                  <MaterialCommunityIcons name="chevron-right" size={20} color="#66A38C" />
+                  <MaterialCommunityIcons name="chevron-right" size={22} color="#527A65" />
                 </Pressable>
               ))}
               {filteredFarmers.length === 0 && (
@@ -174,72 +177,95 @@ const styles = StyleSheet.create({
   },
   safeArea: { flex: 1, paddingHorizontal: 7 },
   page: { flex: 1 },
-  scrollContent: { paddingBottom: 12 },
+  scrollContent: { flexGrow: 1, paddingBottom: 12 },
   header: {
-    height: 59,
-    backgroundColor: 'rgba(250, 255, 251, 0.78)',
+    minHeight: 62,
+    marginHorizontal: 5,
+    marginTop: 5,
+    borderRadius: 16,
+    backgroundColor: 'rgba(9, 104, 55, 0.88)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
   },
   headerButton: {
-    width: 28,
-    height: 30,
+    width: 38,
+    height: 38,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     flex: 1,
-    color: '#174B2F',
-    fontSize: 15,
-    lineHeight: 20,
-    marginLeft: 3,
+    color: '#FFFFFF',
+    fontSize: 19,
+    lineHeight: 25,
+    marginLeft: 10,
   },
   searchWrap: {
-    height: 31,
-    borderRadius: 16,
+    height: 46,
+    borderRadius: 23,
     borderWidth: 1,
-    borderColor: '#BEEFD0',
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderColor: 'rgba(205,230,214,0.95)',
+    backgroundColor: 'rgba(255,255,255,0.91)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    marginHorizontal: 16,
-    marginTop: 10,
+    paddingHorizontal: 13,
+    marginHorizontal: 10,
+    marginTop: 12,
   },
   searchInput: {
     flex: 1,
-    color: '#26384D',
-    fontSize: 9,
-    lineHeight: 13,
-    marginHorizontal: 7,
-    paddingVertical: 0,
+    color: '#203D2D',
+    fontSize: 14,
+    lineHeight: 19,
+    marginHorizontal: 9,
+    paddingVertical: 8,
   },
-  countText: {
-    color: '#174B2F',
-    fontSize: 10,
-    lineHeight: 14,
-    marginHorizontal: 17,
+  countBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.74)',
+    borderWidth: 1,
+    borderColor: 'rgba(223,237,226,0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginHorizontal: 12,
     marginTop: 12,
     marginBottom: 8,
   },
-  farmerList: { paddingHorizontal: 13, gap: 7 },
+  countText: {
+    color: '#214C34',
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  farmerList: { flexGrow: 1, paddingHorizontal: 9, gap: 9 },
   farmerCard: {
-    minHeight: 58,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.95)',
+    minHeight: 80,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.86)',
     borderWidth: 1,
-    borderColor: '#E0EAE5',
+    borderColor: 'rgba(218,234,222,0.95)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    shadowColor: '#1C5D39',
+    shadowOpacity: 0.08,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   cardPressed: { opacity: 0.84 },
   avatar: {
-    width: 35,
-    height: 35,
-    borderRadius: 18,
+    width: 52,
+    height: 52,
+    borderRadius: 27,
     backgroundColor: '#C9EED6',
     overflow: 'hidden',
     alignItems: 'center',
@@ -248,51 +274,58 @@ const styles = StyleSheet.create({
   },
   avatarHair: {
     position: 'absolute',
-    top: 5,
-    width: 19,
-    height: 14,
-    borderRadius: 12,
+    top: 7,
+    width: 28,
+    height: 19,
+    borderRadius: 15,
     backgroundColor: '#257B48',
   },
   avatarHairWoman: {
-    width: 22,
-    height: 23,
-    top: 4,
-    borderRadius: 13,
+    width: 32,
+    height: 34,
+    top: 6,
+    borderRadius: 17,
   },
   avatarFace: {
-    width: 13,
-    height: 14,
-    borderRadius: 7,
+    width: 19,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: '#E8B68A',
-    marginBottom: 9,
+    marginBottom: 14,
   },
   avatarShirt: {
     position: 'absolute',
     bottom: 0,
-    width: 25,
-    height: 11,
-    borderRadius: 12,
+    width: 37,
+    height: 17,
+    borderRadius: 19,
     backgroundColor: '#186A3E',
   },
-  farmerDetails: { flex: 1 },
-  farmerName: { color: '#233842', fontSize: 9, lineHeight: 13 },
-  farmerId: { color: '#98A6AB', fontSize: 8, lineHeight: 11 },
-  farmerMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 1 },
-  areaText: { color: '#3D6F5A', fontSize: 8, lineHeight: 11, marginLeft: 2 },
+  farmerDetails: { flex: 1, minWidth: 0 },
+  farmerNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  farmerName: { flex: 1, color: '#1F3529', fontSize: 15, lineHeight: 19 },
+  farmerId: { color: '#536B5C', fontSize: 12, lineHeight: 16, marginTop: 1 },
+  farmerMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
+  areaText: { color: '#315C43', fontSize: 12, lineHeight: 16, marginLeft: 3 },
   activeBadge: {
-    borderRadius: 8,
-    backgroundColor: '#DDF4E6',
-    paddingHorizontal: 7,
-    paddingVertical: 1,
-    marginLeft: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 12,
+    backgroundColor: 'rgba(214,248,222,0.95)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
-  activeText: { color: '#21824D', fontSize: 7, lineHeight: 10 },
+  activeDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#19A34A' },
+  activeText: { color: '#1A6635', fontSize: 11, lineHeight: 14, fontWeight: '700' },
   emptyText: {
     textAlign: 'center',
-    color: '#6B7C74',
-    fontSize: 12,
+    color: '#284D3A',
+    fontSize: 14,
     paddingVertical: 35,
+    marginTop: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.8)',
   },
   bottomNavigation: {
     height: 57,

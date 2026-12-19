@@ -55,6 +55,7 @@ router.post('/register', async (req, res, next) => {
       inspectorId,
       employeeId,
       factory,
+      vehicleNumber,
     } = req.body || {};
 
     if (
@@ -111,6 +112,7 @@ router.post('/register', async (req, res, next) => {
       inspectorId,
       employeeId,
       factory,
+      vehicleNumber,
     });
 
     const token = createToken(user);

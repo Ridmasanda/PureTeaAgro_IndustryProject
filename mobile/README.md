@@ -10,31 +10,29 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npm install
    ```
 
-2. Configure the backend URL
+2. Configure the backend URL (optional)
 
    ```bash
    copy .env.example .env
    ```
 
-   The default URL is for an Android emulator. If you are using a physical
-   Android device, replace `10.0.2.2` in `.env` with the computer's LAN IPv4
-   address from `ipconfig`, for example:
-
-   ```text
-   EXPO_PUBLIC_API_URL=http://192.168.1.10:5000/api
-   ```
-
-   The phone and computer must be on the same network. Restart Expo after
-   changing `.env` so the value is included in the app.
+   The app automatically uses the current Expo development-server host for the
+   local API, so changing Wi-Fi networks does not require updating an IP
+   address. Leave `EXPO_PUBLIC_API_URL` unset for local development. Set it
+   only when you need to use a fixed or deployed API URL.
 
 3. Start the app
 
    ```bash
    npx expo run:android
-   npx expo start --dev-client
+   npx expo start --dev-client --lan
    ```
 
-   The first command installs a development build on Android. The second command starts Metro for that dev build, so the app opens directly instead of through Expo Go.
+   The first command installs a development build on Android. The second
+   starts Metro in LAN mode so a physical phone can access the backend on the
+   same network. Some university Wi-Fi networks isolate connected devices; if
+   so, use a network that permits device-to-device connections or a deployed
+   API URL.
 
 ## Start the backend
 

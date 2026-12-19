@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import {
+  ActivityIndicator,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -13,23 +14,50 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { getMyLeafCollections, type LeafCollection } from '@/services/leaf-collection-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+type DateRange = 'today' | 'last7' | 'last30' | 'all';
 
-type Collection = {
-  farmer: string;
-  id: string;
-  land: string;
-  weight: string;
-  quality: 'Good' | 'Average';
-  time: string;
-  iconColor: string;
+const dateRanges: { key: DateRange; label: string }[] = [
+  { key: 'today', label: 'Today' },
+  { key: 'last7', label: 'Last 7 Days' },
+  { key: 'last30', label: 'Last 30 Days' },
+  { key: 'all', label: 'All' },
+];
+
+const qualityScores: Record<LeafCollection['quality'], number> = {
+  Good: 3,
+  Average: 2,
+  Poor: 1,
 };
 
-const collections: Collection[] = [
-  { farmer: 'Nimal Perera', id: 'F001', land: 'TL-001', weight: '245 kg', quality: 'Good', time: '10:30 AM', iconColor: '#238849' },
-  { farmer: 'Sunil Silva', id: 'F002', land: 'TL-003', weight: '180 kg', quality: 'Average', time: '11:15 AM', iconColor: '#238849' },
-];
+function formatCollectionDate(collectionDate: string) {
+  const parsedDate = new Date(`${collectionDate}T12:00:00`);
+  return Number.isNaN(parsedDate.getTime())
+    ? collectionDate
+    : parsedDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatCollectionTime(collectionTime: string) {
+  const [hours, minutes] = collectionTime.split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return collectionTime;
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+function matchesDateRange(collectionDate: string, range: DateRange) {
+  if (range === 'all') return true;
+  const today = new Date();
+  const collectionDay = new Date(`${collectionDate}T12:00:00`);
+  if (Number.isNaN(collectionDay.getTime())) return false;
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (range === 'last7') start.setDate(start.getDate() - 6);
+  if (range === 'last30') start.setDate(start.getDate() - 29);
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59, 999);
+  return collectionDay >= start && collectionDay <= end;
+}
 
 function BottomTab({
   icon,
@@ -50,31 +78,31 @@ function BottomTab({
   );
 }
 
-function CollectionCard({ collection }: { collection: Collection }) {
+function CollectionCard({ collection, onPress }: { collection: LeafCollection; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${collection.farmer}, ${collection.weight}, ${collection.quality}`} style={styles.collectionCard}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${collection.farmerName}, ${collection.weightKg} kg, ${collection.quality}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.collectionCard, pressed && styles.pressed]}>
       <View style={styles.collectionHeader}>
         <View style={styles.farmerAvatar}>
           <MaterialCommunityIcons name="account" size={24} color="#156B42" />
         </View>
         <View style={styles.farmerCopy}>
-          <ThemedText type="smallBold" style={styles.farmerName}>{collection.farmer}</ThemedText>
-          <ThemedText style={styles.farmerId}>Farmer ID: {collection.id}</ThemedText>
-          <ThemedText style={styles.landText}>
-            <MaterialCommunityIcons name="leaf" size={10} color="#178951" /> Land {collection.land}
+          <ThemedText numberOfLines={1} type="smallBold" style={styles.farmerName}>{collection.farmerName}</ThemedText>
+          <ThemedText numberOfLines={1} style={styles.farmerId}>
+            {collection.farmerDistrict ?? 'Registered farmer'} · {collection.landName}
+          </ThemedText>
+          <ThemedText style={styles.cardMetaText}>
+            {collection.weightKg} kg <ThemedText style={styles.metaDot}>•</ThemedText> {collection.quality}
+            <ThemedText style={styles.metaDot}> • </ThemedText>{formatCollectionDate(collection.collectionDate)}, {formatCollectionTime(collection.collectionTime)}
           </ThemedText>
         </View>
-        <MaterialCommunityIcons name="chevron-right" size={18} color="#9BAEB6" />
-      </View>
-      <View style={styles.cardDivider} />
-      <View style={styles.collectionMeta}>
-        <Meta icon="scale-balance" label={collection.weight} caption="Weight" />
-        <Meta icon="leaf" label={collection.quality} caption="Quality" color={collection.quality === 'Good' ? '#168C56' : '#F2A000'} />
-        <Meta icon="clock-outline" label={collection.time} caption="Date & Time" />
-      </View>
-      <View style={styles.recordedBadge}>
-        <MaterialCommunityIcons name="check-circle-outline" size={12} color="#168C56" />
-        <ThemedText style={styles.recordedText}>Recorded</ThemedText>
+        <View style={styles.recordedBadge}>
+          <ThemedText style={styles.recordedText}>Recorded</ThemedText>
+          <MaterialCommunityIcons name="chevron-right" size={16} color="#168C56" />
+        </View>
       </View>
     </Pressable>
   );
@@ -104,13 +132,69 @@ function Meta({
 
 export default function FieldOfficerCollectionHistoryScreen() {
   const [search, setSearch] = useState('');
+  const [collections, setCollections] = useState<LeafCollection[]>([]);
+  const [dateRange, setDateRange] = useState<DateRange>('today');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchCollections = useCallback(() => getMyLeafCollections(), []);
+
+  const loadCollections = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setCollections(await fetchCollections());
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Unable to load collection history.');
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchCollections]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchCollections()
+      .then((result) => {
+        if (active) setCollections(result);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : 'Unable to load collection history.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchCollections]);
+
   const filteredCollections = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return collections;
-    return collections.filter((collection) =>
-      `${collection.farmer} ${collection.id} ${collection.land}`.toLowerCase().includes(query),
-    );
-  }, [search]);
+    return collections.filter((collection) => {
+      if (!matchesDateRange(collection.collectionDate, dateRange)) return false;
+      if (!query) return true;
+      return `${collection.farmerName} ${collection.farmerId} ${collection.farmerDistrict ?? ''} ${collection.landName} ${collection.vehicleNumber} ${collection.collectorName}`
+        .toLowerCase()
+        .includes(query);
+    });
+  }, [collections, dateRange, search]);
+  const selectedCollection = selectedId
+    ? collections.find((collection) => collection.id === selectedId) ?? null
+    : null;
+  const totalWeight = filteredCollections.reduce((total, collection) => total + Number(collection.weightKg), 0);
+  const averageQualityScore = filteredCollections.length
+    ? filteredCollections.reduce((total, collection) => total + qualityScores[collection.quality], 0) / filteredCollections.length
+    : 0;
+  const averageQuality = averageQualityScore >= 2.5
+    ? 'Good'
+    : averageQualityScore >= 1.5
+      ? 'Average'
+      : filteredCollections.length
+        ? 'Poor'
+        : '—';
 
   return (
     <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
@@ -120,43 +204,153 @@ export default function FieldOfficerCollectionHistoryScreen() {
         <View style={styles.page}>
           <ScrollView bounces={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.header}>
-              <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} style={styles.backButton}>
+              <Pressable
+                accessibilityLabel={selectedCollection ? 'Back to collection history' : 'Go back'}
+                accessibilityRole="button"
+                onPress={() => {
+                  if (selectedCollection) setSelectedId(null);
+                  else router.back();
+                }}
+                style={styles.backButton}>
                 <MaterialCommunityIcons name="arrow-left" size={21} color="#16834B" />
               </Pressable>
-              <ThemedText type="smallBold" style={styles.headerTitle}>Green Leaf Collection</ThemedText>
+              <ThemedText type="smallBold" style={styles.headerTitle}>
+                {selectedCollection ? 'Collection Details' : 'Green Leaf Collections'}
+              </ThemedText>
               <ThemedText style={styles.headerBrand}>PureTeaAgro</ThemedText>
             </View>
 
-            <View style={styles.searchField}>
-              <MaterialCommunityIcons name="magnify" size={16} color="#8FAAB3" />
-              <TextInput
-                accessibilityLabel="Search collections"
-                onChangeText={setSearch}
-                placeholder="Search by farmer name or ID..."
-                placeholderTextColor="#95A9AF"
-                style={styles.searchInput}
-                value={search}
-              />
-            </View>
+            {selectedCollection ? (
+              <View style={styles.detailContent}>
+                <View style={styles.personSummary}>
+                  <View style={styles.detailFarmerAvatar}>
+                    <MaterialCommunityIcons name="account" size={30} color="#156B42" />
+                  </View>
+                  <View style={styles.detailFarmerCopy}>
+                    <ThemedText type="smallBold" style={styles.detailFarmerName}>{selectedCollection.farmerName}</ThemedText>
+                    <ThemedText style={styles.detailSubtext}>
+                      {selectedCollection.farmerDistrict ?? 'Registered farmer'}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.activeBadge}>
+                    <ThemedText style={styles.activeText}>Recorded</ThemedText>
+                  </View>
+                </View>
 
-            <View style={styles.filters}>
-              <Filter icon="calendar-month-outline" label="Date" value="Today" />
-              <Filter icon="account-outline" label="Farmer" value="All Farmers" />
-            </View>
+                <View style={styles.detailLand}>
+                  <View style={styles.landImage}>
+                    <MaterialCommunityIcons name="image-outline" size={26} color="#367D4F" />
+                  </View>
+                  <View style={styles.detailFarmerCopy}>
+                    <ThemedText type="smallBold" style={styles.detailLandName}>{selectedCollection.landName}</ThemedText>
+                    <ThemedText style={styles.detailSubtext}>Green Leaf Collection</ThemedText>
+                  </View>
+                </View>
 
-            <View style={styles.sectionRow}>
-              <ThemedText type="smallBold" style={styles.todayText}>Today</ThemedText>
-              <ThemedText style={styles.collectionCount}>{filteredCollections.length} collections</ThemedText>
-            </View>
+                <View style={styles.detailStats}>
+                  <Meta icon="scale-balance" label={`${selectedCollection.weightKg} kg`} caption="Weight" />
+                  <Meta
+                    icon="star"
+                    label={selectedCollection.quality}
+                    caption="Quality"
+                    color={selectedCollection.quality === 'Good' ? '#168C56' : selectedCollection.quality === 'Average' ? '#D69400' : '#D84343'}
+                  />
+                </View>
 
-            <View style={styles.cards}>
-              {filteredCollections.map((collection) => (
-                <CollectionCard key={collection.id} collection={collection} />
-              ))}
-              {filteredCollections.length === 0 && <ThemedText style={styles.emptyText}>No collections found.</ThemedText>}
-            </View>
+                <View style={styles.detailRows}>
+                  <DetailRow icon="truck-outline" label="Vehicle" value={selectedCollection.vehicleNumber} />
+                  <DetailRow icon="account-outline" label="Collector" value={selectedCollection.collectorName} />
+                  <DetailRow
+                    icon="calendar-clock"
+                    label="Date & Time"
+                    value={`${formatCollectionDate(selectedCollection.collectionDate)} · ${formatCollectionTime(selectedCollection.collectionTime)}`}
+                  />
+                  <DetailRow icon="comment-outline" label="Remarks" value={selectedCollection.remarks || '—'} />
+                </View>
 
-            <ThemedText style={styles.footerMessage}>Better Data  •  Healthier Tea  •  Sustainable Future</ThemedText>
+                <View style={styles.successNotice}>
+                  <MaterialCommunityIcons name="check-circle" size={18} color="#168C56" />
+                  <ThemedText type="smallBold" style={styles.successNoticeText}>Collection Recorded Successfully</ThemedText>
+                </View>
+
+                <Pressable
+                  accessibilityLabel="Back to History"
+                  accessibilityRole="button"
+                  onPress={() => setSelectedId(null)}
+                  style={({ pressed }) => [styles.backToHistory, pressed && styles.pressed]}>
+                  <MaterialCommunityIcons name="arrow-left" size={17} color="#FFFFFF" />
+                  <ThemedText type="smallBold" style={styles.backToHistoryText}>Back to History</ThemedText>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <View style={styles.searchField}>
+                  <MaterialCommunityIcons name="magnify" size={19} color="#176C45" />
+                  <TextInput
+                    accessibilityLabel="Search farmer or land"
+                    onChangeText={setSearch}
+                    placeholder="Search farmer or land..."
+                    placeholderTextColor="#657A6C"
+                    style={styles.searchInput}
+                    value={search}
+                  />
+                </View>
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rangeChips}>
+                  {dateRanges.map((range) => (
+                    <Pressable
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: dateRange === range.key }}
+                      key={range.key}
+                      onPress={() => setDateRange(range.key)}
+                      style={[styles.rangeChip, dateRange === range.key && styles.rangeChipSelected]}>
+                      <ThemedText style={[styles.rangeText, dateRange === range.key && styles.rangeTextSelected]}>
+                        {range.label}
+                      </ThemedText>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+
+                <View style={styles.summaryStats}>
+                  <Meta
+                    icon="calendar-check-outline"
+                    label={String(filteredCollections.length)}
+                    caption={`${dateRanges.find((range) => range.key === dateRange)?.label ?? 'All'} Collections`}
+                  />
+                  <Meta icon="scale-balance" label={`${totalWeight.toLocaleString()} kg`} caption="Total Weight" />
+                  <Meta icon="star" label={averageQuality} caption="Avg Quality" color="#D69400" />
+                </View>
+
+                <View style={styles.sectionRow}>
+                  <ThemedText type="smallBold" style={styles.todayText}>Recent Collections</ThemedText>
+                  <ThemedText style={styles.collectionCount}>{filteredCollections.length} collections</ThemedText>
+                </View>
+
+                <View style={styles.cards}>
+                  {loading ? <ActivityIndicator color="#168C56" style={styles.status} /> : null}
+                  {error ? (
+                    <View style={styles.loadError}>
+                      <ThemedText accessibilityRole="alert" style={styles.errorText}>{error}</ThemedText>
+                      <Pressable accessibilityRole="button" onPress={() => void loadCollections()}>
+                        <ThemedText style={styles.retryText}>Retry</ThemedText>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                  {!loading && !error && filteredCollections.map((collection) => (
+                    <CollectionCard
+                      key={collection.id}
+                      collection={collection}
+                      onPress={() => setSelectedId(collection.id)}
+                    />
+                  ))}
+                  {!loading && !error && filteredCollections.length === 0 && (
+                    <ThemedText style={styles.emptyText}>
+                      {search.trim() ? 'No collections match your search.' : 'No collections found for this period.'}
+                    </ThemedText>
+                  )}
+                </View>
+              </>
+            )}
           </ScrollView>
 
           <View style={styles.bottomNavigation}>
@@ -172,16 +366,13 @@ export default function FieldOfficerCollectionHistoryScreen() {
   );
 }
 
-function Filter({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+function DetailRow({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   return (
-    <Pressable accessibilityRole="button" style={styles.filter}>
-      <MaterialCommunityIcons name={icon} size={16} color="#168C56" />
-      <View style={styles.filterCopy}>
-        <ThemedText style={styles.filterLabel}>{label}</ThemedText>
-        <ThemedText type="smallBold" style={styles.filterValue}>{value}</ThemedText>
-      </View>
-      <MaterialCommunityIcons name="chevron-down" size={14} color="#92A6AF" />
-    </Pressable>
+    <View style={styles.detailRow}>
+      <MaterialCommunityIcons name={icon} size={18} color="#176D43" />
+      <ThemedText style={styles.detailLabel}>{label}</ThemedText>
+      <ThemedText numberOfLines={2} style={styles.detailValue}>{value}</ThemedText>
+    </View>
   );
 }
 
@@ -190,41 +381,64 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.3)' },
   safeArea: { flex: 1, paddingHorizontal: 7 },
   page: { flex: 1 },
-  content: { paddingBottom: 12 },
-  header: { height: 55, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, backgroundColor: 'rgba(250,255,251,0.75)' },
-  backButton: { width: 28, height: 30, justifyContent: 'center' },
-  headerTitle: { flex: 1, color: '#173E36', fontSize: 14, lineHeight: 19, marginLeft: 7 },
-  headerBrand: { color: '#5AA486', fontSize: 7, lineHeight: 10 },
-  searchField: { height: 32, borderRadius: 9, borderWidth: 1, borderColor: '#B9ECCE', backgroundColor: 'rgba(255,255,255,0.94)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, marginHorizontal: 9, marginTop: 9 },
-  searchInput: { flex: 1, color: '#385850', fontSize: 9, paddingVertical: 0, marginLeft: 6 },
-  filters: { flexDirection: 'row', gap: 7, marginHorizontal: 9, marginTop: 8 },
-  filter: { flex: 1, height: 42, borderRadius: 9, borderWidth: 1, borderColor: '#B9ECCE', backgroundColor: 'rgba(255,255,255,0.94)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9 },
-  filterCopy: { flex: 1, marginLeft: 7 },
-  filterLabel: { color: '#8CA0A1', fontSize: 7, lineHeight: 9 },
-  filterValue: { color: '#2A4C43', fontSize: 9, lineHeight: 12 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 10, marginTop: 12, marginBottom: 7 },
-  todayText: { color: '#224D3D', fontSize: 12, lineHeight: 16 },
-  collectionCount: { color: '#1D8151', fontSize: 8, lineHeight: 11, backgroundColor: '#E3F6E9', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
-  cards: { marginHorizontal: 9, gap: 9 },
-  collectionCard: { minHeight: 137, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', borderWidth: 1, borderColor: '#D9EDE0', padding: 9 },
-  collectionHeader: { minHeight: 42, flexDirection: 'row', alignItems: 'center' },
-  farmerAvatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#C9EFD7', alignItems: 'center', justifyContent: 'center', marginRight: 9 },
-  farmerCopy: { flex: 1 },
-  farmerName: { color: '#263F3F', fontSize: 9, lineHeight: 13 },
-  farmerId: { color: '#8EA1A6', fontSize: 8, lineHeight: 11 },
-  landText: { color: '#48826C', fontSize: 8, lineHeight: 11 },
-  cardDivider: { height: 1, backgroundColor: '#E6EFEA', marginVertical: 7 },
-  collectionMeta: { flexDirection: 'row', justifyContent: 'space-between' },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 77 },
-  metaLabel: { color: '#2E4C45', fontSize: 8, lineHeight: 11 },
-  metaCaption: { color: '#91A1A5', fontSize: 7, lineHeight: 9 },
-  recordedBadge: { height: 27, borderRadius: 9, backgroundColor: '#E3FAED', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4, marginTop: 7 },
-  recordedText: { color: '#168C56', fontSize: 8, lineHeight: 11 },
-  emptyText: { textAlign: 'center', color: '#718582', paddingVertical: 30, fontSize: 11 },
-  footerMessage: { color: '#4B9C77', fontSize: 8, textAlign: 'center', marginTop: 26 },
-  bottomNavigation: { height: 55, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderTopColor: '#E4E8E6', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  content: { paddingBottom: 16 },
+  header: { height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 9, backgroundColor: 'rgba(250,255,251,0.76)' },
+  backButton: { width: 38, height: 40, justifyContent: 'center' },
+  headerTitle: { flex: 1, color: '#173E36', fontSize: 17, lineHeight: 23, marginLeft: 7 },
+  headerBrand: { color: '#397B59', fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  searchField: { height: 43, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(185,226,196,0.95)', backgroundColor: 'rgba(255,255,255,0.86)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 11, marginHorizontal: 10, marginTop: 10 },
+  searchInput: { flex: 1, color: '#263F32', fontSize: 13, paddingVertical: 0, marginLeft: 8 },
+  rangeChips: { flexDirection: 'row', gap: 7, paddingHorizontal: 10, paddingVertical: 10 },
+  rangeChip: { minHeight: 34, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(218,233,222,0.95)', backgroundColor: 'rgba(255,255,255,0.82)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  rangeChipSelected: { backgroundColor: '#087A4A', borderColor: '#087A4A' },
+  rangeText: { color: '#345246', fontSize: 11, lineHeight: 15, fontWeight: '600' },
+  rangeTextSelected: { color: '#FFFFFF' },
+  summaryStats: { minHeight: 65, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 10, paddingHorizontal: 9, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(205,234,211,0.92)', backgroundColor: 'rgba(232,250,234,0.79)' },
+  meta: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  metaLabel: { color: '#244634', fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  metaCaption: { color: '#536E5D', fontSize: 9, lineHeight: 12 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 11, marginTop: 12, marginBottom: 7 },
+  todayText: { color: '#224D3D', fontSize: 15, lineHeight: 20 },
+  collectionCount: { color: '#1D8151', fontSize: 11, lineHeight: 15, backgroundColor: 'rgba(227,246,233,0.88)', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 },
+  cards: { marginHorizontal: 9, gap: 8 },
+  collectionCard: { minHeight: 76, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.84)', borderWidth: 1, borderColor: 'rgba(217,237,224,0.95)', paddingHorizontal: 9, paddingVertical: 8 },
+  collectionHeader: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
+  farmerAvatar: { width: 42, height: 42, borderRadius: 22, backgroundColor: 'rgba(201,239,215,0.96)', alignItems: 'center', justifyContent: 'center', marginRight: 9 },
+  farmerCopy: { flex: 1, minWidth: 0 },
+  farmerName: { color: '#20382B', fontSize: 13, lineHeight: 18 },
+  farmerId: { color: '#526D5E', fontSize: 10, lineHeight: 14, marginTop: 1 },
+  cardMetaText: { color: '#385A47', fontSize: 10, lineHeight: 14, marginTop: 2 },
+  metaDot: { color: '#168C56', fontSize: 10 },
+  recordedBadge: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 1, borderRadius: 14, backgroundColor: 'rgba(224,248,232,0.92)', paddingLeft: 8, paddingRight: 3, paddingVertical: 4 },
+  recordedText: { color: '#168C56', fontSize: 10, lineHeight: 13, fontWeight: '600' },
+  detailContent: { flex: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 18 },
+  personSummary: { minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(218,233,222,0.9)' },
+  detailFarmerAvatar: { width: 54, height: 54, borderRadius: 28, backgroundColor: 'rgba(201,239,215,0.96)', alignItems: 'center', justifyContent: 'center', marginRight: 11 },
+  detailFarmerCopy: { flex: 1 },
+  detailFarmerName: { color: '#20382B', fontSize: 16, lineHeight: 22 },
+  detailSubtext: { color: '#536E5D', fontSize: 12, lineHeight: 16, marginTop: 2 },
+  activeBadge: { borderRadius: 12, backgroundColor: 'rgba(220,247,228,0.94)', paddingHorizontal: 10, paddingVertical: 5 },
+  activeText: { color: '#168C56', fontSize: 10, lineHeight: 14, fontWeight: '700' },
+  detailLand: { minHeight: 77, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(218,233,222,0.9)' },
+  landImage: { width: 72, height: 56, borderRadius: 10, backgroundColor: 'rgba(203,233,196,0.95)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  detailLandName: { color: '#20382B', fontSize: 15, lineHeight: 21 },
+  detailStats: { minHeight: 65, flexDirection: 'row', alignItems: 'center', marginTop: 10, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(217,237,224,0.95)', backgroundColor: 'rgba(255,255,255,0.82)' },
+  detailRows: { marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(217,237,224,0.95)', backgroundColor: 'rgba(255,255,255,0.82)', paddingHorizontal: 10 },
+  detailRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(225,237,228,0.9)' },
+  detailLabel: { width: 83, color: '#405E4D', fontSize: 12, lineHeight: 16 },
+  detailValue: { flex: 1, color: '#20382B', fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  successNotice: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 10, backgroundColor: 'rgba(224,248,232,0.88)', marginTop: 12 },
+  successNoticeText: { color: '#176B3F', fontSize: 12, lineHeight: 17 },
+  backToHistory: { minHeight: 45, borderRadius: 23, backgroundColor: '#087A3B', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 11 },
+  backToHistoryText: { color: '#FFFFFF', fontSize: 14, lineHeight: 19 },
+  emptyText: { textAlign: 'center', color: '#425F53', paddingVertical: 30, fontSize: 13, lineHeight: 19 },
+  status: { paddingVertical: 22 },
+  loadError: { alignItems: 'center', paddingVertical: 20 },
+  errorText: { color: '#A32620', fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  retryText: { color: '#168C56', fontSize: 13, fontWeight: '700', marginTop: 5 },
+  bottomNavigation: { height: 59, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderTopColor: '#E4E8E6', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   bottomTab: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 45 },
-  bottomLabel: { color: '#8C9AA8', fontSize: 7, lineHeight: 10 },
+  bottomLabel: { color: '#667A70', fontSize: 10, lineHeight: 14 },
   bottomLabelActive: { color: '#087A4A', fontWeight: '700' },
   pressed: { opacity: 0.82 },
 });

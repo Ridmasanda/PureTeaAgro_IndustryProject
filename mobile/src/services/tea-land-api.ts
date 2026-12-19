@@ -19,6 +19,7 @@ export type TeaLand = {
   registrationNumber: string | null;
   address: string;
   district: string;
+  division: string;
   area: number;
   ownership: string | null;
   location: string;
@@ -32,7 +33,7 @@ export type TeaLand = {
 
 export type CreateTeaLandInput = Pick<
   TeaLand,
-  'landName' | 'registrationNumber' | 'address' | 'district' | 'area' | 'ownership'
+  'landName' | 'registrationNumber' | 'address' | 'district' | 'division' | 'area' | 'ownership'
   | 'location' | 'teaVariety' | 'teaBushes' | 'irrigation'
 > & {
   sectors: Omit<TeaLandSector, 'id' | 'createdAt' | 'status'>[];

@@ -97,6 +97,25 @@ function NotificationCard({ notification }: { notification: Notification }) {
   );
 }
 
+function BottomTab({
+  icon,
+  label,
+  active = false,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  active?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={styles.bottomTab}>
+      <MaterialCommunityIcons name={icon} size={18} color={active ? '#087A4A' : '#667A70'} />
+      <ThemedText style={[styles.bottomLabel, active && styles.bottomLabelActive]}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
 export default function FieldOfficerNotificationsScreen() {
   return (
     <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
@@ -113,12 +132,27 @@ export default function FieldOfficerNotificationsScreen() {
               <Image accessibilityLabel="PureTeaAgro" source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.logo} />
             </View>
 
+            <View style={styles.sectionHeading}>
+              <ThemedText type="smallBold" style={styles.sectionTitle}>Recent Updates</ThemedText>
+              <View style={styles.unreadBadge}>
+                <ThemedText style={styles.unreadCount}>{notifications.filter((notification) => notification.unread).length} unread</ThemedText>
+              </View>
+            </View>
+
             <View style={styles.notificationList}>
               {notifications.map((notification) => (
                 <NotificationCard key={notification.title} notification={notification} />
               ))}
             </View>
           </ScrollView>
+
+          <View style={styles.bottomNavigation}>
+            <BottomTab icon="home" label="Home" onPress={() => router.push('./field-officer-dashboard')} />
+            <BottomTab icon="account-group-outline" label="Farmers" onPress={() => router.push('./field-officer-farmers')} />
+            <BottomTab icon="leaf" label="Collections" onPress={() => router.push('./field-officer-collections')} />
+            <BottomTab icon="clipboard-text-outline" label="Diary" onPress={() => router.push('./field-officer-diary-history')} />
+            <BottomTab icon="account-outline" label="Profile" onPress={() => router.push('./field-officer-profile')} />
+          </View>
         </View>
       </SafeAreaView>
     </ImageBackground>
@@ -130,14 +164,18 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.32)' },
   safeArea: { flex: 1, paddingHorizontal: 7 },
   page: { flex: 1 },
-  content: { paddingBottom: 16 },
-  header: { height: 66, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, backgroundColor: 'rgba(250,255,251,0.72)' },
-  backButton: { width: 30, height: 32, justifyContent: 'center' },
-  headerTitle: { flex: 1, color: '#283D4B', fontSize: 18, lineHeight: 24, marginLeft: 5 },
-  logo: { width: 72, height: 22 },
-  notificationList: { gap: 9, paddingHorizontal: 9, paddingTop: 9 },
-  notificationCard: { minHeight: 88, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.94)', borderWidth: 1, borderColor: '#E0F0E8', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 11, paddingVertical: 10 },
-  notificationIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  content: { flexGrow: 1, paddingBottom: 12 },
+  header: { height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, backgroundColor: 'rgba(250,255,251,0.78)' },
+  backButton: { width: 40, height: 40, justifyContent: 'center' },
+  headerTitle: { flex: 1, color: '#283D4B', fontSize: 19, lineHeight: 25, marginLeft: 7 },
+  logo: { width: 86, height: 28 },
+  sectionHeading: { minHeight: 45, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: 11, paddingTop: 7 },
+  sectionTitle: { color: '#174B2F', fontSize: 16, lineHeight: 21 },
+  unreadBadge: { borderRadius: 14, backgroundColor: 'rgba(220,247,228,0.94)', paddingHorizontal: 10, paddingVertical: 5 },
+  unreadCount: { color: '#176B3F', fontSize: 11, lineHeight: 15, fontWeight: '700' },
+  notificationList: { flexGrow: 1, gap: 9, paddingHorizontal: 9, paddingTop: 6, paddingBottom: 6 },
+  notificationCard: { flex: 1, minHeight: 100, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(214,235,222,0.96)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 12 },
+  notificationIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   greenIcon: { backgroundColor: '#DDF8E9' },
   yellowIcon: { backgroundColor: '#FFF2C9' },
   blueIcon: { backgroundColor: '#DDF2FF' },
@@ -147,20 +185,24 @@ const styles = StyleSheet.create({
   blueIconColor: { color: '#1A9BD2' },
   purpleIconColor: { color: '#9346E6' },
   notificationCopy: { flex: 1, minWidth: 0 },
-  notificationTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  notificationTitle: { color: '#263B49', fontSize: 9, lineHeight: 12, flex: 1 },
-  statusBadge: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+  notificationTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  notificationTitle: { color: '#243D31', fontSize: 14, lineHeight: 19, flex: 1 },
+  statusBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
   greenBadge: { backgroundColor: '#D9F5E5' },
-  yellowBadge: { backgroundColor: '#DDF4FF' },
+  yellowBadge: { backgroundColor: '#FFF0C6' },
   blueBadge: { backgroundColor: '#DDF4FF' },
   purpleBadge: { backgroundColor: '#F0DFFF' },
-  statusText: { fontSize: 7, lineHeight: 9 },
+  statusText: { fontSize: 10, lineHeight: 14, fontWeight: '600' },
   greenText: { color: '#1A9960' },
   yellowText: { color: '#167BAE' },
   blueText: { color: '#167BAE' },
   purpleText: { color: '#9346E6' },
-  message: { color: '#73858D', fontSize: 8, lineHeight: 11, marginTop: 3 },
-  date: { color: '#9BAAB0', fontSize: 7, lineHeight: 10, marginTop: 5 },
-  unreadDot: { position: 'absolute', top: 12, left: 44, width: 5, height: 5, borderRadius: 3, backgroundColor: '#F04E5E' },
+  message: { color: '#485F52', fontSize: 12, lineHeight: 17, marginTop: 4 },
+  date: { color: '#64796C', fontSize: 11, lineHeight: 15, marginTop: 6 },
+  unreadDot: { position: 'absolute', top: 13, left: 49, width: 7, height: 7, borderRadius: 4, backgroundColor: '#E64E5B' },
+  bottomNavigation: { height: 59, backgroundColor: 'rgba(255,255,255,0.98)', borderTopWidth: 1, borderTopColor: '#E4E8E6', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  bottomTab: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 45 },
+  bottomLabel: { color: '#667A70', fontSize: 10, lineHeight: 14 },
+  bottomLabelActive: { color: '#087A4A', fontWeight: '700' },
   pressed: { opacity: 0.82 },
 });

@@ -126,6 +126,7 @@ export default function CollectorRegistrationScreen() {
         district: details.district.trim(),
         factory: details.factory.trim(),
         employeeId: details.collectorId.trim().toUpperCase(),
+        vehicleNumber: details.vehicleNumber.trim().toUpperCase(),
       });
       router.push('/collector-registration-success');
     } catch (registrationError) {

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ComponentProps } from 'react';
 import {
+  Image,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -67,12 +68,12 @@ function QuickAction({
       onPress={onPress}
       style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}>
       <View style={styles.actionIcon}>
-        <MaterialCommunityIcons name={icon} size={17} color="#187B48" />
+        <MaterialCommunityIcons name={icon} size={17} color="#FFFFFF" />
       </View>
       <ThemedText type="small" style={styles.actionLabel}>
         {label}
       </ThemedText>
-      <MaterialCommunityIcons name="chevron-right" size={21} color="#278A62" />
+      <MaterialCommunityIcons name="chevron-right" size={21} color="#FFFFFF" />
     </Pressable>
   );
 }
@@ -92,84 +93,109 @@ export default function FieldOfficerDashboardScreen() {
             bounces={false}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}>
-            <View style={styles.header}>
-              <View style={styles.avatar}>
-                <MaterialCommunityIcons name="account-tie" size={25} color="#165A37" />
+            <View style={styles.hero}>
+              <View style={styles.topBar}>
+                <View style={styles.brand}>
+                  <Image source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.logo} />
+                  <View>
+                    <ThemedText type="smallBold" style={styles.brandName}>PureTeaAgro</ThemedText>
+                    <ThemedText style={styles.roleName}>Field Officer</ThemedText>
+                  </View>
+                </View>
+                <Pressable
+                  accessibilityLabel="Notifications"
+                  accessibilityRole="button"
+                  onPress={() => router.push('./field-officer-notifications')}
+                  style={styles.notificationButton}>
+                  <MaterialCommunityIcons name="bell-outline" size={23} color="#17633D" />
+                  <View style={styles.notificationDot} />
+                </Pressable>
               </View>
+
               <View style={styles.greeting}>
                 <ThemedText style={styles.goodMorning}>Good Morning,</ThemedText>
                 <ThemedText type="smallBold" style={styles.officerName}>
                   Field Officer
                 </ThemedText>
-                <ThemedText style={styles.brandName}>PureTeaAgro</ThemedText>
+                <View style={styles.dateBadge}>
+                  <MaterialCommunityIcons name="calendar-blank-outline" size={14} color="#397458" />
+                  <ThemedText style={styles.dateText}>
+                    Today · {new Date().toLocaleDateString(undefined, {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </ThemedText>
+                </View>
               </View>
-              <Pressable
-                accessibilityLabel="Notifications"
-                accessibilityRole="button"
-                onPress={() => router.push('./field-officer-notifications')}
-                style={styles.notificationButton}>
-                <MaterialCommunityIcons name="bell-outline" size={21} color="#17633D" />
-                <View style={styles.notificationDot} />
-              </Pressable>
             </View>
 
-            <ThemedText type="smallBold" style={styles.sectionHeading}>
-              <MaterialCommunityIcons name="lightning-bolt" size={15} color="#16804A" /> Today's Work
-            </ThemedText>
+            <View style={styles.dashboardPanel}>
+              <View style={styles.metricsGrid}>
+                {metrics.map((metric) => (
+                  <MetricCard key={metric.label} metric={metric} />
+                ))}
+              </View>
 
-            <View style={styles.metricsGrid}>
-              {metrics.map((metric) => (
-                <MetricCard key={metric.label} metric={metric} />
-              ))}
-            </View>
+              <ThemedText type="smallBold" style={styles.sectionHeading}>
+                <MaterialCommunityIcons name="lightning-bolt" size={17} color="#16804A" /> Quick Actions
+              </ThemedText>
+              <View style={styles.actions}>
+                <QuickAction
+                  icon="clipboard-edit-outline"
+                  label="Record Field Diary"
+                  onPress={() => router.push('./field-officer-diary')}
+                />
+                <QuickAction
+                  icon="leaf"
+                  label="Record Leaf Collection"
+                  onPress={() => router.push('./field-officer-collections')}
+                />
+                <QuickAction
+                  icon="clipboard-list-outline"
+                  label="View Leaf Collections"
+                  onPress={() => router.push('./field-officer-collection-history')}
+                />
+                <QuickAction
+                  icon="account-group-outline"
+                  label="View Farmers"
+                  onPress={() => router.push('/field-officer-farmers')}
+                />
+              </View>
 
-            <ThemedText type="smallBold" style={[styles.sectionHeading, styles.quickHeading]}>
-              <MaterialCommunityIcons name="lightning-bolt" size={15} color="#16804A" /> Quick Actions
-            </ThemedText>
-            <View style={styles.actions}>
-              <QuickAction
-                icon="clipboard-edit-outline"
-                label="Record Field Diary"
-                onPress={() => router.push('./field-officer-diary')}
-              />
-              <QuickAction
-                icon="leaf"
-                label="Record Leaf Collection"
-                onPress={() => router.push('./field-officer-collections')}
-              />
-              <QuickAction
-                icon="account-group-outline"
-                label="View Farmers"
-                onPress={() => router.push('/field-officer-farmers')}
-              />
-            </View>
-
-            <ThemedText type="smallBold" style={[styles.sectionHeading, styles.activityHeading]}>
-              <MaterialCommunityIcons name="history" size={15} color="#16804A" /> Recent Activity
-            </ThemedText>
-            <View style={styles.activityList}>
-              {activities.map((activity) => (
+              <View style={styles.activityTitleRow}>
+                <ThemedText type="smallBold" style={[styles.sectionHeading, styles.activitySectionHeading]}>
+                  <MaterialCommunityIcons name="history" size={17} color="#16804A" /> Recent Activity
+                </ThemedText>
                 <Pressable
-                  accessibilityLabel={`${activity.title}, ${activity.detail}`}
+                  accessibilityLabel="View all field diary activity"
                   accessibilityRole="button"
-                  key={activity.title}
-                  style={({ pressed }) => [styles.activityRow, pressed && styles.actionPressed]}>
-                  <View style={[styles.activityIcon, activity.tone === 'yellow' && styles.activityIconYellow]}>
-                    <MaterialCommunityIcons
-                      name={activity.icon}
-                      size={16}
-                      color={activity.tone === 'yellow' ? '#DB8A00' : '#1A9A5E'}
-                    />
-                  </View>
-                  <View style={styles.activityDetails}>
-                    <ThemedText type="smallBold" style={styles.activityTitle}>
-                      {activity.title}
-                    </ThemedText>
-                    <ThemedText style={styles.activityDetail}>{activity.detail}</ThemedText>
-                  </View>
-                  <MaterialCommunityIcons name="chevron-right" size={19} color="#A2AFBC" />
+                  onPress={() => router.push('./field-officer-diary-history')}
+                  style={styles.viewAllButton}>
+                  <ThemedText type="smallBold" style={styles.viewAllText}>View All</ThemedText>
+                  <MaterialCommunityIcons name="arrow-right" size={15} color="#16834B" />
                 </Pressable>
-              ))}
+              </View>
+              <View style={styles.activityList}>
+                {activities.map((activity) => (
+                  <View key={activity.title} style={styles.activityRow}>
+                    <View style={[styles.activityIcon, activity.tone === 'yellow' && styles.activityIconYellow]}>
+                      <MaterialCommunityIcons
+                        name={activity.icon}
+                        size={18}
+                        color={activity.tone === 'yellow' ? '#DB8A00' : '#1A9A5E'}
+                      />
+                    </View>
+                    <View style={styles.activityDetails}>
+                      <ThemedText type="smallBold" style={styles.activityTitle}>
+                        {activity.title}
+                      </ThemedText>
+                      <ThemedText style={styles.activityDetail}>{activity.detail}</ThemedText>
+                    </View>
+                    <MaterialCommunityIcons name="chevron-right" size={20} color="#78A18D" />
+                  </View>
+                ))}
+              </View>
             </View>
           </ScrollView>
 
@@ -218,32 +244,22 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, paddingHorizontal: 7 },
   page: { flex: 1 },
   scrollContent: { paddingBottom: 10 },
-  header: {
-    minHeight: 76,
-    backgroundColor: 'rgba(245, 255, 249, 0.74)',
+  hero: { paddingHorizontal: 13, paddingTop: 4, paddingBottom: 15 },
+  topBar: {
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    justifyContent: 'space-between',
   },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#D7E9DD',
-    backgroundColor: '#E9F5EC',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  greeting: { flex: 1, marginLeft: 10 },
-  goodMorning: { color: '#4D8469', fontSize: 9, lineHeight: 12 },
-  officerName: { color: '#174A30', fontSize: 16, lineHeight: 19 },
-  brandName: { color: '#138149', fontSize: 9, lineHeight: 12 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  logo: { width: 44, height: 44 },
+  brandName: { color: '#155B35', fontSize: 17, lineHeight: 21 },
+  roleName: { color: '#355C49', fontSize: 12, lineHeight: 16 },
   notificationButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#F5FFF8',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(246,255,249,0.88)',
     borderWidth: 1,
     borderColor: '#CDE5D5',
     alignItems: 'center',
@@ -253,44 +269,65 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 5,
     right: 5,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
     backgroundColor: '#E75252',
+  },
+  greeting: { marginTop: 7 },
+  goodMorning: { color: '#284D3A', fontSize: 19, lineHeight: 25, fontWeight: '600' },
+  officerName: { color: '#123D28', fontSize: 27, lineHeight: 32, fontWeight: '800' },
+  dateBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    borderWidth: 1,
+    borderColor: '#E2EEE5',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginTop: 7,
+  },
+  dateText: { color: '#426553', fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  dashboardPanel: {
+    marginHorizontal: 3,
+    paddingHorizontal: 11,
+    paddingTop: 11,
+    paddingBottom: 12,
   },
   sectionHeading: {
     color: '#16452A',
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 10,
-    marginHorizontal: 14,
-    marginBottom: 7,
+    fontSize: 15,
+    lineHeight: 21,
+    marginTop: 14,
+    marginBottom: 8,
   },
   metricsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    rowGap: 7,
+    rowGap: 8,
   },
   metricCard: {
     width: '48.5%',
-    height: 75,
-    borderRadius: 12,
+    minHeight: 91,
+    borderRadius: 13,
     padding: 10,
     borderWidth: 1,
   },
-  greenCard: { backgroundColor: 'rgba(233, 247, 238, 0.94)', borderColor: '#D6EDDE' },
-  yellowCard: { backgroundColor: 'rgba(255, 249, 234, 0.94)', borderColor: '#F4E4BE' },
-  mintCard: { backgroundColor: 'rgba(234, 249, 241, 0.94)', borderColor: '#D4EDDF' },
-  redCard: { backgroundColor: 'rgba(255, 241, 241, 0.94)', borderColor: '#F2DADA' },
+  greenCard: { backgroundColor: 'rgba(233, 247, 238, 0.98)', borderColor: '#D6EDDE' },
+  yellowCard: { backgroundColor: 'rgba(255, 249, 234, 0.98)', borderColor: '#F4E4BE' },
+  mintCard: { backgroundColor: 'rgba(234, 249, 241, 0.98)', borderColor: '#D4EDDF' },
+  redCard: { backgroundColor: 'rgba(255, 241, 241, 0.98)', borderColor: '#F2DADA' },
   metricIcon: {
-    width: 23,
-    height: 23,
-    borderRadius: 12,
+    width: 29,
+    height: 29,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   greenIcon: { backgroundColor: '#D0EFE0' },
   yellowIcon: { backgroundColor: '#FFEAB5' },
@@ -300,58 +337,67 @@ const styles = StyleSheet.create({
   yellowIconColor: { color: '#B37B0D' },
   mintIconColor: { color: '#17814A' },
   redIconColor: { color: '#D73C3C' },
-  metricLabel: { color: '#658071', fontSize: 8, lineHeight: 11 },
-  metricValue: { color: '#164A2D', fontSize: 17, lineHeight: 20 },
-  metricSuffix: { color: '#164A2D', fontSize: 10, lineHeight: 14 },
-  quickHeading: { marginTop: 11 },
-  actions: { paddingHorizontal: 10, gap: 7 },
+  metricLabel: { color: '#527160', fontSize: 11, lineHeight: 14 },
+  metricValue: { color: '#164A2D', fontSize: 20, lineHeight: 24 },
+  metricSuffix: { color: '#164A2D', fontSize: 12, lineHeight: 17 },
+  actions: { gap: 7 },
   actionButton: {
-    height: 39,
-    borderRadius: 11,
-    backgroundColor: 'rgba(236, 249, 241, 0.94)',
-    borderWidth: 1,
-    borderColor: '#D6ECDE',
+    minHeight: 43,
+    borderRadius: 12,
+    backgroundColor: '#168448',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
   },
-  actionButtonPrimary: { backgroundColor: '#198448', borderColor: '#198448' },
   actionIcon: {
-    width: 23,
-    height: 23,
-    borderRadius: 12,
-    backgroundColor: '#D2F0DF',
+    width: 28,
+    height: 28,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
-  actionLabel: { flex: 1, color: '#185133', fontSize: 10, lineHeight: 14 },
+  actionLabel: { flex: 1, color: '#FFFFFF', fontSize: 14, lineHeight: 19, fontWeight: '600' },
   actionPressed: { opacity: 0.82 },
-  activityHeading: { marginTop: 12 },
-  activityList: { paddingHorizontal: 10, gap: 7 },
-  activityRow: {
-    minHeight: 42,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255,255,255,0.95)',
+  activityTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    justifyContent: 'space-between',
+    marginTop: 14,
+    marginBottom: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255,255,255,0.82)',
+  },
+  activitySectionHeading: { marginTop: 0, marginBottom: 0 },
+  viewAllButton: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 5, paddingLeft: 8 },
+  viewAllText: { color: '#12663B', fontSize: 12, lineHeight: 17 },
+  activityList: { gap: 6 },
+  activityRow: {
+    minHeight: 53,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 9,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E3E9E6',
+    borderColor: 'rgba(213,232,218,0.85)',
+    backgroundColor: 'rgba(255,255,255,0.84)',
   },
   activityIcon: {
-    width: 23,
-    height: 23,
-    borderRadius: 12,
+    width: 29,
+    height: 29,
+    borderRadius: 15,
     backgroundColor: '#D9F3E4',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 9,
+    marginRight: 10,
   },
   activityIconYellow: { backgroundColor: '#FFF0C6' },
   activityDetails: { flex: 1 },
-  activityTitle: { color: '#263D30', fontSize: 9, lineHeight: 12 },
-  activityDetail: { color: '#82918A', fontSize: 8, lineHeight: 11 },
+  activityTitle: { color: '#173D29', fontSize: 13, lineHeight: 18 },
+  activityDetail: { color: '#455F4F', fontSize: 11, lineHeight: 15 },
   bottomNavigation: {
     height: 57,
     backgroundColor: 'rgba(255,255,255,0.98)',
