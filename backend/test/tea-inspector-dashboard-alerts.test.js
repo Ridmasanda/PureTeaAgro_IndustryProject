@@ -66,6 +66,8 @@ test('GET /dashboard returns inspector-scoped counts and today visits in one que
     assert.match(text, /status = 'follow_up_required'/);
     assert.match(text, /alert\.is_read = FALSE/);
     assert.match(text, /visit\.visit_date = CURRENT_DATE/);
+    assert.match(text, /TO_CHAR\(today\.visit_time, 'HH12:MI AM'\)/);
+    assert.match(text, /visit\.visit_time ASC NULLS LAST/);
     return {
       rows: [{
         inspector_name: 'Tea Inspector',
@@ -78,7 +80,7 @@ test('GET /dashboard returns inspector-scoped counts and today visits in one que
           farmerName: 'Nimal Perera',
           landCode: 'LAND-01',
           location: 'Kandy',
-          time: null,
+          time: '09:30 AM',
         }],
       }],
     };
@@ -107,7 +109,7 @@ test('GET /dashboard returns inspector-scoped counts and today visits in one que
       farmerName: 'Nimal Perera',
       landCode: 'LAND-01',
       location: 'Kandy',
-      time: null,
+      time: '09:30 AM',
     }],
   });
 });

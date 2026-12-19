@@ -22,6 +22,7 @@ function toVisit(row) {
     landCode: row.land_code,
     location: row.location,
     visitDate: row.visit_date,
+    visitTime: row.visit_time || null,
     adviceCategory: row.advice_category,
     adviceText: row.advice_text,
     followUpRequired: row.follow_up_required,
@@ -46,6 +47,7 @@ const visitSelect = `
            NULLIF(BTRIM(farmer.address), '')
          ) AS location,
          visit.visit_date::TEXT AS visit_date,
+         TO_CHAR(visit.visit_time, 'HH24:MI') AS visit_time,
          visit.advice_category,
          visit.advice_text,
          visit.follow_up_required,
@@ -116,6 +118,7 @@ async function listPresetVisits(inspectorId, preset) {
     limit = 'LIMIT 10';
   } else if (preset === 'today') {
     clauses.push('visit.visit_date = CURRENT_DATE');
+    orderBy = 'visit.visit_time ASC NULLS LAST, visit.created_at DESC, visit.id';
   } else if (preset === 'upcoming') {
     clauses.push('visit.next_visit_date >= CURRENT_DATE');
     orderBy = 'visit.next_visit_date ASC, visit.created_at DESC, visit.id';
@@ -215,12 +218,13 @@ async function createVisit(inspectorId, visit) {
     const { rows } = await client.query(
       `INSERT INTO visits (
          inspector_id, farmer_id, tea_land_id, visit_date, advice_category,
-         advice_text, follow_up_required, next_visit_date, status
+         advice_text, follow_up_required, next_visit_date, visit_time, status
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, visit_code, farmer_id, tea_land_id, visit_date::TEXT AS visit_date,
                  advice_category, advice_text, follow_up_required,
-                 next_visit_date::TEXT AS next_visit_date, status, record_status`,
+                 next_visit_date::TEXT AS next_visit_date,
+                 TO_CHAR(visit_time, 'HH24:MI') AS visit_time, status, record_status`,
       [
         inspectorId,
         visit.farmerId,
@@ -230,6 +234,7 @@ async function createVisit(inspectorId, visit) {
         visit.adviceText,
         visit.followUpRequired,
         visit.nextVisitDate,
+        visit.visitTime,
         visit.followUpRequired ? 'follow_up_required' : 'completed',
       ],
     );
@@ -271,13 +276,15 @@ async function updateVisit(inspectorId, visitId, visit) {
            advice_text = $7,
            follow_up_required = $8,
            next_visit_date = $9,
-           status = $10,
+           visit_time = $10,
+           status = $11,
            updated_at = NOW()
        WHERE id = $1
          AND inspector_id = $2
        RETURNING id, visit_code, farmer_id, tea_land_id, visit_date::TEXT AS visit_date,
                  advice_category, advice_text, follow_up_required,
-                 next_visit_date::TEXT AS next_visit_date, status, record_status`,
+                 next_visit_date::TEXT AS next_visit_date,
+                 TO_CHAR(visit_time, 'HH24:MI') AS visit_time, status, record_status`,
       [
         visitId,
         inspectorId,
@@ -288,6 +295,7 @@ async function updateVisit(inspectorId, visitId, visit) {
         visit.adviceText,
         visit.followUpRequired,
         visit.nextVisitDate,
+        visit.visitTime,
         visit.followUpRequired ? 'follow_up_required' : 'completed',
       ],
     );

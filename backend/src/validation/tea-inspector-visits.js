@@ -16,6 +16,10 @@ function isValidDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function isValidVisitTime(value) {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
 function parseVisitBody(body) {
   if (
     !body
@@ -26,6 +30,11 @@ function parseVisitBody(body) {
     || typeof body.adviceText !== 'string'
     || !body.adviceText.trim()
     || typeof body.followUpRequired !== 'boolean'
+    || (
+      body.visitTime !== undefined
+      && body.visitTime !== ''
+      && !isValidVisitTime(body.visitTime)
+    )
   ) {
     return null;
   }
@@ -45,6 +54,7 @@ function parseVisitBody(body) {
     adviceText: body.adviceText.trim(),
     followUpRequired: body.followUpRequired,
     nextVisitDate: body.followUpRequired ? body.nextVisitDate : null,
+    visitTime: body.visitTime || null,
   };
 }
 
@@ -95,4 +105,5 @@ module.exports = {
   parseVisitsQuery,
   parseVisitId,
   isValidDate,
+  isValidVisitTime,
 };

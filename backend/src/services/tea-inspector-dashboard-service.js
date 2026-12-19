@@ -33,7 +33,7 @@ async function getDashboard(inspectorId) {
                 'farmerName', today.farmer_name,
                 'landCode', today.land_code,
                 'location', today.location,
-                'time', NULL::TEXT
+                'time', TO_CHAR(today.visit_time, 'HH12:MI AM')
               ))
               FROM (
                 SELECT visit.id AS visit_id,
@@ -44,13 +44,14 @@ async function getDashboard(inspectorId) {
                          NULLIF(BTRIM(land.address), ''),
                          NULLIF(BTRIM(farmer.district), ''),
                          NULLIF(BTRIM(farmer.address), '')
-                       ) AS location
+                       ) AS location,
+                       visit.visit_time
                 FROM visits AS visit
                 JOIN users AS farmer ON farmer.id = visit.farmer_id
                 JOIN tea_lands AS land ON land.id = visit.tea_land_id
                 WHERE visit.inspector_id = inspector.id
                   AND visit.visit_date = CURRENT_DATE
-                ORDER BY visit.visit_date, visit.created_at, visit.id
+                ORDER BY visit.visit_time ASC NULLS LAST, visit.created_at DESC, visit.id
               ) AS today
             ), '[]'::JSON) AS todays_visits
      FROM users AS inspector

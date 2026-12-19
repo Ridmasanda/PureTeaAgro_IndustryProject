@@ -89,6 +89,7 @@ test('POST /visits creates a visit and its follow-up alert in one transaction', 
               farmer_id: farmerId,
               tea_land_id: landId,
               visit_date: '2026-12-10',
+              visit_time: '09:30',
               advice_category: 'other',
               advice_text: 'Return for assessment.',
               follow_up_required: true,
@@ -111,6 +112,7 @@ test('POST /visits creates a visit and its follow-up alert in one transaction', 
       adviceText: ' Return for assessment. ',
       followUpRequired: true,
       nextVisitDate: '2026-12-20',
+      visitTime: '09:30',
     })),
   });
   const body = await response.json();
@@ -118,6 +120,8 @@ test('POST /visits creates a visit and its follow-up alert in one transaction', 
   assert.equal(response.status, 201);
   assert.equal(body.visit.visitCode, 'VST-00001');
   assert.equal(body.visit.status, 'follow_up_required');
+  assert.equal(body.visit.visitTime, '09:30');
+  assert.equal(queries[3].values[8], '09:30');
   assert.deepEqual(queries.slice(2).map(({ text }) => text), [
     'BEGIN',
     queries[3].text,
@@ -128,6 +132,64 @@ test('POST /visits creates a visit and its follow-up alert in one transaction', 
   assert.match(queries[3].text, /INSERT INTO visits/);
   assert.deepEqual(queries[3].values.slice(0, 3), [inspectorId, farmerId, landId]);
   assert.match(queries[5].text, /INSERT INTO alerts/);
+});
+
+test('POST /visits rejects an invalid visitTime', async (t) => {
+  const request = await startApp(t, async () => {
+    throw new Error('Invalid visit time must not query the database.');
+  });
+  const response = await request('/visits', {
+    method: 'POST',
+    body: JSON.stringify(visitBody({ visitTime: '25:99' })),
+  });
+
+  assert.equal(response.status, 400);
+});
+
+test('POST /visits accepts an empty visitTime as null', async (t) => {
+  let insertedVisitTime;
+  const request = await startApp(
+    t,
+    async (text) => {
+      if (text.includes('inspector_farmer_assignments')) return { rows: [{ '?column?': 1 }] };
+      if (text.includes('FROM tea_lands')) return { rows: [{ '?column?': 1 }] };
+      throw new Error(`Unexpected pool query: ${text}`);
+    },
+    async () => ({
+      async query(text, values) {
+        if (text.includes('INSERT INTO visits')) {
+          insertedVisitTime = values[8];
+          return {
+            rows: [{
+              id: visitId,
+              visit_code: 'VST-00002',
+              farmer_id: farmerId,
+              tea_land_id: landId,
+              visit_date: '2026-12-10',
+              visit_time: null,
+              advice_category: 'other',
+              advice_text: 'Advice',
+              follow_up_required: false,
+              next_visit_date: null,
+              status: 'completed',
+              record_status: 'submitted',
+            }],
+          };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      release() {},
+    }),
+  );
+  const response = await request('/visits', {
+    method: 'POST',
+    body: JSON.stringify(visitBody({ visitTime: '' })),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 201);
+  assert.equal(insertedVisitTime, null);
+  assert.equal(body.visit.visitTime, null);
 });
 
 test('POST /visits rejects blank advice text', async (t) => {
@@ -218,6 +280,7 @@ test('GET /visits filters by status and searches farmer name or code', async (t)
       }],
     };
   });
+
   const response = await request('/visits?status=completed&search=Nimal&page=1&pageSize=10');
   const body = await response.json();
 
@@ -227,4 +290,38 @@ test('GET /visits filters by status and searches farmer name or code', async (t)
   assert.match(queries[0].text, /farmer\.full_name ILIKE \$3/);
   assert.match(queries[0].text, /farmer\.farmer_code/);
   assert.deepEqual(queries[0].values, [inspectorId, 'completed', '%Nimal%']);
+});
+
+test('GET /visits/today orders visits by time with null times last', async (t) => {
+  let queryText;
+  const request = await startApp(t, async (text) => {
+    queryText = text;
+    return {
+      rows: [{
+        id: visitId,
+        visit_code: 'VST-00001',
+        farmer_id: farmerId,
+        farmer_name: 'Nimal Perera',
+        farmer_code: 'F-001',
+        tea_land_id: landId,
+        land_code: 'LAND-01',
+        location: 'Kandy',
+        visit_date: '2026-12-19',
+        visit_time: null,
+        advice_category: 'other',
+        advice_text: 'Advice',
+        follow_up_required: false,
+        next_visit_date: null,
+        status: 'completed',
+        record_status: 'submitted',
+      }],
+    };
+  });
+
+  const response = await request('/visits/today');
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.match(queryText, /ORDER BY visit\.visit_time ASC NULLS LAST/);
+  assert.equal(body.visits[0].visitTime, null);
 });
