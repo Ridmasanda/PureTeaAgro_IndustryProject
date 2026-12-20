@@ -17,6 +17,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 export type AdministratorUserRole =
@@ -177,6 +178,7 @@ export default function AdministratorUsersScreen() {
               style={styles.addButton}>
               <MaterialCommunityIcons name="account-plus-outline" size={22} color="#176B32" />
             </Pressable>
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.searchBox}>

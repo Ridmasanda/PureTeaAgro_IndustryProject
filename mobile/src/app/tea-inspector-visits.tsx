@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Screen = 'visits' | 'record' | 'history' | 'details';
@@ -347,12 +348,8 @@ export default function TeaInspectorVisitsScreen() {
             <MaterialCommunityIcons name="check" size={13} color="#FFFFFF" />
             <ThemedText type="smallBold" style={styles.saveHeaderText}>Save</ThemedText>
           </Pressable>
-        ) : (
-          <View style={styles.headerLogo}>
-            <MaterialCommunityIcons name="leaf" size={13} color="#07815A" />
-            <ThemedText type="smallBold" style={styles.headerLogoText}>PureTeaAgro</ThemedText>
-          </View>
-        )}
+        ) : null}
+        <BrandHeaderLogo />
         </View>
 
         <ScrollView

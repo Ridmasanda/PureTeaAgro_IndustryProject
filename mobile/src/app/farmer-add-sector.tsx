@@ -6,6 +6,7 @@ import { Alert, ImageBackground, Pressable, ScrollView, StyleSheet, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { createTeaLandSector, getTeaLand, type TeaLand } from '@/services/tea-land-api';
 
 const teaVarieties = ['TRI 2025', 'TRI 3019', 'Clonal', 'Other'];
@@ -100,7 +101,7 @@ export default function FarmerAddSectorScreen() {
             <ThemedText type="smallBold" style={styles.title}>Add Sector</ThemedText>
             <ThemedText type="small" style={styles.subtitle}>{landName}</ThemedText>
           </View>
-          <MaterialCommunityIcons name="leaf" size={25} color="#13813C" />
+          <BrandHeaderLogo />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

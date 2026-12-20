@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getMyAgrochemicalApplications, type AgrochemicalApplication } from '@/services/agrochemical-api';
 import { getTeaLand, type TeaLand, type TeaLandSector } from '@/services/tea-land-api';
 
@@ -82,7 +83,7 @@ export default function FarmerSectorDetailsScreen() {
                   {land && sector ? `${land.landName} · ${sector.area.toFixed(1)} ha` : 'Tea land sector'}
                 </ThemedText>
               </View>
-              <View style={styles.headerIcon}><MaterialCommunityIcons name="leaf" size={19} color="#168B3E" /></View>
+              <BrandHeaderLogo />
             </View>
 
             {loading && <ThemedText type="small" style={styles.message}>Loading sector details...</ThemedText>}

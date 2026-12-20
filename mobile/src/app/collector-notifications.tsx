@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ComponentProps } from 'react';
 import {
-  Image,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type NotificationItem = {
@@ -109,7 +109,7 @@ export default function CollectorNotificationsScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}>
           <View style={styles.brand}>
-            <Image source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.logo} />
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.heading}>

@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -111,6 +112,7 @@ export default function FieldOfficerDashboardScreen() {
                 <MaterialCommunityIcons name="bell-outline" size={21} color="#17633D" />
                 <View style={styles.notificationDot} />
               </Pressable>
+              <BrandHeaderLogo />
             </View>
 
             <ThemedText type="smallBold" style={styles.sectionHeading}>

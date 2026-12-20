@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type NotificationTone = 'orange' | 'green' | 'blue' | 'purple' | 'slate';
@@ -29,7 +30,7 @@ export default function FarmerNotificationScreen() {
               <MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.title}>Notifications</ThemedText>
-            <Image source={require('@/assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" />
+            <BrandHeaderLogo />
           </View>
           <View style={styles.notificationList}>
             {notifications.map((notification) => <NotificationRow key={notification.title} {...notification} />)}

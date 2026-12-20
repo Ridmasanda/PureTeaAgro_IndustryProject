@@ -12,6 +12,7 @@ import {
   type AdministratorUser,
 } from '@/app/administrator-users';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 function DetailRow({
   icon,
@@ -86,7 +87,7 @@ export default function AdministratorUserDetailsScreen() {
               <MaterialCommunityIcons name="arrow-left" size={22} color="#155B35" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.headerTitle}>User Details</ThemedText>
-            <View style={styles.headerSpacer} />
+            <BrandHeaderLogo />
           </View>
 
           {user ? (

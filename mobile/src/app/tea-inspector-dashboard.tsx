@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ComponentProps } from 'react';
 import {
-  Image,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
@@ -124,9 +124,6 @@ export default function TeaInspectorDashboardScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <StatusBar style="dark" />
         <View style={styles.header}>
-          <View style={styles.brandMark}>
-            <Image source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.brandLogo} />
-          </View>
           <ThemedText type="smallBold" style={styles.brandName}>PureTeaAgro</ThemedText>
           <View style={styles.headerSpacer} />
           <Pressable
@@ -137,6 +134,7 @@ export default function TeaInspectorDashboardScreen() {
             <MaterialCommunityIcons name="bell-outline" size={20} color="#26384A" />
             <View style={styles.notificationDot} />
           </Pressable>
+          <BrandHeaderLogo />
         </View>
 
         <ScrollView

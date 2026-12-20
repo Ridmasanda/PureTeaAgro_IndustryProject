@@ -2,10 +2,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getStoredUser } from '@/services/auth-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -49,12 +50,12 @@ export default function FarmerDashboardScreen() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.topBar}>
             <View style={styles.brandRow}>
-              <Image source={require('@/assets/images/icon.png')} style={styles.brandLogo} resizeMode="contain" />
               <ThemedText type="smallBold" style={styles.brand}>PureTeaAgro</ThemedText>
             </View>
             <View style={styles.topActions}>
               <Pressable accessibilityLabel="Notifications" onPress={() => router.push('/farmer-notification')} style={styles.iconButton}><MaterialCommunityIcons name="bell-outline" size={22} color="#215C3A" /></Pressable>
               <View style={styles.avatar}><MaterialCommunityIcons name="account" size={27} color="#2A994B" /></View>
+              <BrandHeaderLogo />
             </View>
           </View>
 

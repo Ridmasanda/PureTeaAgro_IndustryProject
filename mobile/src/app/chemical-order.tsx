@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type SelectName =
@@ -220,12 +221,7 @@ export default function ChemicalOrderFlowScreen() {
           <ThemedText type="smallBold" style={styles.headerTitle}>
             {steps[step]}
           </ThemedText>
-          <View style={styles.brand}>
-            <MaterialCommunityIcons name="leaf" size={16} color="#07824D" />
-            <ThemedText type="smallBold" style={styles.brandName}>
-              PureTeaAgro
-            </ThemedText>
-          </View>
+          <BrandHeaderLogo />
         </View>
 
         {step === 0 ? (

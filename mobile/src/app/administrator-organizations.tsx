@@ -18,6 +18,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type OrganizationCategory = 'Tea Factory' | 'Tea Board Office' | 'Research Institute' | 'Other';
@@ -154,7 +155,7 @@ export default function AdministratorOrganizationsScreen() {
               <MaterialCommunityIcons name="arrow-left" size={22} color="#155B35" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.headerTitle}>Organizations</ThemedText>
-            <View style={styles.headerSpacer} />
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.searchBox}>

@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 function DetailRow({
   icon,
@@ -80,6 +81,7 @@ export default function FieldOfficerFarmerDetailsScreen() {
               <Pressable accessibilityLabel="More farmer options" accessibilityRole="button" style={styles.headerButton}>
                 <MaterialCommunityIcons name="dots-vertical" size={21} color="#16834B" />
               </Pressable>
+              <BrandHeaderLogo />
             </View>
 
             <View style={styles.profile}>

@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DispatchStatus = 'Dispatched' | 'Pending';
@@ -94,10 +95,7 @@ function ScreenFrame({
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onBack} style={styles.backButton}>
             <MaterialCommunityIcons name="arrow-left" size={21} color="#274434" />
           </Pressable>
-          <View style={styles.brand}>
-            <MaterialCommunityIcons name="leaf" size={15} color="#07824D" />
-            <ThemedText type="smallBold" style={styles.brandText}>PureTeaAgro</ThemedText>
-          </View>
+          <BrandHeaderLogo />
         </View>
         <View style={styles.screenTitleWrap}>
           <ThemedText type="smallBold" style={styles.screenTitle}>{title}</ThemedText>

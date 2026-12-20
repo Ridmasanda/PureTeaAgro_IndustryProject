@@ -2,10 +2,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getStoredUser, type AuthUser } from '@/services/auth-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -54,10 +55,9 @@ export default function FarmerProfileScreen() {
               <MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" />
             </Pressable>
             <View style={styles.brandRow}>
-              <Image source={require('@/assets/images/icon.png')} style={styles.brandLogo} resizeMode="contain" />
               <ThemedText type="smallBold" style={styles.brand}>PureTeaAgro</ThemedText>
             </View>
-            <View style={styles.headerSpace} />
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.profileHero}>

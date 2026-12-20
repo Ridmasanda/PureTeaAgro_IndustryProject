@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -98,6 +99,7 @@ export default function FieldOfficerFarmersScreen() {
               <Pressable accessibilityLabel="Add farmer" accessibilityRole="button" style={styles.headerButton}>
                 <MaterialCommunityIcons name="account-plus-outline" size={21} color="#16834B" />
               </Pressable>
+              <BrandHeaderLogo />
             </View>
 
             <View style={styles.searchWrap}>

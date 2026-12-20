@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -158,7 +159,7 @@ export default function FieldOfficerDiaryHistoryScreen() {
                 <MaterialCommunityIcons name="arrow-left" size={21} color="#167A4D" />
               </Pressable>
               <ThemedText type="smallBold" style={styles.headerTitle}>Field Diary History</ThemedText>
-              <ThemedText style={styles.headerBrand}>PureTeaAgro</ThemedText>
+              <BrandHeaderLogo />
             </View>
 
             <View style={styles.searchField}>

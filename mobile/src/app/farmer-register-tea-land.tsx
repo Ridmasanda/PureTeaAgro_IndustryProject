@@ -6,6 +6,7 @@ import { Alert, ImageBackground, Pressable, ScrollView, StyleSheet, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { createTeaLand } from '@/services/tea-land-api';
 
 type Form = {
@@ -157,7 +158,7 @@ export default function FarmerRegisterTeaLandScreen() {
             <MaterialCommunityIcons name="arrow-left" size={24} color="#173F25" />
           </Pressable>
           <ThemedText type="smallBold" style={styles.title}>Register Tea Land</ThemedText>
-          <MaterialCommunityIcons name="leaf" size={28} color="#13813C" />
+          <BrandHeaderLogo />
         </View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Progress step={step} />

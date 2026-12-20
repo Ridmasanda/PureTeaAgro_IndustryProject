@@ -16,6 +16,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type ApprovalStatus = 'Pending' | 'Approved' | 'Rejected';
@@ -203,7 +204,7 @@ export default function AdministratorApprovalsScreen() {
               <MaterialCommunityIcons name="arrow-left" size={22} color="#155B35" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.headerTitle}>Registration Approvals</ThemedText>
-            <View style={styles.headerSpacer} />
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.filterRow}>

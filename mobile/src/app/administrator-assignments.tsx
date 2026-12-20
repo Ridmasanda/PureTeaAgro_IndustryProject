@@ -16,6 +16,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type AssignmentType = 'Inspector' | 'Collector';
@@ -119,7 +120,7 @@ export default function AdministratorAssignmentsScreen() {
               <MaterialCommunityIcons name="arrow-left" size={22} color="#155B35" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.headerTitle}>Assignments</ThemedText>
-            <MaterialCommunityIcons name="account-cog" size={20} color="#176B32" />
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.typeSwitcher}>

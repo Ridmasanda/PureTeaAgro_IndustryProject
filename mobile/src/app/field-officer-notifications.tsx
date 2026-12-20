@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ComponentProps } from 'react';
 import {
-  Image,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -110,7 +110,7 @@ export default function FieldOfficerNotificationsScreen() {
                 <MaterialCommunityIcons name="arrow-left" size={22} color="#2D4554" />
               </Pressable>
               <ThemedText type="smallBold" style={styles.headerTitle}>Notifications</ThemedText>
-              <Image accessibilityLabel="PureTeaAgro" source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.logo} />
+              <BrandHeaderLogo />
             </View>
 
             <View style={styles.notificationList}>

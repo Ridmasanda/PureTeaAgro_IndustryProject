@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type NotificationFilter = 'All' | 'Unread' | 'Read';
@@ -157,6 +158,7 @@ export default function FactoryOfficerNotificationsScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="Notifications" style={styles.bellButton}>
             <MaterialCommunityIcons name="bell-badge" size={19} color="#147A4A" />
           </Pressable>
+          <BrandHeaderLogo />
         </View>
 
         <View style={styles.titleRow}>

@@ -6,6 +6,7 @@ import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getMyAgrochemicalApplications, type AgrochemicalApplication } from '@/services/agrochemical-api';
 import { getMyHarvestEligibility } from '@/services/harvest-eligibility-api';
 import { getMyTeaLands, type TeaLand, type TeaLandSector } from '@/services/tea-land-api';
@@ -141,7 +142,7 @@ export default function FarmerHarvestEligibilityScreen() {
                       : `All your lands · ${landsWithEligibility.length} lands, ${landsWithEligibility.reduce((total, land) => total + land.sectors.length, 0)} sectors`}
                 </ThemedText>
               </View>
-              <View style={styles.leafBadge}><MaterialCommunityIcons name="leaf" size={17} color="#168B3E" /></View>
+              <BrandHeaderLogo />
             </View>
 
             {!!landsError && <ThemedText type="small" style={styles.error}>{landsError}</ThemedText>}
@@ -617,7 +618,6 @@ const styles = StyleSheet.create({
   headerCopy: { flex: 1, alignItems: 'center' },
   title: { color: '#173F35', fontSize: 18 },
   subtitle: { color: '#688276', fontSize: 12, marginTop: 3 },
-  leafBadge: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#DDF5E6', alignItems: 'center', justifyContent: 'center' },
   countRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   countCard: { flex: 1, minHeight: 68, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   readyCountCard: { backgroundColor: '#E1F7E5' },

@@ -7,13 +7,13 @@ import {
   ScrollView,
   StyleSheet,
   ImageBackground,
-  Image,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import {
   createAgrochemicalApplication,
   getMyAgrochemicalApplications,
@@ -347,7 +347,7 @@ function Header({ title, onBack }: { title: string; onBack?: () => void }) {
         <MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" />
       </Pressable>
       <ThemedText type="smallBold" style={styles.headerTitle}>{title}</ThemedText>
-      <Image source={require('@/assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" />
+      <BrandHeaderLogo />
     </View>
   );
 }

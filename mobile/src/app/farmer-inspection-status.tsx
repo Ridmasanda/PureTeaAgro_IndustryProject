@@ -2,10 +2,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Screen = 'history' | 'details' | 'findings' | 'evidence' | 'timeline' | 'followUp';
@@ -58,7 +59,7 @@ export default function FarmerInspectionStatusScreen() {
 const titles: Record<Screen, string> = { history: 'Inspection Status', details: 'Inspection Details', findings: 'Inspector Findings', evidence: 'Inspection Evidence', timeline: 'Inspection Timeline', followUp: 'Inspection Status' };
 
 function Header({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack: () => void }) {
-  return <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={onBack} style={styles.back}><MaterialCommunityIcons name="arrow-left" size={22} color="#173F25" /></Pressable><View style={inspectionDetailStyles.headerCopy}><ThemedText type="smallBold" style={styles.headerTitle}>{title}</ThemedText>{subtitle && <ThemedText type="small" style={inspectionDetailStyles.headerSubtitle}>{subtitle}</ThemedText>}</View><Image source={require('@/assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" /></View>;
+  return <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={onBack} style={styles.back}><MaterialCommunityIcons name="arrow-left" size={22} color="#173F25" /></Pressable><View style={inspectionDetailStyles.headerCopy}><ThemedText type="smallBold" style={styles.headerTitle}>{title}</ThemedText>{subtitle && <ThemedText type="small" style={inspectionDetailStyles.headerSubtitle}>{subtitle}</ThemedText>}</View><BrandHeaderLogo /></View>;
 }
 
 function History({ onSelect }: { onSelect: (inspection: Inspection) => void }) {

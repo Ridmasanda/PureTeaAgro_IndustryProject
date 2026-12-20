@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 const purposes = [
   { label: 'Routine Visit', icon: 'leaf' as const },
@@ -68,7 +69,7 @@ export default function FieldOfficerFieldVisitScreen() {
                   <MaterialCommunityIcons name="arrow-left" size={21} color="#233A4B" />
                 </Pressable>
                 <ThemedText type="smallBold" style={styles.headerTitle}>Field Visit</ThemedText>
-                <ThemedText style={styles.headerBrand}>PureTeaAgro</ThemedText>
+                <BrandHeaderLogo />
               </View>
 
               <View style={styles.farmerHeader}>

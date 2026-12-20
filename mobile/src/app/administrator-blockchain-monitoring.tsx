@@ -8,6 +8,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 const transactions = [
   { id: '0x3FA9...2D11', record: 'COL-0008', error: 'Gas limit exceeded', time: '2025-09-07 04:21 PM' },
@@ -80,6 +81,7 @@ export default function AdministratorBlockchainMonitoringScreen() {
               style={styles.headerAction}>
               <MaterialCommunityIcons name="lan" size={19} color="#176B32" />
             </Pressable>
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.networkCard}>

@@ -6,6 +6,7 @@ import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getCollectorsForTeaLand, type Collector } from '@/services/collector-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -145,7 +146,7 @@ export default function FarmerRecordPluckingScreen() {
                 {landName && sectorName ? `${landName} · ${sectorName}` : 'Tea plucking record'}
               </ThemedText>
             </View>
-            <View style={styles.leafBadge}><MaterialCommunityIcons name="leaf" size={17} color={green} /></View>
+            <BrandHeaderLogo />
           </View>
 
           {screen !== 'history' && <ProgressBar screen={screen} />}

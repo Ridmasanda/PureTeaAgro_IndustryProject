@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
@@ -199,6 +200,7 @@ export default function TeaInspectorAlertsScreen() {
               Mark All as Read
             </ThemedText>
           </Pressable>
+          <BrandHeaderLogo />
         </View>
 
         <ScrollView

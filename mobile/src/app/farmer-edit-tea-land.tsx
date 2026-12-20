@@ -6,6 +6,7 @@ import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 export default function FarmerEditTeaLandScreen() {
   const [landName, setLandName] = useState('Green Valley Tea Land');
@@ -17,7 +18,7 @@ export default function FarmerEditTeaLandScreen() {
       <View pointerEvents="none" style={styles.overlay} />
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}><MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" /></Pressable><ThemedText type="smallBold" style={styles.title}>Edit Tea Land</ThemedText><Image source={require('@/assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" /></View>
+          <View style={styles.header}><Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}><MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" /></Pressable><ThemedText type="smallBold" style={styles.title}>Edit Tea Land</ThemedText><BrandHeaderLogo /></View>
           <View style={styles.landHeader}><Image source={require('@/assets/images/background.png')} style={styles.landImage} /><View style={styles.landHeaderCopy}><ThemedText type="smallBold" style={styles.landTitle}>Green Valley Tea Land</ThemedText><View style={styles.activeBadge}><ThemedText type="smallBold" style={styles.activeText}>Active</ThemedText></View></View></View>
           <Field label="Land Name *" value={landName} onChangeText={setLandName} />
           <Field label="Address *" value={address} onChangeText={setAddress} />

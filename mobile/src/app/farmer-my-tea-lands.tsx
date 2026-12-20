@@ -6,6 +6,7 @@ import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getMyTeaLands, type TeaLand } from '@/services/tea-land-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -40,7 +41,7 @@ export default function FarmerMyTeaLandsScreen() {
           <View style={styles.header}>
             <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}><MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" /></Pressable>
             <ThemedText type="smallBold" style={styles.title}>My Tea Lands</ThemedText>
-            <Image source={require('@/assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" />
+            <BrandHeaderLogo />
           </View>
           {!!loadError && <ThemedText type="small" style={styles.loadError}>{loadError}</ThemedText>}
           {savedLands.map((land) => (

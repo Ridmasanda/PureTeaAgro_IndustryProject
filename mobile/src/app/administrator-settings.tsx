@@ -16,6 +16,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type SettingsItem = {
@@ -143,9 +144,7 @@ export default function AdministratorSettingsScreen() {
               <MaterialCommunityIcons name="arrow-left" size={22} color="#155B35" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.headerTitle}>System Settings</ThemedText>
-            <View style={styles.headerIcon}>
-              <MaterialCommunityIcons name="cog" size={21} color="#176B32" />
-            </View>
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.settingsList}>

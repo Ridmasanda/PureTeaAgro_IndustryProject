@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getTeaLand, type TeaLand } from '@/services/tea-land-api';
 
 const landSectors = {
@@ -114,9 +115,7 @@ export default function TeaLandDetailsScreen() {
                 <ThemedText type="smallBold" numberOfLines={1} ellipsizeMode="tail" style={styles.headerTitle}>{landName}</ThemedText>
                 <ThemedText style={styles.headerSubtitle}>{areaLabel} • {sectorType}</ThemedText>
               </View>
-              <View style={styles.headerButton}>
-                <MaterialCommunityIcons name="sprout" size={19} color="#16834B" />
-              </View>
+              <BrandHeaderLogo />
             </View>
 
             <View style={styles.landMap}>
