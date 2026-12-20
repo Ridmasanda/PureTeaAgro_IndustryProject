@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { parseProfilePhoto } = require('../utils/profile-photo');
 
 const router = express.Router();
 
@@ -32,9 +33,10 @@ function createToken(user) {
 }
 
 function publicUser(user) {
-  const { passwordHash, ...userData } = user;
+  const { passwordHash, profilePhotoData, profilePhotoMimeType, ...userData } = user;
   return {
     ...userData,
+    ...(profilePhotoMimeType ? { profilePhotoUrl: `/auth/profile-photo/${user._id}` } : {}),
     _id: user._id.toString(),
   };
 }
@@ -55,6 +57,7 @@ router.post('/register', async (req, res, next) => {
       inspectorId,
       employeeId,
       factory,
+      profilePhoto,
     } = req.body || {};
 
     if (
@@ -76,6 +79,16 @@ router.post('/register', async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: 'Invalid user role.',
+      });
+    }
+
+    let parsedProfilePhoto;
+    try {
+      parsedProfilePhoto = parseProfilePhoto(profilePhoto);
+    } catch (photoError) {
+      return res.status(400).json({
+        success: false,
+        message: photoError.message,
       });
     }
 
@@ -111,6 +124,8 @@ router.post('/register', async (req, res, next) => {
       inspectorId,
       employeeId,
       factory,
+      profilePhotoData: parsedProfilePhoto?.data,
+      profilePhotoMimeType: parsedProfilePhoto?.mimeType,
     });
 
     const token = createToken(user);
@@ -129,6 +144,37 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
+    return next(error);
+  }
+});
+
+router.get('/profile-photo/:userId', async (req, res, next) => {
+  const authorization = req.headers.authorization;
+  if (!authorization || !authorization.startsWith('Bearer ')) {
+    return res.status(401).json({ success: false, message: 'Authentication is required.' });
+  }
+
+  let tokenUser;
+  try {
+    tokenUser = jwt.verify(authorization.slice(7), process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ success: false, message: 'Authentication token is invalid.' });
+  }
+
+  if (tokenUser.userId !== req.params.userId && tokenUser.role !== 'administrator') {
+    return res.status(403).json({ success: false, message: 'You cannot access this profile photo.' });
+  }
+
+  try {
+    const user = await User.findById(req.params.userId);
+    if (!user || !user.profilePhotoData || !user.profilePhotoMimeType) {
+      return res.status(404).json({ success: false, message: 'Profile photo not found.' });
+    }
+
+    res.set('Content-Type', user.profilePhotoMimeType);
+    res.set('Cache-Control', 'private, max-age=3600');
+    return res.send(user.profilePhotoData);
+  } catch (error) {
     return next(error);
   }
 });

@@ -22,6 +22,12 @@ export type AuthUser = {
   mobile?: string;
   address?: string;
   district?: string;
+  profilePhotoUrl?: string;
+};
+
+export type AuthenticatedPhotoSource = {
+  uri: string;
+  headers: { Authorization: string };
 };
 
 export type AuthResponse = {
@@ -45,6 +51,10 @@ export type RegisterInput = {
   inspectorId?: string;
   employeeId?: string;
   factory?: string;
+  profilePhoto?: {
+    data: string;
+    mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  };
 };
 
 const client = axios.create({
@@ -113,6 +123,26 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
 export async function getStoredUser(): Promise<AuthUser | null> {
   const user = await AsyncStorage.getItem(AUTH_USER_KEY);
   return user ? (JSON.parse(user) as AuthUser) : null;
+}
+
+export async function getProfilePhotoSource(
+  profilePhotoUrl?: string,
+  userId?: string,
+): Promise<AuthenticatedPhotoSource | null> {
+  const photoPath = profilePhotoUrl ?? (userId ? `/auth/profile-photo/${userId}` : undefined);
+  if (!photoPath) {
+    return null;
+  }
+
+  const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  if (!token) {
+    return null;
+  }
+
+  return {
+    uri: `${API_URL.replace(/\/+$/, '')}${photoPath}`,
+    headers: { Authorization: `Bearer ${token}` },
+  };
 }
 
 export async function logout(): Promise<void> {

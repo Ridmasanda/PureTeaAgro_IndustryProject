@@ -1,3 +1,7 @@
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS profile_photo BYTEA,
+  ADD COLUMN IF NOT EXISTS profile_photo_mime_type TEXT;
+
 CREATE TABLE IF NOT EXISTS tea_lands (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   farmer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
