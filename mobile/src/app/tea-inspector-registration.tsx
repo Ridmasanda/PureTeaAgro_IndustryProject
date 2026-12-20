@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ImageBackground,
   KeyboardAvoidingView,
@@ -15,11 +15,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { registerTeaInspector, type TeaInspectorAccount, type TeaInspectorDetails } from '@/services/account-auth';
 import { register } from '@/services/auth-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
-type FormData = TeaInspectorDetails & {
+type FormData = {
+  fullName: string;
+  nic: string;
+  mobile: string;
+  email: string;
+  address: string;
+  organization: string;
+  district: string;
+  designation: string;
   password: string;
   confirmPassword: string;
 };
@@ -42,6 +49,16 @@ const features: { icon: IconName; label: string }[] = [
   { icon: 'file-chart-outline', label: 'Reports' },
   { icon: 'leaf', label: 'Better Tea' },
 ];
+const requiredFieldLabels: Partial<Record<FormField, string>> = {
+  fullName: 'Full name',
+  nic: 'NIC number',
+  mobile: 'Mobile number',
+  email: 'Email address',
+  address: 'Address',
+  organization: 'Organization',
+  district: 'District',
+  designation: 'Designation',
+};
 
 const initialForm: FormData = {
   fullName: '',
@@ -159,8 +176,8 @@ export default function TeaInspectorRegistrationScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [registeredAccount, setRegisteredAccount] = useState<TeaInspectorAccount | null>(null);
-  const [generatedPassword, setGeneratedPassword] = useState('');
+  const [registeredEmployeeId, setRegisteredEmployeeId] = useState('');
+  const registrationInProgress = useRef(false);
 
   const updateField = (field: FormField, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -168,6 +185,25 @@ export default function TeaInspectorRegistrationScreen() {
   };
 
   const continueToNextStep = () => {
+    const fieldsToValidate: FormField[] = step === 1
+      ? ['fullName', 'nic', 'mobile', 'email', 'address']
+      : step === 2
+        ? ['organization', 'district', 'designation']
+        : [];
+    const nextErrors: FormErrors = {};
+    for (const field of fieldsToValidate) {
+      if (!form[field].trim()) {
+        nextErrors[field] = `${requiredFieldLabels[field]} is required.`;
+      }
+    }
+    if (step === 1 && form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      nextErrors.email = 'Enter a valid email address.';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
     setErrors({});
     setStep((current) => Math.min(current + 1, 4));
   };
@@ -182,11 +218,16 @@ export default function TeaInspectorRegistrationScreen() {
   };
 
   const createAccount = async () => {
+    if (registrationInProgress.current) return;
     const nextErrors: FormErrors = {};
-    if (form.password && form.password.length < 8) {
+    if (!form.password) {
+      nextErrors.password = 'Password is required.';
+    } else if (form.password.length < 8) {
       nextErrors.password = 'Use at least 8 characters.';
     }
-    if (form.password !== form.confirmPassword) {
+    if (!form.confirmPassword) {
+      nextErrors.confirmPassword = 'Please confirm your password.';
+    } else if (form.password !== form.confirmPassword) {
       nextErrors.confirmPassword = 'Passwords do not match.';
     }
     if (!acceptedTerms) {
@@ -198,23 +239,11 @@ export default function TeaInspectorRegistrationScreen() {
       return;
     }
 
+    registrationInProgress.current = true;
     setSubmitting(true);
     setErrors({});
     try {
-      const result = await registerTeaInspector(
-        {
-          fullName: form.fullName.trim(),
-          nic: form.nic.trim().toUpperCase(),
-          mobile: form.mobile.trim(),
-          email: form.email.trim().toLowerCase(),
-          address: form.address.trim(),
-          organization: form.organization.trim(),
-          district: form.district.trim(),
-          designation: form.designation.trim(),
-        },
-        form.password,
-      );
-      await register({
+      const result = await register({
         fullName: form.fullName.trim(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
@@ -225,17 +254,27 @@ export default function TeaInspectorRegistrationScreen() {
         organization: form.organization.trim(),
         district: form.district.trim(),
         designation: form.designation.trim(),
-        inspectorId: result.account.inspectorId,
       });
-      setRegisteredAccount(result.account);
-      setGeneratedPassword(result.generatedPassword ?? '');
+      setRegisteredEmployeeId(result.user.employeeId || '');
       setStep(5);
     } catch (error) {
-      setErrors({
-        registration:
-          error instanceof Error ? error.message : 'Registration could not be completed. Please try again.',
-      });
+      const message = error instanceof Error
+        ? error.message
+        : 'Registration could not be completed. Please try again.';
+      if (/account with this email already exists/i.test(message)) {
+        setErrors({ email: message });
+        setStep(1);
+      } else if (/one of these unique fields already exists/i.test(message)) {
+        setErrors({ email: message, mobile: message, nic: message });
+        setStep(1);
+      } else if (/password must be at least 8 characters/i.test(message)) {
+        setErrors({ password: 'Use at least 8 characters.' });
+        setStep(3);
+      } else {
+        setErrors({ registration: message });
+      }
     } finally {
+      registrationInProgress.current = false;
       setSubmitting(false);
     }
   };
@@ -486,16 +525,16 @@ export default function TeaInspectorRegistrationScreen() {
               </View>
             ) : null}
 
-            {step === 5 && registeredAccount ? (
+            {step === 5 ? (
               <View style={styles.successContent}>
                 <View style={styles.successIcon}>
                   <MaterialCommunityIcons name="check" size={52} color="#FFFFFF" />
                 </View>
                 <ThemedText type="subtitle" style={styles.successTitle}>
-                  Registration Successful!
+                  Registration Submitted!
                 </ThemedText>
                 <ThemedText type="small" style={styles.successMessage}>
-                  Your Tea Inspector account has been created successfully.
+                  Your Tea Inspector account is pending approval. You can log in after an administrator approves it.
                 </ThemedText>
                 <View style={styles.statusCard}>
                   <View style={styles.statusIcon}>
@@ -506,25 +545,10 @@ export default function TeaInspectorRegistrationScreen() {
                       Inspector ID
                     </ThemedText>
                     <ThemedText type="small" style={styles.statusDetail}>
-                      {registeredAccount.inspectorId}
+                      {registeredEmployeeId || 'Assigned after approval'}
                     </ThemedText>
                   </View>
                 </View>
-                {generatedPassword ? (
-                  <View style={styles.statusCard}>
-                    <View style={styles.statusIcon}>
-                      <MaterialCommunityIcons name="lock-check-outline" size={22} color={colors.green} />
-                    </View>
-                    <View style={styles.statusText}>
-                      <ThemedText type="smallBold" style={styles.statusLabel}>
-                        Temporary Password
-                      </ThemedText>
-                      <ThemedText selectable type="small" style={styles.statusDetail}>
-                        {generatedPassword}
-                      </ThemedText>
-                    </View>
-                  </View>
-                ) : null}
                 <View style={styles.statusCard}>
                   <View style={styles.statusIcon}>
                     <MaterialCommunityIcons name="clock-check-outline" size={22} color={colors.green} />
@@ -541,12 +565,7 @@ export default function TeaInspectorRegistrationScreen() {
                 <PrimaryButton
                   label="Go to Login"
                   icon="login"
-                  onPress={() =>
-                    router.replace({
-                      pathname: '/login',
-                      params: { id: registeredAccount.inspectorId, role: 'tea-inspector' },
-                    })
-                  }
+                  onPress={() => router.replace('/login')}
                 />
               </View>
             ) : null}

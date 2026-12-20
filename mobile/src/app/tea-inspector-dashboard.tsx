@@ -3,8 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ComponentProps } from 'react';
 import {
+  ActivityIndicator,
+  Image,
   ImageBackground,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -13,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { useDashboard, useUnreadCount } from '@/hooks/useTeaInspector';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
@@ -23,12 +27,6 @@ const tabs: { label: DashboardTab; icon: IconName }[] = [
   { label: 'Visits', icon: 'calendar-month-outline' },
   { label: 'Alerts', icon: 'bell-outline' },
   { label: 'Profile', icon: 'account-outline' },
-];
-
-const todayVisits = [
-  { name: 'Nimal Perera', location: 'Kandy - Land 001', time: '09:30 AM' },
-  { name: 'Sunil Silva', location: 'Gampola - Land 002', time: '11:00 AM' },
-  { name: 'Kamal Fernando', location: 'Matale - Land 003', time: '02:30 PM' },
 ];
 
 function SummaryCard({
@@ -98,8 +96,17 @@ export default function TeaInspectorDashboardScreen() {
     mobile?: string;
     organization?: string;
   }>();
-  const firstName = fullName?.trim().split(/\s+/)[0] || 'Inspector';
+  const dashboardQuery = useDashboard();
+  const unreadCountQuery = useUnreadCount();
+  const dashboard = dashboardQuery.data;
+  const firstName = dashboard?.inspectorName.trim().split(/\s+/)[0] || 'Inspector';
+  const unreadAlertsCount = unreadCountQuery.data ?? 0;
+  const isLoading = dashboardQuery.isLoading || unreadCountQuery.isLoading;
+  const error = dashboardQuery.error ?? unreadCountQuery.error;
   const accountParams = { fullName, inspectorId, district, mobile, organization };
+  const retryLoading = () => {
+    void Promise.all([dashboardQuery.refetch(), unreadCountQuery.refetch()]);
+  };
 
   const navigateToTab = (tab: DashboardTab) => {
     if (tab === 'Home') {
@@ -132,7 +139,7 @@ export default function TeaInspectorDashboardScreen() {
             onPress={() => navigateToTab('Alerts')}
             style={styles.notificationButton}>
             <MaterialCommunityIcons name="bell-outline" size={20} color="#26384A" />
-            <View style={styles.notificationDot} />
+            {unreadAlertsCount > 0 ? <View style={styles.notificationDot} /> : null}
           </Pressable>
           <BrandHeaderLogo />
         </View>
@@ -140,85 +147,144 @@ export default function TeaInspectorDashboardScreen() {
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={dashboardQuery.isRefetching || unreadCountQuery.isRefetching}
+              onRefresh={retryLoading}
+              tintColor="#07815A"
+            />
+          }
           showsVerticalScrollIndicator={false}>
-          <View style={styles.greeting}>
-            <View style={styles.greetingCopy}>
-              <ThemedText type="small" style={styles.greetingOverline}>Good morning,</ThemedText>
-              <ThemedText type="subtitle" style={styles.greetingName}>{firstName}</ThemedText>
-              <ThemedText type="small" style={styles.greetingSubtitle}>
-                Together for safe and sustainable tea
+          {isLoading ? (
+            <View style={styles.loadingState}>
+              <ActivityIndicator size="small" color="#07815A" />
+            </View>
+          ) : error ? (
+            <View style={styles.errorState}>
+              <ThemedText type="small" style={styles.errorMessage}>
+                {error instanceof Error ? error.message : 'Could not load dashboard data.'}
               </ThemedText>
+              <QuickAction icon="refresh" label="Retry" onPress={retryLoading} />
             </View>
-            <View pointerEvents="none" style={styles.leafWatermark}>
-              <MaterialCommunityIcons name="leaf" size={128} color="#0A9A68" />
-              <MaterialCommunityIcons name="leaf" size={84} color="#0A9A68" style={styles.watermarkLeaf} />
-            </View>
-          </View>
-
-          <View style={styles.summaryRow}>
-            <SummaryCard icon="account-group" label="Assigned Farmers" value="18" tone="green" />
-            <SummaryCard icon="calendar" label="Upcoming Visits" value="5" tone="blue" />
-            <SummaryCard icon="bell" label="Follow-ups Pending" value="3" tone="amber" />
-          </View>
-
-          <View style={styles.section}>
-            <View style={styles.sectionTitle}>
-              <MaterialCommunityIcons name="lightning-bolt" size={15} color="#07815A" />
-              <ThemedText type="smallBold" style={styles.sectionTitleText}>Quick Actions</ThemedText>
-            </View>
-            <View style={styles.quickActions}>
-              <QuickAction
-                icon="account-group"
-                label="View Farmers"
-                primary
-                onPress={() => navigateToTab('Farmers')}
-              />
-              <QuickAction
-                icon="briefcase-plus"
-                label="Record a Visit"
-                onPress={() => navigateToTab('Visits')}
-              />
-              <QuickAction
-                icon="bell"
-                label="View Alerts"
-                onPress={() => navigateToTab('Alerts')}
-              />
-            </View>
-          </View>
-
-          <View style={[styles.section, styles.visitsSection]}>
-            <View style={styles.visitsHeader}>
-              <View style={styles.sectionTitle}>
-                <MaterialCommunityIcons name="calendar-month" size={14} color="#07815A" />
-                <ThemedText type="smallBold" style={styles.sectionTitleText}>Today&apos;s Visits</ThemedText>
+          ) : dashboard ? (
+            <>
+              <View style={styles.greeting}>
+                <View style={styles.greetingCopy}>
+                  <ThemedText type="small" style={styles.greetingOverline}>Good morning,</ThemedText>
+                  <ThemedText type="subtitle" style={styles.greetingName}>{firstName}</ThemedText>
+                  <ThemedText type="small" style={styles.greetingSubtitle}>
+                    Together for safe and sustainable tea
+                  </ThemedText>
+                </View>
+                <View pointerEvents="none" style={styles.leafWatermark}>
+                  <MaterialCommunityIcons name="leaf" size={128} color="#0A9A68" />
+                  <MaterialCommunityIcons name="leaf" size={84} color="#0A9A68" style={styles.watermarkLeaf} />
+                </View>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => navigateToTab('Visits')}>
-                <ThemedText type="smallBold" style={styles.viewAll}>View All</ThemedText>
-              </Pressable>
-            </View>
-            <View style={styles.visitsList}>
-              {todayVisits.slice(0, 3).map((visit) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Visit ${visit.name}, ${visit.location}, ${visit.time}`}
-                  key={`${visit.name}-${visit.time}`}
-                  onPress={() => navigateToTab('Visits')}
-                  style={({ pressed }) => [styles.visitCard, pressed && styles.pressed]}>
-                  <View style={styles.visitIcon}>
-                    <MaterialCommunityIcons name="leaf" size={15} color="#07815A" />
+
+              <View style={styles.summaryRow}>
+                <SummaryCard
+                  icon="account-group"
+                  label="Assigned Farmers"
+                  value={String(dashboard.assignedFarmersCount)}
+                  tone="green"
+                />
+                <SummaryCard
+                  icon="calendar"
+                  label="Upcoming Visits"
+                  value={String(dashboard.upcomingVisitsCount)}
+                  tone="blue"
+                />
+                <SummaryCard
+                  icon="bell"
+                  label="Follow-ups Pending"
+                  value={String(dashboard.pendingFollowUpsCount)}
+                  tone="amber"
+                />
+              </View>
+
+              <View style={styles.section}>
+                <View style={styles.sectionTitle}>
+                  <MaterialCommunityIcons name="lightning-bolt" size={15} color="#07815A" />
+                  <ThemedText type="smallBold" style={styles.sectionTitleText}>Quick Actions</ThemedText>
+                </View>
+                <View style={styles.quickActions}>
+                  <QuickAction
+                    icon="account-group"
+                    label="View Farmers"
+                    primary
+                    onPress={() => navigateToTab('Farmers')}
+                  />
+                  <QuickAction
+                    icon="briefcase-plus"
+                    label="Record a Visit"
+                    onPress={() => navigateToTab('Visits')}
+                  />
+                  <QuickAction
+                    icon="bell"
+                    label="View Alerts"
+                    onPress={() => navigateToTab('Alerts')}
+                  />
+                </View>
+              </View>
+
+              <View style={[styles.section, styles.visitsSection]}>
+                <View style={styles.visitsHeader}>
+                  <View style={styles.sectionTitle}>
+                    <MaterialCommunityIcons name="calendar-month" size={14} color="#07815A" />
+                    <ThemedText type="smallBold" style={styles.sectionTitleText}>Today&apos;s Visits</ThemedText>
                   </View>
-                  <View style={styles.visitCopy}>
-                    <ThemedText type="smallBold" style={styles.visitName}>{visit.name}</ThemedText>
-                    <ThemedText type="small" style={styles.visitLocation}>{visit.location}</ThemedText>
-                  </View>
-                  <ThemedText type="smallBold" style={styles.visitTime}>{visit.time}</ThemedText>
-                  <MaterialCommunityIcons name="chevron-right" size={15} color="#9BA9B9" />
-                </Pressable>
-              ))}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => navigateToTab('Visits')}>
+                    <ThemedText type="smallBold" style={styles.viewAll}>View All</ThemedText>
+                  </Pressable>
+                </View>
+                <View style={styles.visitsList}>
+                  {dashboard.todaysVisits.slice(0, 3).map((visit) => {
+                    const location = `${visit.landCode}${visit.location ? ` - ${visit.location}` : ''}`;
+                    const visitDescription = [visit.farmerName, location, visit.time]
+                      .filter(Boolean)
+                      .join(', ');
+                    return (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Visit ${visitDescription}`}
+                        key={visit.visitId}
+                        onPress={() => router.push({
+                          pathname: './tea-inspector-visits',
+                          params: { ...accountParams, screen: 'details', visitId: visit.visitId },
+                        })}
+                        style={({ pressed }) => [styles.visitCard, pressed && styles.pressed]}>
+                        <View style={styles.visitIcon}>
+                          <MaterialCommunityIcons name="leaf" size={15} color="#07815A" />
+                        </View>
+                        <View style={styles.visitCopy}>
+                          <ThemedText type="smallBold" style={styles.visitName}>{visit.farmerName}</ThemedText>
+                          <ThemedText type="small" style={styles.visitLocation}>{location}</ThemedText>
+                        </View>
+                        {visit.time ? (
+                          <ThemedText type="smallBold" style={styles.visitTime}>{visit.time}</ThemedText>
+                        ) : null}
+                        <MaterialCommunityIcons name="chevron-right" size={15} color="#9BA9B9" />
+                      </Pressable>
+                    );
+                  })}
+                  {!dashboard.todaysVisits.length ? (
+                    <View style={[styles.visitCard, styles.emptyVisitsCard]}>
+                      <ThemedText type="small" style={styles.visitLocation}>
+                        No visits scheduled today
+                      </ThemedText>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            </>
+          ) : (
+            <View style={styles.loadingState}>
+              <ActivityIndicator size="small" color="#07815A" />
             </View>
-          </View>
+          )}
         </ScrollView>
 
         <View style={styles.bottomBar}>
@@ -234,7 +300,7 @@ export default function TeaInspectorDashboardScreen() {
                 style={styles.tabButton}>
                 <View style={styles.tabIconWrap}>
                   <MaterialCommunityIcons name={icon} size={19} color={selected ? '#07815A' : '#9BA9B9'} />
-                  {label === 'Alerts' ? <View style={styles.tabNotificationDot} /> : null}
+                  {label === 'Alerts' && unreadAlertsCount > 0 ? <View style={styles.tabNotificationDot} /> : null}
                 </View>
                 <ThemedText type="small" style={[styles.tabLabel, selected && styles.tabLabelSelected]}>
                   {label}
@@ -312,6 +378,22 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 12,
+  },
+  loadingState: {
+    paddingVertical: 36,
+    alignItems: 'center',
+  },
+  errorState: {
+    paddingHorizontal: 12,
+    paddingTop: 24,
+    gap: 8,
+  },
+  errorMessage: {
+    color: '#B42318',
+  },
+  emptyVisitsCard: {
+    justifyContent: 'center',
+    paddingVertical: 14,
   },
   greeting: {
     height: 80,

@@ -1,7 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { router } from 'expo-router';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:5000/api';
+import { queryClient } from '@/services/query-client';
+
+const expoHost = Constants.expoConfig?.hostUri?.replace(/:\d+$/, '');
+const defaultApiHost =
+  expoHost || (Platform.OS === 'android' ? '10.0.2.2' : 'localhost');
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+const configuredApiBaseUrl = configuredApiUrl
+  ? (/\/api$/i.test(configuredApiUrl) ? configuredApiUrl : `${configuredApiUrl}/api`)
+  : `http://${defaultApiHost}:5000/api`;
+const API_URL = configuredApiBaseUrl.replace(/\/+$/, '');
 const AUTH_TOKEN_KEY = '@pureteaagro/auth-token';
 const AUTH_USER_KEY = '@pureteaagro/auth-user';
 
@@ -32,6 +44,7 @@ export type AuthUser = {
   assignedFactory?: string | null;
   farmerCode?: string | null;
   inspectorId?: string | null;
+  approvalStatus?: 'pending' | 'approved' | 'rejected' | null;
 };
 
 export type AuthenticatedPhotoSource = {
@@ -105,22 +118,44 @@ const client = axios.create({
 });
 
 client.interceptors.request.use(async (config) => {
-  const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-
-  if (token) {
-    config.headers.set('Authorization', `Bearer ${token}`);
+  const path = config.url?.split('?')[0];
+  if (path === '/auth/login' || path === '/auth/register') {
+    config.headers.delete('Authorization');
+    return config;
   }
+
+  const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  if (!token) return Promise.reject(new Error('Authentication is required. Please log in.'));
+  config.headers.set('Authorization', `Bearer ${token}`);
 
   return config;
 });
+
+client.interceptors.response.use(
+  (response) => response,
+  async (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      try {
+        await logout();
+      } finally {
+        router.replace('/login');
+      }
+    }
+
+    return Promise.reject(error);
+  },
+);
 
 function getApiErrorMessage(error: unknown, fallback: string): Error {
   if (axios.isAxiosError(error) && typeof error.response?.data?.message === 'string') {
     return new Error(error.response.data.message);
   }
 
+  if (error instanceof Error) return error;
   return new Error(fallback);
 }
+
+const connectionErrorMessage = `Unable to connect to the backend at ${API_URL}. Check that the API server is running and reachable from this device.`;
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
   try {
@@ -129,6 +164,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
       password,
     });
 
+    queryClient.clear();
     await AsyncStorage.multiSet([
       [AUTH_TOKEN_KEY, response.data.token],
       [AUTH_USER_KEY, JSON.stringify(response.data.user)],
@@ -138,7 +174,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
   } catch (error) {
     throw getApiErrorMessage(
       error,
-      'Unable to connect to the backend. Check that the API server is running.',
+      connectionErrorMessage,
     );
   }
 }
@@ -170,16 +206,23 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
   try {
     const response = await client.post<AuthResponse>('/auth/register', input);
 
-    await AsyncStorage.multiSet([
-      [AUTH_TOKEN_KEY, response.data.token],
-      [AUTH_USER_KEY, JSON.stringify(response.data.user)],
-    ]);
+    if (
+      response.data.user.role === 'tea-inspector'
+      && response.data.user.approvalStatus !== 'approved'
+    ) {
+      await logout();
+    } else {
+      await AsyncStorage.multiSet([
+        [AUTH_TOKEN_KEY, response.data.token],
+        [AUTH_USER_KEY, JSON.stringify(response.data.user)],
+      ]);
+    }
 
     return response.data;
   } catch (error) {
     throw getApiErrorMessage(
       error,
-      'Unable to connect to the backend. Check that the API server is running.',
+      connectionErrorMessage,
     );
   }
 }
@@ -237,6 +280,7 @@ export async function getProfilePhotoSource(
 
 export async function logout(): Promise<void> {
   await AsyncStorage.multiRemove([AUTH_TOKEN_KEY, AUTH_USER_KEY]);
+  queryClient.clear();
 }
 
-export { client as authClient };
+export { client as authClient, getApiErrorMessage };

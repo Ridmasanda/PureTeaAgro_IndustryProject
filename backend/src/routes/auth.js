@@ -1,15 +1,24 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-
 const authenticate = require('../middleware/auth');
+const { rateLimit } = require('express-rate-limit');
 const User = require('../models/User');
 const { parseProfilePhoto } = require('../utils/profile-photo');
 
 const router = express.Router();
+const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many login attempts. Please try again later.',
+  },
+});
 
 const allowedRoles = [
-  'administrator',
   'farmer',
   'tea-inspector',
   'field-officer',
@@ -35,10 +44,16 @@ function createToken(user) {
 }
 
 function publicUser(user) {
-  const { passwordHash, profilePhotoData, profilePhotoMimeType, ...userData } = user;
-  const publicData = {
-    ...userData,
-  };
+  const publicData = { ...user };
+  const profilePhotoMimeType = publicData.profilePhotoMimeType
+    || publicData.profile_photo_mime_type;
+
+  delete publicData.passwordHash;
+  delete publicData.password_hash;
+  delete publicData.profilePhotoData;
+  delete publicData.profile_photo;
+  delete publicData.profilePhotoMimeType;
+  delete publicData.profile_photo_mime_type;
 
   if (user.role === 'leaf-collector') {
     publicData.collectorId = user.employeeId;
@@ -93,6 +108,13 @@ router.post('/register', async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: 'Full name, email, password, and role are required.',
+      });
+    }
+
+    if (role === 'administrator') {
+      return res.status(403).json({
+        success: false,
+        message: 'Administrator accounts must be provisioned by an authorized administrator.',
       });
     }
 
@@ -201,7 +223,7 @@ router.get('/profile-photo/:userId', async (req, res, next) => {
   }
 });
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', loginRateLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
 
@@ -230,6 +252,15 @@ router.post('/login', async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: `This account is ${user.status}.`,
+      });
+    }
+
+    if (user.role === 'tea-inspector' && user.approvalStatus !== 'approved') {
+      return res.status(403).json({
+        success: false,
+        message: user.approvalStatus === 'pending'
+          ? 'Your account is pending approval.'
+          : 'Your account has not been approved.',
       });
     }
 

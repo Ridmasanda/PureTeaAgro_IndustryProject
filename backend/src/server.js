@@ -18,6 +18,8 @@ const approvedAgrochemicalRoutes = require('./routes/approved-agrochemicals');
 const sectorStatusRoutes = require('./routes/sector-statuses');
 const greenLeafCollectionRoutes = require('./routes/green-leaf-collections');
 const { uploadDirectory } = require('./middleware/green-leaf-photo-upload');
+const teaInspectorRoutes = require('./routes/tea-inspector');
+const { scheduleUpcomingVisitAlertJob } = require('./services/tea-inspector-alert-scheduler');
 
 const dnsServers = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
   .split(',')
@@ -43,6 +45,7 @@ app.use('/api/harvest-eligibility', harvestEligibilityRoutes);
 app.use('/api/approved-agrochemicals', approvedAgrochemicalRoutes);
 app.use('/api/tea-land-sectors', sectorStatusRoutes);
 app.use('/api/green-leaf-collections', greenLeafCollectionRoutes);
+app.use('/api/tea-inspector', teaInspectorRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -58,6 +61,13 @@ app.use((error, _req, res, _next) => {
     return res.status(413).json({
       success: false,
       message: 'Request payload exceeds the 5 MB limit.',
+    });
+  }
+
+  if ([403, 404].includes(error.statusCode)) {
+    return res.status(error.statusCode).json({
+      success: false,
+      message: error.message,
     });
   }
 
@@ -78,6 +88,10 @@ app.use((error, _req, res, _next) => {
 async function startServer() {
   try {
     await connectDB();
+
+    if (process.env.NODE_ENV !== 'test') {
+      scheduleUpcomingVisitAlertJob();
+    }
 
     const port = process.env.PORT || 5000;
 

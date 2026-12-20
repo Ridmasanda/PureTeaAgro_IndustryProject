@@ -1,9 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   ImageBackground,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,95 +18,41 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import {
+  useCreateVisit,
+  useFarmer,
+  useFarmerLands,
+  useFarmers,
+  useFollowUpsDue,
+  useUpdateVisit,
+  useUpcomingVisits,
+  useVisits,
+  useVisit,
+} from '@/hooks/useTeaInspector';
+import type { AdviceCategory, Visit as ApiVisit, VisitInput, VisitTime } from '@/services/teaInspector';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Screen = 'visits' | 'record' | 'history' | 'details';
-type VisitStatus = 'Active' | 'Upcoming' | 'Completed' | 'Follow-up Required';
-type Visit = {
-  id: string;
-  name: string;
-  farmerId: string;
-  land: string;
-  area: string;
-  date: string;
-  category: string;
-  advice: string;
-  status: VisitStatus;
-  followUpDate: string;
-};
+type HomeFilter = 'All Visits' | 'Upcoming' | 'Completed' | 'Follow-up Required';
+type HistoryFilter = 'All' | 'Completed' | 'Follow-up Required';
+type DatePickerTarget = 'visitDate' | 'visitTime' | 'nextVisitDate' | 'fromDate' | 'toDate';
+type FormErrors = Partial<Record<'farmer' | 'land' | 'advice' | 'nextVisitDate' | 'form', string>>;
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
 
-const initialVisits: Visit[] = [
-  {
-    id: 'VST-00125',
-    name: 'Nimal Perera',
-    farmerId: 'F001',
-    land: 'Land 001',
-    area: 'Kandy - Peradeniya',
-    date: '02 Oct 2026',
-    category: 'Fertilizer Use',
-    advice: 'Use recommended fertilizer in garden area. Avoid over-application.',
-    status: 'Completed',
-    followUpDate: '16 Oct 2026',
-  },
-  {
-    id: 'VST-00124',
-    name: 'Sunil Silva',
-    farmerId: 'F002',
-    land: 'Land 002',
-    area: 'Gampola',
-    date: '28 Sep 2026',
-    category: 'Chemical Application',
-    advice: 'Observe the waiting period before harvesting.',
-    status: 'Follow-up Required',
-    followUpDate: '12 Oct 2026',
-  },
-  {
-    id: 'VST-00123',
-    name: 'Kamal Fernando',
-    farmerId: 'F003',
-    land: 'Land 003',
-    area: 'Matale - Ukuwela',
-    date: '25 Sep 2026',
-    category: 'Pest Management',
-    advice: 'Continue monitoring the affected tea plants.',
-    status: 'Completed',
-    followUpDate: '09 Oct 2026',
-  },
-  {
-    id: 'VST-00122',
-    name: 'Wijesiri Perera',
-    farmerId: 'F004',
-    land: 'Land 004',
-    area: 'Kandy - Digana',
-    date: '23 Sep 2026',
-    category: 'Plant Health',
-    advice: 'Improve drainage around the tea bushes.',
-    status: 'Upcoming',
-    followUpDate: '07 Oct 2026',
-  },
-];
-
-const farmers = [
-  { name: 'Nimal Perera', id: 'F001', land: 'Land 001', area: 'Kandy - Peradeniya' },
-  { name: 'Sunil Silva', id: 'F002', land: 'Land 002', area: 'Gampola' },
-  { name: 'Kamal Fernando', id: 'F003', land: 'Land 003', area: 'Matale - Ukuwela' },
-  { name: 'Wijesiri Perera', id: 'F004', land: 'Land 004', area: 'Kandy - Digana' },
-];
-
-const statuses: ('All Visits' | VisitStatus)[] = [
+const homeFilters: HomeFilter[] = [
   'All Visits',
   'Upcoming',
   'Completed',
   'Follow-up Required',
 ];
+const historyFilters: HistoryFilter[] = ['All', 'Completed', 'Follow-up Required'];
 
-const adviceCategories: { label: string; icon: IconName }[] = [
-  { label: 'Fertilizer Use', icon: 'leaf' },
-  { label: 'Safe Chemical Application', icon: 'flask-outline' },
-  { label: 'PHI Harvest Waiting Period', icon: 'calendar-clock-outline' },
-  { label: 'Pest Management', icon: 'bug-outline' },
-  { label: 'Other', icon: 'dots-horizontal' },
+const adviceCategories: { value: AdviceCategory; label: string; icon: IconName }[] = [
+  { value: 'approved_chemicals', label: 'Approved Chemicals', icon: 'flask-outline' },
+  { value: 'safe_chemical_application', label: 'Safe Chemical Application', icon: 'shield-check-outline' },
+  { value: 'phi_waiting_period', label: 'PHI Harvest Waiting Period', icon: 'calendar-clock-outline' },
+  { value: 'fertilizer_use', label: 'Fertilizer Use', icon: 'leaf' },
+  { value: 'other', label: 'Other', icon: 'dots-horizontal' },
 ];
 
 const tabs: { label: DashboardTab; icon: IconName }[] = [
@@ -113,14 +63,63 @@ const tabs: { label: DashboardTab; icon: IconName }[] = [
   { label: 'Profile', icon: 'account-outline' },
 ];
 
-function statusStyle(status: VisitStatus) {
+function dateOnly(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function parseDate(value: string | null | undefined): Date {
+  if (!value) return new Date();
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return new Date();
+  return new Date(year, month - 1, day);
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return 'Not scheduled';
+  return parseDate(value).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatTime(date: Date): VisitTime {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` as VisitTime;
+}
+
+function formatTimeDisplay(value: string): string {
+  const [hours, minutes] = value.split(':').map(Number);
+  const period = hours >= 12 ? 'PM' : 'AM';
+  return `${String(hours % 12 || 12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
+}
+
+function timeAsDate(value: string | null, baseDate: Date): Date | null {
+  if (!value) return null;
+  const [hours, minutes] = value.split(':').map(Number);
+  const time = new Date(baseDate);
+  time.setHours(hours, minutes, 0, 0);
+  return time;
+}
+
+function formatCategory(category: AdviceCategory): string {
+  return adviceCategories.find((item) => item.value === category)?.label ?? 'Other';
+}
+
+function visitStatusLabel(visit: ApiVisit, completedLabel: 'Advice Given' | 'Completed' = 'Completed') {
+  return visit.status === 'follow_up_required' ? 'Follow-up Required' : completedLabel;
+}
+
+function statusStyle(status: string) {
   if (status === 'Completed') return styles.statusCompleted;
   if (status === 'Follow-up Required') return styles.statusFollowUp;
   if (status === 'Upcoming') return styles.statusUpcoming;
   return styles.statusActive;
 }
 
-function StatusBadge({ status }: { status: VisitStatus }) {
+function StatusBadge({ status }: { status: string }) {
   return (
     <View style={[styles.statusBadge, statusStyle(status)]}>
       <ThemedText type="smallBold" style={[styles.statusText, status === 'Follow-up Required' && styles.statusTextFollowUp]}>
@@ -143,15 +142,17 @@ function VisitHistoryCard({
   visit,
   onPress,
   compact = false,
+  completedLabel = 'Completed',
 }: {
-  visit: Visit;
+  visit: ApiVisit;
   onPress: () => void;
   compact?: boolean;
+  completedLabel?: 'Advice Given' | 'Completed';
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`View visit for ${visit.name}`}
+      accessibilityLabel={`View visit for ${visit.farmerName}`}
       onPress={onPress}
       style={({ pressed }) => [styles.visitCard, compact && styles.visitCardCompact, pressed && styles.pressed]}>
       <View style={styles.visitAvatar}>
@@ -159,19 +160,19 @@ function VisitHistoryCard({
       </View>
       <View style={styles.visitCardCopy}>
         <View style={styles.visitCardHeading}>
-          <ThemedText type="smallBold" style={styles.visitFarmerName}>{visit.name}</ThemedText>
-          <StatusBadge status={visit.status} />
+          <ThemedText type="smallBold" style={styles.visitFarmerName}>{visit.farmerName}</ThemedText>
+          <StatusBadge status={visitStatusLabel(visit, completedLabel)} />
         </View>
-        <ThemedText type="small" style={styles.visitLandText}>{visit.date} • {visit.land}</ThemedText>
+        <ThemedText type="small" style={styles.visitLandText}>{formatDate(visit.visitDate)} • {visit.landCode}</ThemedText>
         <View style={styles.visitMetaRow}>
           <MaterialCommunityIcons name="map-marker" size={11} color="#22885F" />
-          <ThemedText type="small" style={styles.visitAreaText}>{visit.area}</ThemedText>
+          <ThemedText type="small" style={styles.visitAreaText}>{visit.location || 'Location not available'}</ThemedText>
         </View>
         {!compact ? (
           <View style={styles.visitCardFooter}>
             <View style={styles.visitCategoryRow}>
               <MaterialCommunityIcons name="check-circle-outline" size={11} color="#168458" />
-              <ThemedText type="small" style={styles.visitCategoryText}>{visit.category}</ThemedText>
+              <ThemedText type="small" style={styles.visitCategoryText}>{formatCategory(visit.adviceCategory)}</ThemedText>
             </View>
             <View style={styles.viewVisitButton}>
               <ThemedText type="smallBold" style={styles.viewVisitText}>View Details</ThemedText>
@@ -214,36 +215,109 @@ function ActionButton({
 }
 
 export default function TeaInspectorVisitsScreen() {
-  const { fullName, inspectorId, district, mobile, organization } = useLocalSearchParams<{
+  const {
+    fullName,
+    inspectorId,
+    district,
+    mobile,
+    organization,
+    visitId,
+    screen: requestedScreen,
+    farmerId,
+    landId,
+  } = useLocalSearchParams<{
     fullName?: string;
     inspectorId?: string;
     district?: string;
     mobile?: string;
     organization?: string;
+    visitId?: string;
+    screen?: string;
+    farmerId?: string;
+    landId?: string;
   }>();
-  const [screen, setScreen] = useState<Screen>('visits');
-  const [visits, setVisits] = useState(initialVisits);
-  const [selectedVisit, setSelectedVisit] = useState<Visit>(initialVisits[0]);
-  const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('All Visits');
-  const [search, setSearch] = useState('');
-  const [selectedFarmer, setSelectedFarmer] = useState('');
-  const [selectedLand, setSelectedLand] = useState('');
-  const [visitDate, setVisitDate] = useState('02 Oct 2026');
-  const [selectedCategory, setSelectedCategory] = useState('Fertilizer Use');
+  const routeVisitId = Array.isArray(visitId) ? visitId[0] : visitId;
+  const routeFarmerId = Array.isArray(farmerId) ? farmerId[0] : farmerId;
+  const routeLandId = Array.isArray(landId) ? landId[0] : landId;
+  const [screen, setScreen] = useState<Screen>(
+    routeVisitId ? 'details' : requestedScreen === 'record' && routeFarmerId ? 'record' : 'visits',
+  );
+  const [selectedVisitId, setSelectedVisitId] = useState(routeVisitId ?? '');
+  const [homeFilter, setHomeFilter] = useState<HomeFilter>('All Visits');
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('All');
+  const [historySearch, setHistorySearch] = useState('');
+  const [debouncedHistorySearch, setDebouncedHistorySearch] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
+  const [fromDate, setFromDate] = useState<Date | null>(null);
+  const [toDate, setToDate] = useState<Date | null>(null);
+  const [selectedFarmer, setSelectedFarmer] = useState(routeFarmerId ?? '');
+  const [selectedLand, setSelectedLand] = useState(routeLandId ?? '');
+  const [visitDate, setVisitDate] = useState(() => new Date());
+  const [visitTime, setVisitTime] = useState<Date | null>(null);
+  const [nextVisitDate, setNextVisitDate] = useState<Date | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<AdviceCategory>('fertilizer_use');
   const [advice, setAdvice] = useState('');
   const [followUpRequired, setFollowUpRequired] = useState(true);
+  const [editingVisitId, setEditingVisitId] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [activePicker, setActivePicker] = useState<DatePickerTarget | null>(null);
+  const [farmerSearch, setFarmerSearch] = useState('');
+  const [debouncedFarmerSearch, setDebouncedFarmerSearch] = useState('');
   const [showFarmerOptions, setShowFarmerOptions] = useState(false);
   const [showLandOptions, setShowLandOptions] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const saveVisitInProgress = useRef(false);
 
-  const visibleVisits = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    return visits.filter((visit) => {
-      const matchesSearch = `${visit.name} ${visit.farmerId} ${visit.land}`.toLowerCase().includes(normalizedSearch);
-      const matchesStatus = selectedStatus === 'All Visits' || visit.status === selectedStatus;
-      return matchesSearch && matchesStatus;
-    });
-  }, [search, selectedStatus, visits]);
+  const selectedVisitQuery = useVisit(selectedVisitId);
+  const selectedFarmerQuery = useFarmer(selectedFarmer);
+  const selectedLandsQuery = useFarmerLands(selectedFarmer);
+  const farmerOptionsQuery = useFarmers({
+    search: debouncedFarmerSearch || undefined,
+    page: 1,
+    pageSize: 20,
+  });
+  const followUpsQuery = useFollowUpsDue();
+  const upcomingVisitsQuery = useUpcomingVisits();
+  const homeVisitsQuery = useVisits({
+    status: homeFilter === 'Completed'
+      ? 'completed'
+      : homeFilter === 'Follow-up Required'
+        ? 'follow_up_required'
+        : 'all',
+    page: 1,
+    pageSize: 5,
+  });
+  const historyQuery = useVisits({
+    status: historyFilter === 'Completed'
+      ? 'completed'
+      : historyFilter === 'Follow-up Required'
+        ? 'follow_up_required'
+        : 'all',
+    from: fromDate ? dateOnly(fromDate) : undefined,
+    to: toDate ? dateOnly(toDate) : undefined,
+    search: debouncedHistorySearch || undefined,
+    page: historyPage,
+    pageSize: 10,
+  });
+  const createVisitMutation = useCreateVisit();
+  const updateVisitMutation = useUpdateVisit();
+  const selectedVisit = selectedVisitQuery.data;
+  const selectedLands = selectedLandsQuery.data ?? [];
+  const homeVisits = homeFilter === 'Upcoming'
+    ? upcomingVisitsQuery.data ?? []
+    : homeVisitsQuery.data?.items ?? [];
+  const homeQuery = homeFilter === 'Upcoming' ? upcomingVisitsQuery : homeVisitsQuery;
+  const isSubmitting = createVisitMutation.isPending || updateVisitMutation.isPending;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedHistorySearch(historySearch.trim()), 400);
+    return () => clearTimeout(timer);
+  }, [historySearch]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedFarmerSearch(farmerSearch.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [farmerSearch]);
 
   const navigateToDashboard = (tab: Exclude<DashboardTab, 'Visits'>) => {
     if (tab === 'Farmers') {
@@ -274,49 +348,135 @@ export default function TeaInspectorVisitsScreen() {
   };
 
   const beginNewVisit = () => {
+    setEditingVisitId(null);
     setSelectedFarmer('');
     setSelectedLand('');
-    setVisitDate('02 Oct 2026');
-    setSelectedCategory('Fertilizer Use');
+    setVisitDate(new Date());
+    setVisitTime(null);
+    setNextVisitDate(null);
+    setSelectedCategory('fertilizer_use');
     setAdvice('');
     setFollowUpRequired(true);
+    setFormErrors({});
     setScreen('record');
   };
 
-  const saveVisit = () => {
-    if (!selectedFarmer) return;
-    const farmer = farmers.find((item) => item.id === selectedFarmer);
-    if (!farmer) return;
-    const newVisit: Visit = {
-      id: `VST-${String(126 + visits.length - initialVisits.length).padStart(5, '0')}`,
-      name: farmer.name,
-      farmerId: farmer.id,
-      land: selectedLand || farmer.land,
-      area: farmer.area,
-      date: visitDate,
-      category: selectedCategory,
-      advice: advice.trim() || 'Advice recorded during field visit.',
-      status: followUpRequired ? 'Follow-up Required' : 'Completed',
-      followUpDate: '16 Oct 2026',
-    };
-    setVisits((current) => [newVisit, ...current]);
-    setSelectedVisit(newVisit);
-    setScreen('history');
+  const openVisit = (visit: ApiVisit) => {
+    setSelectedVisitId(visit.id);
+    setScreen('details');
   };
 
-  const openVisit = (visit: Visit) => {
-    setSelectedVisit(visit);
-    setScreen('details');
+  const editVisit = (visit: ApiVisit) => {
+    const date = parseDate(visit.visitDate);
+    setEditingVisitId(visit.id);
+    setSelectedFarmer(visit.farmerId);
+    setSelectedLand(visit.teaLandId);
+    setVisitDate(date);
+    setVisitTime(timeAsDate(visit.visitTime, date));
+    setNextVisitDate(visit.nextVisitDate ? parseDate(visit.nextVisitDate) : null);
+    setSelectedCategory(visit.adviceCategory);
+    setAdvice(visit.adviceText);
+    setFollowUpRequired(visit.followUpRequired);
+    setFormErrors({});
+    setScreen('record');
+  };
+
+  const saveVisit = async () => {
+    if (saveVisitInProgress.current) return;
+    const errors: FormErrors = {};
+    if (!selectedFarmer) errors.farmer = 'Choose a farmer.';
+    if (!selectedLand) errors.land = 'Choose a tea land.';
+    if (!advice.trim()) errors.advice = 'Advice provided is required.';
+    if (followUpRequired && (!nextVisitDate || dateOnly(nextVisitDate) <= dateOnly(visitDate))) {
+      errors.nextVisitDate = 'Choose a next visit date after the visit date.';
+    }
+
+    if (Object.keys(errors).length) {
+      setFormErrors(errors);
+      return;
+    }
+
+    const input: VisitInput = {
+      farmerId: selectedFarmer,
+      teaLandId: selectedLand,
+      visitDate: dateOnly(visitDate),
+      adviceCategory: selectedCategory,
+      adviceText: advice.trim(),
+      followUpRequired,
+      nextVisitDate: followUpRequired && nextVisitDate ? dateOnly(nextVisitDate) : undefined,
+      visitTime: visitTime ? formatTime(visitTime) : '',
+    };
+
+    setFormErrors({});
+    const wasEditing = Boolean(editingVisitId);
+    saveVisitInProgress.current = true;
+    try {
+      const savedVisit = editingVisitId
+        ? await updateVisitMutation.mutateAsync({ id: editingVisitId, visit: input })
+        : await createVisitMutation.mutateAsync(input);
+      setEditingVisitId(null);
+      setSelectedVisitId(savedVisit.id);
+      setScreen('details');
+      Alert.alert(
+        wasEditing ? 'Visit updated' : 'Visit recorded',
+        wasEditing ? 'The visit was updated successfully.' : 'The visit was recorded successfully.',
+        [{ text: 'OK' }],
+      );
+    } catch (error) {
+      setFormErrors({
+        form: error instanceof Error ? error.message : 'Could not save this visit. Please try again.',
+      });
+    } finally {
+      saveVisitInProgress.current = false;
+    }
+  };
+
+  const onDatePickerChange = (event: DateTimePickerEvent, value?: Date) => {
+    if (event.type === 'dismissed') {
+      setActivePicker(null);
+      return;
+    }
+    if (!value || !activePicker) return;
+
+    if (activePicker === 'visitDate') setVisitDate(value);
+    if (activePicker === 'visitTime') setVisitTime(value);
+    if (activePicker === 'nextVisitDate') setNextVisitDate(value);
+    if (activePicker === 'fromDate') {
+      setFromDate(value);
+      setHistoryPage(1);
+    }
+    if (activePicker === 'toDate') {
+      setToDate(value);
+      setHistoryPage(1);
+    }
+    setActivePicker(null);
+  };
+
+  const retryHome = () => {
+    void Promise.all([
+      homeQuery.refetch(),
+      followUpsQuery.refetch(),
+      upcomingVisitsQuery.refetch(),
+    ]);
   };
 
   const resetToVisits = () => {
     setScreen('visits');
-    setSelectedStatus('All Visits');
-    setSearch('');
+    setHomeFilter('All Visits');
+    setHistoryFilter('All');
+    setHistorySearch('');
+    setDebouncedHistorySearch('');
+    setHistoryPage(1);
   };
 
   const screenTitle =
-    screen === 'history' ? 'Visit History' : screen === 'details' ? 'Visit Details' : 'Visits';
+    screen === 'history'
+      ? 'Visit History'
+      : screen === 'details'
+        ? 'Visit Details'
+        : screen === 'record'
+          ? editingVisitId ? 'Edit Visit' : 'Record Visit & Advice'
+          : 'Visits';
   const showBack = screen !== 'visits';
 
   return (
@@ -344,9 +504,15 @@ export default function TeaInspectorVisitsScreen() {
           ) : null}
         </View>
         {screen === 'record' ? (
-          <Pressable accessibilityRole="button" onPress={saveVisit} style={styles.saveHeaderButton}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={isSubmitting}
+            onPress={saveVisit}
+            style={[styles.saveHeaderButton, isSubmitting && styles.disabledButton]}>
             <MaterialCommunityIcons name="check" size={13} color="#FFFFFF" />
-            <ThemedText type="smallBold" style={styles.saveHeaderText}>Save</ThemedText>
+            <ThemedText type="smallBold" style={styles.saveHeaderText}>
+              {isSubmitting ? 'Saving...' : editingVisitId ? 'Update' : 'Save'}
+            </ThemedText>
           </Pressable>
         ) : null}
         <BrandHeaderLogo />
@@ -372,42 +538,104 @@ export default function TeaInspectorVisitsScreen() {
 
             <View style={styles.sectionHeading}>
               <SectionTitle icon="account-clock-outline" title="Follow-ups Due" />
-              <Pressable accessibilityRole="button" onPress={() => { setSelectedStatus('Follow-up Required'); setScreen('history'); }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setHistoryFilter('Follow-up Required');
+                  setHistoryPage(1);
+                  setScreen('history');
+                }}>
                 <ThemedText type="smallBold" style={styles.viewAllText}>View All</ThemedText>
               </Pressable>
             </View>
             <View style={styles.cardsList}>
-              {visits.filter((visit) => visit.status === 'Follow-up Required').slice(0, 2).map((visit) => (
-                <VisitHistoryCard
-                  key={visit.id}
-                  visit={visit}
-                  compact
-                  onPress={() => openVisit(visit)}
-                />
-              ))}
+              {followUpsQuery.isLoading ? (
+                <View style={styles.emptyState}><ActivityIndicator size="small" color="#087B56" /></View>
+              ) : followUpsQuery.isError ? (
+                <View style={styles.inlineError}>
+                  <ThemedText type="small" style={styles.inlineErrorText}>
+                    {followUpsQuery.error instanceof Error
+                      ? followUpsQuery.error.message
+                      : 'Could not load follow-ups.'}
+                  </ThemedText>
+                  <Pressable accessibilityRole="button" onPress={() => { void followUpsQuery.refetch(); }}>
+                    <ThemedText type="smallBold" style={styles.viewAllText}>Retry</ThemedText>
+                  </Pressable>
+                </View>
+              ) : followUpsQuery.data?.length ? (
+                followUpsQuery.data.slice(0, 2).map((visit) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={visit.id}
+                    onPress={() => openVisit(visit)}
+                    style={({ pressed }) => [styles.visitCard, styles.visitCardCompact, pressed && styles.pressed]}>
+                    <View style={styles.visitAvatar}>
+                      <MaterialCommunityIcons name="account-clock-outline" size={15} color="#138456" />
+                    </View>
+                    <View style={styles.visitCardCopy}>
+                      <View style={styles.visitCardHeading}>
+                        <ThemedText type="smallBold" style={styles.visitFarmerName}>{visit.farmerName}</ThemedText>
+                        <StatusBadge status="Follow-up Required" />
+                      </View>
+                      <ThemedText type="small" style={styles.visitLandText}>
+                        {visit.landCode} · Next visit {formatDate(visit.nextVisitDate)}
+                      </ThemedText>
+                      <ThemedText numberOfLines={2} type="small" style={styles.visitAreaText}>
+                        {visit.adviceText}
+                      </ThemedText>
+                    </View>
+                  </Pressable>
+                ))
+              ) : (
+                <View style={styles.emptyState}>
+                  <ThemedText type="small" style={styles.emptyStateText}>No follow-ups due.</ThemedText>
+                </View>
+              )}
             </View>
 
             <View style={styles.sectionHeading}>
               <SectionTitle icon="clipboard-text-clock-outline" title="Recent Visits" />
             </View>
             <View style={styles.statusFilters}>
-              {statuses.map((status) => (
+              {homeFilters.map((status) => (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ selected: selectedStatus === status }}
+                  accessibilityState={{ selected: homeFilter === status }}
                   key={status}
-                  onPress={() => setSelectedStatus(status)}
-                  style={[styles.statusFilter, selectedStatus === status && styles.statusFilterSelected]}>
-                  <ThemedText type="smallBold" style={[styles.statusFilterText, selectedStatus === status && styles.statusFilterTextSelected]}>
-                    {status === 'All Visits' ? 'All Visits' : status === 'Follow-up Required' ? 'Follow-up' : status}
+                  onPress={() => setHomeFilter(status)}
+                  style={[styles.statusFilter, homeFilter === status && styles.statusFilterSelected]}>
+                  <ThemedText type="smallBold" style={[styles.statusFilterText, homeFilter === status && styles.statusFilterTextSelected]}>
+                    {status === 'Follow-up Required' ? 'Follow-up' : status}
                   </ThemedText>
                 </Pressable>
               ))}
             </View>
             <View style={styles.cardsList}>
-              {visibleVisits.slice(0, 5).map((visit) => (
-                <VisitHistoryCard key={visit.id} visit={visit} onPress={() => openVisit(visit)} />
-              ))}
+              {homeQuery.isLoading ? (
+                <View style={styles.emptyState}><ActivityIndicator size="small" color="#087B56" /></View>
+              ) : homeQuery.isError ? (
+                <View style={styles.inlineError}>
+                  <ThemedText type="small" style={styles.inlineErrorText}>
+                    {homeQuery.error instanceof Error ? homeQuery.error.message : 'Could not load visits.'}
+                  </ThemedText>
+                  <Pressable accessibilityRole="button" onPress={retryHome}>
+                    <ThemedText type="smallBold" style={styles.viewAllText}>Retry</ThemedText>
+                  </Pressable>
+                </View>
+              ) : homeVisits.length ? (
+                homeVisits.slice(0, 5).map((visit) => (
+                  <VisitHistoryCard
+                    key={visit.id}
+                    visit={visit}
+                    completedLabel="Advice Given"
+                    onPress={() => openVisit(visit)}
+                  />
+                ))
+              ) : (
+                <View style={styles.emptyState}>
+                  <ThemedText type="small" style={styles.emptyStateText}>No visits found.</ThemedText>
+                </View>
+              )}
             </View>
           </View>
         ) : null}
@@ -418,81 +646,154 @@ export default function TeaInspectorVisitsScreen() {
               icon="account"
               label="FARMER"
               placeholder="Search by name or ID"
-              value={selectedFarmer ? farmers.find((farmer) => farmer.id === selectedFarmer)?.name ?? '' : ''}
+              value={selectedFarmerQuery.data?.name ?? (selectedFarmer ? 'Loading farmer...' : '')}
               expanded={showFarmerOptions}
               onPress={() => setShowFarmerOptions((current) => !current)}
             />
+            {selectedFarmer && selectedFarmerQuery.isError ? (
+              <View style={styles.inlineError}>
+                <ThemedText type="small" style={styles.inlineErrorText}>
+                  {selectedFarmerQuery.error instanceof Error
+                    ? selectedFarmerQuery.error.message
+                    : 'Could not load the selected farmer.'}
+                </ThemedText>
+                <Pressable accessibilityRole="button" onPress={() => { void selectedFarmerQuery.refetch(); }}>
+                  <ThemedText type="smallBold" style={styles.viewAllText}>Retry</ThemedText>
+                </Pressable>
+              </View>
+            ) : null}
             {showFarmerOptions ? (
               <View style={styles.optionList}>
-                {farmers.map((farmer) => (
+                <TextInput
+                  accessibilityLabel="Search farmers by name or ID"
+                  placeholder="Search farmers by name or ID"
+                  placeholderTextColor="#84918F"
+                  value={farmerSearch}
+                  onChangeText={setFarmerSearch}
+                  style={styles.farmerPickerSearch}
+                />
+                {farmerOptionsQuery.isLoading ? (
+                  <View style={styles.emptyState}><ActivityIndicator size="small" color="#087B56" /></View>
+                ) : null}
+                {farmerOptionsQuery.isError ? (
+                  <View style={styles.inlineError}>
+                    <ThemedText type="small" style={styles.inlineErrorText}>
+                      {farmerOptionsQuery.error instanceof Error
+                        ? farmerOptionsQuery.error.message
+                        : 'Could not load farmers.'}
+                    </ThemedText>
+                    <Pressable accessibilityRole="button" onPress={() => { void farmerOptionsQuery.refetch(); }}>
+                      <ThemedText type="smallBold" style={styles.viewAllText}>Retry</ThemedText>
+                    </Pressable>
+                  </View>
+                ) : null}
+                {farmerOptionsQuery.data?.items.map((farmer) => (
                   <Pressable
                     accessibilityRole="button"
                     key={farmer.id}
                     onPress={() => {
                       setSelectedFarmer(farmer.id);
-                      setSelectedLand(farmer.land);
+                      setSelectedLand(farmer.id === routeFarmerId ? routeLandId ?? '' : '');
                       setShowFarmerOptions(false);
+                      setFarmerSearch('');
+                      setFormErrors((current) => ({ ...current, farmer: undefined, land: undefined }));
                     }}
                     style={styles.selectOption}>
                     <ThemedText type="smallBold" style={styles.selectOptionTitle}>{farmer.name}</ThemedText>
-                    <ThemedText type="small" style={styles.selectOptionMeta}>{farmer.id} • {farmer.area}</ThemedText>
+                    <ThemedText type="small" style={styles.selectOptionMeta}>
+                      {farmer.farmerCode || farmer.id} · {farmer.village || 'Location unavailable'}
+                    </ThemedText>
                   </Pressable>
                 ))}
+                {!farmerOptionsQuery.isLoading && !farmerOptionsQuery.isError
+                  && !farmerOptionsQuery.data?.items.length ? (
+                    <ThemedText type="small" style={styles.emptyStateText}>No farmers found.</ThemedText>
+                  ) : null}
               </View>
             ) : null}
 
             <FormSelect
               icon="sprout"
               label="TEA LAND"
-              placeholder="Select tea land"
-              value={selectedLand}
+              placeholder={selectedFarmer ? 'Select tea land' : 'Choose a farmer first'}
+              value={
+                selectedLands.find((land) => land.id === selectedLand)?.landCode ?? ''
+              }
               expanded={showLandOptions}
+              disabled={!selectedFarmer || selectedLandsQuery.isLoading}
               onPress={() => setShowLandOptions((current) => !current)}
             />
-            {showLandOptions ? (
-              <View style={styles.optionList}>
-                {(selectedFarmer ? farmers.filter((farmer) => farmer.id === selectedFarmer) : farmers).map((farmer) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    key={farmer.land}
-                    onPress={() => {
-                      setSelectedLand(farmer.land);
-                      if (!selectedFarmer) setSelectedFarmer(farmer.id);
-                      setShowLandOptions(false);
-                    }}
-                    style={styles.selectOption}>
-                    <ThemedText type="smallBold" style={styles.selectOptionTitle}>{farmer.land}</ThemedText>
-                    <ThemedText type="small" style={styles.selectOptionMeta}>{farmer.area}</ThemedText>
-                  </Pressable>
-                ))}
+            {selectedFarmer && selectedLandsQuery.isError ? (
+              <View style={styles.inlineError}>
+                <ThemedText type="small" style={styles.inlineErrorText}>
+                  {selectedLandsQuery.error instanceof Error
+                    ? selectedLandsQuery.error.message
+                    : 'Could not load tea lands.'}
+                </ThemedText>
+                <Pressable accessibilityRole="button" onPress={() => { void selectedLandsQuery.refetch(); }}>
+                  <ThemedText type="smallBold" style={styles.viewAllText}>Retry</ThemedText>
+                </Pressable>
               </View>
             ) : null}
-
-            <View style={styles.dateField}>
-              <View style={styles.formFieldLabel}>
-                <MaterialCommunityIcons name="calendar-month-outline" size={13} color="#138454" />
-                <ThemedText type="smallBold" style={styles.formLabel}>VISIT DATE</ThemedText>
+            {showLandOptions && selectedFarmer ? (
+              <View style={styles.optionList}>
+                {selectedLands.map((land) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={land.id}
+                    onPress={() => {
+                      setSelectedLand(land.id);
+                      setShowLandOptions(false);
+                      setFormErrors((current) => ({ ...current, land: undefined }));
+                    }}
+                    style={styles.selectOption}>
+                    <ThemedText type="smallBold" style={styles.selectOptionTitle}>{land.landCode}</ThemedText>
+                    <ThemedText type="small" style={styles.selectOptionMeta}>
+                      {land.location || 'Location not available'}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+                {!selectedLandsQuery.isLoading && !selectedLands.length ? (
+                  <ThemedText type="small" style={styles.emptyStateText}>No tea lands found.</ThemedText>
+                ) : null}
               </View>
-              <TextInput
-                accessibilityLabel="Visit date"
-                value={visitDate}
-                onChangeText={setVisitDate}
-                placeholder="DD MMM YYYY"
-                style={styles.dateInput}
+            ) : null}
+            {formErrors.farmer ? <ThemedText type="small" style={styles.inlineErrorText}>{formErrors.farmer}</ThemedText> : null}
+            {formErrors.land ? <ThemedText type="small" style={styles.inlineErrorText}>{formErrors.land}</ThemedText> : null}
+
+            <DateField
+              label="VISIT DATE"
+              icon="calendar-month-outline"
+              value={formatDate(dateOnly(visitDate))}
+              onPress={() => setActivePicker('visitDate')}
+            />
+            <DateField
+              label="VISIT TIME (OPTIONAL)"
+              icon="clock-outline"
+              value={visitTime ? formatTime(visitTime) : 'Not set'}
+              onPress={() => setActivePicker('visitTime')}
+              onClear={visitTime ? () => setVisitTime(null) : undefined}
+            />
+            {activePicker === 'visitDate' || activePicker === 'visitTime' ? (
+              <DateTimePicker
+                value={activePicker === 'visitTime' ? visitTime ?? visitDate : visitDate}
+                mode={activePicker === 'visitTime' ? 'time' : 'date'}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={onDatePickerChange}
               />
-            </View>
+            ) : null}
 
             <View style={styles.categorySection}>
               <ThemedText type="smallBold" style={styles.formLabel}>ADVICE CATEGORY</ThemedText>
               <View style={styles.categoryGrid}>
                 {adviceCategories.map((category) => {
-                  const selected = selectedCategory === category.label;
+                  const selected = selectedCategory === category.value;
                   return (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      key={category.label}
-                      onPress={() => setSelectedCategory(category.label)}
+                      key={category.value}
+                      onPress={() => setSelectedCategory(category.value)}
                       style={[styles.categoryCard, selected && styles.categoryCardSelected]}>
                       <MaterialCommunityIcons name={category.icon} size={16} color={selected ? '#087B56' : '#3884A0'} />
                       <ThemedText type="smallBold" style={[styles.categoryText, selected && styles.categoryTextSelected]}>
@@ -514,9 +815,15 @@ export default function TeaInspectorVisitsScreen() {
                 placeholderTextColor="#899995"
                 textAlignVertical="top"
                 value={advice}
-                onChangeText={setAdvice}
+                onChangeText={(value) => {
+                  setAdvice(value);
+                  setFormErrors((current) => ({ ...current, advice: undefined, form: undefined }));
+                }}
                 style={styles.adviceInput}
               />
+              {formErrors.advice ? (
+                <ThemedText type="small" style={styles.inlineErrorText}>{formErrors.advice}</ThemedText>
+              ) : null}
             </View>
 
             <View style={styles.followUpSection}>
@@ -527,7 +834,11 @@ export default function TeaInspectorVisitsScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: followUpRequired === required }}
                     key={String(required)}
-                    onPress={() => setFollowUpRequired(required)}
+                    onPress={() => {
+                      setFollowUpRequired(required);
+                      if (!required) setNextVisitDate(null);
+                      setFormErrors((current) => ({ ...current, nextVisitDate: undefined }));
+                    }}
                     style={[styles.followUpButton, followUpRequired === required && styles.followUpButtonSelected]}>
                     <ThemedText type="smallBold" style={[styles.followUpButtonText, followUpRequired === required && styles.followUpButtonTextSelected]}>
                       {required ? 'Yes' : 'No'}
@@ -536,18 +847,44 @@ export default function TeaInspectorVisitsScreen() {
                 ))}
               </View>
             </View>
-
+            {followUpRequired ? (
+              <>
+                <DateField
+                  label="NEXT VISIT DATE"
+                  icon="calendar-alert"
+                  value={nextVisitDate ? formatDate(dateOnly(nextVisitDate)) : 'Select next visit date'}
+                  onPress={() => setActivePicker('nextVisitDate')}
+                  error={formErrors.nextVisitDate}
+                />
+                {activePicker === 'nextVisitDate' ? (
+                  <DateTimePicker
+                    value={nextVisitDate ?? visitDate}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    minimumDate={new Date(visitDate.getFullYear(), visitDate.getMonth(), visitDate.getDate() + 1)}
+                    onChange={onDatePickerChange}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {formErrors.form ? <ThemedText type="small" style={styles.inlineErrorText}>{formErrors.form}</ThemedText> : null}
             <View style={styles.formActions}>
               <Pressable accessibilityRole="button" onPress={resetToVisits} style={styles.cancelButton}>
                 <ThemedText type="smallBold" style={styles.cancelButtonText}>Cancel</ThemedText>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                disabled={!selectedFarmer}
+                disabled={!selectedFarmer || isSubmitting}
                 onPress={saveVisit}
-                style={({ pressed }) => [styles.saveVisitButton, !selectedFarmer && styles.disabledButton, pressed && styles.pressed]}>
+                style={({ pressed }) => [
+                  styles.saveVisitButton,
+                  (!selectedFarmer || isSubmitting) && styles.disabledButton,
+                  pressed && styles.pressed,
+                ]}>
                 <MaterialCommunityIcons name="check" size={14} color="#FFFFFF" />
-                <ThemedText type="smallBold" style={styles.saveVisitText}>Save Visit</ThemedText>
+                <ThemedText type="smallBold" style={styles.saveVisitText}>
+                  {isSubmitting ? 'Saving...' : editingVisitId ? 'Update Visit' : 'Save Visit'}
+                </ThemedText>
               </Pressable>
             </View>
           </View>
@@ -562,8 +899,11 @@ export default function TeaInspectorVisitsScreen() {
                   accessibilityLabel="Search visit history"
                   placeholder="Search by farmer name or ID"
                   placeholderTextColor="#84918F"
-                  value={search}
-                  onChangeText={setSearch}
+                  value={historySearch}
+                  onChangeText={(value) => {
+                    setHistorySearch(value);
+                    setHistoryPage(1);
+                  }}
                   style={styles.historySearchInput}
                 />
               </View>
@@ -577,118 +917,215 @@ export default function TeaInspectorVisitsScreen() {
             </View>
             {showFilters ? (
               <View style={styles.historyFilterPanel}>
-                <ThemedText type="smallBold" style={styles.formLabel}>FILTER BY STATUS</ThemedText>
-                <View style={styles.statusFilters}>
-                  {statuses.map((status) => (
+                <ThemedText type="smallBold" style={styles.formLabel}>FILTER VISITS BY DATE</ThemedText>
+                <View style={styles.dateRangeButtons}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setActivePicker('fromDate')}
+                    style={styles.dateRange}>
+                    <MaterialCommunityIcons name="calendar-month-outline" size={14} color="#168256" />
+                    <ThemedText type="small" style={styles.dateRangeText}>
+                      {fromDate ? `From ${formatDate(dateOnly(fromDate))}` : 'From date'}
+                    </ThemedText>
+                    <MaterialCommunityIcons name="chevron-down" size={15} color="#74857F" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setActivePicker('toDate')}
+                    style={styles.dateRange}>
+                    <MaterialCommunityIcons name="calendar-month-outline" size={14} color="#168256" />
+                    <ThemedText type="small" style={styles.dateRangeText}>
+                      {toDate ? `To ${formatDate(dateOnly(toDate))}` : 'To date'}
+                    </ThemedText>
+                    <MaterialCommunityIcons name="chevron-down" size={15} color="#74857F" />
+                  </Pressable>
+                  {fromDate || toDate ? (
                     <Pressable
                       accessibilityRole="button"
-                      key={status}
-                      onPress={() => setSelectedStatus(status)}
-                      style={[styles.statusFilter, selectedStatus === status && styles.statusFilterSelected]}>
-                      <ThemedText type="smallBold" style={[styles.statusFilterText, selectedStatus === status && styles.statusFilterTextSelected]}>
-                        {status === 'All Visits' ? 'All' : status === 'Follow-up Required' ? 'Follow-up' : status}
-                      </ThemedText>
+                      onPress={() => {
+                        setFromDate(null);
+                        setToDate(null);
+                        setHistoryPage(1);
+                      }}
+                      style={styles.clearDateButton}>
+                      <ThemedText type="smallBold" style={styles.viewAllText}>Clear dates</ThemedText>
                     </Pressable>
-                  ))}
+                  ) : null}
                 </View>
               </View>
             ) : null}
-            <Pressable accessibilityRole="button" onPress={() => setShowFilters((current) => !current)} style={styles.dateRange}>
-              <MaterialCommunityIcons name="calendar-month-outline" size={14} color="#168256" />
-              <ThemedText type="small" style={styles.dateRangeText}>Select Date Range</ThemedText>
-              <MaterialCommunityIcons name="chevron-down" size={15} color="#74857F" />
-            </Pressable>
             <View style={styles.statusFilters}>
-              {statuses.map((status) => (
+              {historyFilters.map((filter) => (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ selected: selectedStatus === status }}
-                  key={status}
-                  onPress={() => setSelectedStatus(status)}
-                  style={[styles.statusFilter, selectedStatus === status && styles.statusFilterSelected]}>
-                  <ThemedText type="smallBold" style={[styles.statusFilterText, selectedStatus === status && styles.statusFilterTextSelected]}>
-                    {status === 'All Visits' ? 'All' : status === 'Follow-up Required' ? 'Follow-up' : status}
+                  accessibilityState={{ selected: historyFilter === filter }}
+                  key={filter}
+                  onPress={() => {
+                    setHistoryFilter(filter);
+                    setHistoryPage(1);
+                  }}
+                  style={[styles.statusFilter, historyFilter === filter && styles.statusFilterSelected]}>
+                  <ThemedText type="smallBold" style={[styles.statusFilterText, historyFilter === filter && styles.statusFilterTextSelected]}>
+                    {filter === 'Follow-up Required' ? 'Follow-up' : filter}
                   </ThemedText>
                 </Pressable>
               ))}
             </View>
+            {activePicker === 'fromDate' || activePicker === 'toDate' ? (
+              <DateTimePicker
+                value={
+                  activePicker === 'fromDate'
+                    ? fromDate ?? new Date()
+                    : toDate ?? fromDate ?? new Date()
+                }
+                mode="date"
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                minimumDate={activePicker === 'toDate' ? fromDate ?? undefined : undefined}
+                maximumDate={activePicker === 'fromDate' ? toDate ?? undefined : undefined}
+                onChange={onDatePickerChange}
+              />
+            ) : null}
             <View style={styles.cardsList}>
-              {visibleVisits.map((visit) => (
-                <VisitHistoryCard key={visit.id} visit={visit} onPress={() => openVisit(visit)} />
-              ))}
-              {!visibleVisits.length ? (
+              {historyQuery.isLoading ? (
+                <View style={styles.emptyState}><ActivityIndicator size="small" color="#087B56" /></View>
+              ) : historyQuery.isError ? (
+                <View style={styles.inlineError}>
+                  <ThemedText type="small" style={styles.inlineErrorText}>
+                    {historyQuery.error instanceof Error
+                      ? historyQuery.error.message
+                      : 'Could not load visit history.'}
+                  </ThemedText>
+                  <Pressable accessibilityRole="button" onPress={() => { void historyQuery.refetch(); }}>
+                    <ThemedText type="smallBold" style={styles.viewAllText}>Retry</ThemedText>
+                  </Pressable>
+                </View>
+              ) : historyQuery.data?.items.length ? (
+                historyQuery.data.items.map((visit) => (
+                  <VisitHistoryCard key={visit.id} visit={visit} onPress={() => openVisit(visit)} />
+                ))
+              ) : (
                 <View style={styles.emptyState}>
                   <MaterialCommunityIcons name="clipboard-search-outline" size={28} color="#83A194" />
                   <ThemedText type="small" style={styles.emptyStateText}>No visits match your search.</ThemedText>
                 </View>
-              ) : null}
+              )}
             </View>
+            {historyQuery.data ? (
+              <View style={styles.paginationRow}>
+                <ThemedText type="small" style={styles.paginationText}>
+                  {historyQuery.data.total} visits · Page {historyPage} of {Math.max(1, Math.ceil(historyQuery.data.total / 10))}
+                </ThemedText>
+                <View style={styles.paginationButtons}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={historyPage <= 1}
+                    onPress={() => setHistoryPage((page) => Math.max(1, page - 1))}
+                    style={[styles.pageButton, historyPage <= 1 && styles.disabledButton]}>
+                    <ThemedText type="smallBold" style={styles.pageButtonText}>Previous</ThemedText>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={historyPage >= Math.ceil(historyQuery.data.total / 10)}
+                    onPress={() => setHistoryPage((page) => page + 1)}
+                    style={[styles.pageButton, historyPage >= Math.ceil(historyQuery.data.total / 10) && styles.disabledButton]}>
+                    <ThemedText type="smallBold" style={styles.pageButtonText}>Next</ThemedText>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
           </View>
         ) : null}
 
-        {screen === 'details' ? (
+        {screen === 'details' && selectedVisitQuery.isLoading ? (
+          <View style={styles.emptyState}>
+            <ActivityIndicator size="small" color="#087B56" />
+          </View>
+        ) : null}
+        {screen === 'details' && selectedVisitQuery.isError ? (
+          <View style={styles.emptyState}>
+            <ThemedText type="small" style={styles.emptyStateText}>
+              {selectedVisitQuery.error instanceof Error
+                ? selectedVisitQuery.error.message
+                : 'Could not load visit details.'}
+            </ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { void selectedVisitQuery.refetch(); }}
+              style={styles.viewVisitButton}>
+              <ThemedText type="smallBold" style={styles.viewVisitText}>Retry</ThemedText>
+              <MaterialCommunityIcons name="refresh" size={11} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        ) : null}
+        {screen === 'details' && selectedVisit ? (
           <View style={styles.detailsContent}>
             <View style={styles.visitIdRow}>
-              <ThemedText type="smallBold" style={styles.visitIdText}>{selectedVisit.id}</ThemedText>
-              <StatusBadge status={selectedVisit.status} />
+              <ThemedText type="smallBold" style={styles.visitIdText}>{selectedVisit.visitCode}</ThemedText>
+              <StatusBadge status={visitStatusLabel(selectedVisit)} />
             </View>
             <View style={styles.detailFarmerCard}>
               <View style={styles.detailAvatar}>
                 <MaterialCommunityIcons name="account" size={19} color="#168458" />
               </View>
               <View style={styles.detailFarmerCopy}>
-                <ThemedText type="smallBold" style={styles.detailFarmerName}>{selectedVisit.name}</ThemedText>
-                <ThemedText type="small" style={styles.detailMeta}>Farmer ID: {selectedVisit.farmerId} • {selectedVisit.land}</ThemedText>
+                <ThemedText type="smallBold" style={styles.detailFarmerName}>{selectedVisit.farmerName}</ThemedText>
+                <ThemedText type="small" style={styles.detailMeta}>
+                  Farmer ID: {selectedVisit.farmerCode || selectedVisit.farmerId} · {selectedVisit.landCode}
+                </ThemedText>
                 <View style={styles.visitMetaRow}>
                   <MaterialCommunityIcons name="map-marker" size={11} color="#22885F" />
-                  <ThemedText type="small" style={styles.detailMeta}>{selectedVisit.area}</ThemedText>
+                  <ThemedText type="small" style={styles.detailMeta}>
+                    {selectedVisit.location || 'Location not available'}
+                  </ThemedText>
                 </View>
               </View>
             </View>
 
-            <DetailRow icon="calendar-month-outline" label="Visit Date" value={selectedVisit.date} />
-            <DetailRow icon="sprout" label="Advice Category" value={selectedVisit.category} />
-            <DetailRow icon="text-box-check-outline" label="Advice Provided" value={selectedVisit.advice} />
+            <DetailRow icon="calendar-month-outline" label="Visit Date" value={formatDate(selectedVisit.visitDate)} />
+            {selectedVisit.visitTime ? (
+              <DetailRow icon="clock-outline" label="Visit Time" value={formatTimeDisplay(selectedVisit.visitTime)} />
+            ) : null}
+            <DetailRow icon="sprout" label="Advice Category" value={formatCategory(selectedVisit.adviceCategory)} />
+            <DetailRow icon="text-box-check-outline" label="Advice Provided" value={selectedVisit.adviceText} />
             <DetailRow
               icon="calendar-alert"
               label="Follow-up Required"
-              value={selectedVisit.status === 'Follow-up Required' ? 'Yes' : 'No'}
-              trailing={`${selectedVisit.followUpDate}`}
+              value={selectedVisit.followUpRequired ? 'Yes' : 'No'}
+              trailing={selectedVisit.followUpRequired ? formatDate(selectedVisit.nextVisitDate) : undefined}
             />
             <View style={styles.recordStatusRow}>
               <MaterialCommunityIcons name="check-circle-outline" size={14} color="#168458" />
               <ThemedText type="small" style={styles.recordStatusLabel}>Record Status</ThemedText>
               <View style={styles.submittedBadge}>
-                <ThemedText type="smallBold" style={styles.submittedText}>Submitted</ThemedText>
+                <ThemedText type="smallBold" style={styles.submittedText}>{selectedVisit.recordStatus}</ThemedText>
               </View>
             </View>
-            <View style={styles.reminderCard}>
-              <View style={styles.reminderIcon}>
-                <MaterialCommunityIcons name="bell-outline" size={15} color="#168458" />
+            {selectedVisit.followUpRequired && selectedVisit.nextVisitDate ? (
+              <View style={styles.reminderCard}>
+                <View style={styles.reminderIcon}>
+                  <MaterialCommunityIcons name="bell-outline" size={15} color="#168458" />
+                </View>
+                <View style={styles.reminderCopy}>
+                  <ThemedText type="smallBold" style={styles.reminderTitle}>Follow-up reminder</ThemedText>
+                  <ThemedText type="small" style={styles.reminderDate}>
+                    Next visit scheduled for {formatDate(selectedVisit.nextVisitDate)}
+                  </ThemedText>
+                </View>
               </View>
-              <View style={styles.reminderCopy}>
-                <ThemedText type="smallBold" style={styles.reminderTitle}>Follow-up reminder</ThemedText>
-                <ThemedText type="small" style={styles.reminderDate}>Next visit scheduled for {selectedVisit.followUpDate}</ThemedText>
-              </View>
-            </View>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: './tea-inspector-farmers', params: { fullName, inspectorId, district, mobile, organization } })}
+              onPress={() => router.push({
+                pathname: './tea-inspector-farmers',
+                params: { fullName, inspectorId, district, mobile, organization, farmerId: selectedVisit.farmerId },
+              })}
               style={styles.viewFarmerButton}>
               <MaterialCommunityIcons name="account-outline" size={13} color="#FFFFFF" />
               <ThemedText type="smallBold" style={styles.viewFarmerText}>View Farmer Details</ThemedText>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              onPress={() => {
-                setSelectedFarmer(selectedVisit.farmerId);
-                setSelectedLand(selectedVisit.land);
-                setVisitDate(selectedVisit.date);
-                setSelectedCategory(selectedVisit.category);
-                setAdvice(selectedVisit.advice);
-                setFollowUpRequired(selectedVisit.status === 'Follow-up Required');
-                setScreen('record');
-              }}
+              onPress={() => editVisit(selectedVisit)}
               style={styles.editVisitButton}>
               <MaterialCommunityIcons name="pencil-outline" size={13} color="#4F675C" />
               <ThemedText type="smallBold" style={styles.editVisitText}>Edit Visit</ThemedText>
@@ -729,12 +1166,56 @@ export default function TeaInspectorVisitsScreen() {
   );
 }
 
+function DateField({
+  icon,
+  label,
+  value,
+  onPress,
+  onClear,
+  error,
+}: {
+  icon: IconName;
+  label: string;
+  value: string;
+  onPress: () => void;
+  onClear?: () => void;
+  error?: string;
+}) {
+  return (
+    <View>
+      <Pressable accessibilityRole="button" onPress={onPress} style={styles.dateField}>
+        <View style={styles.formFieldLabel}>
+          <MaterialCommunityIcons name={icon} size={13} color="#138454" />
+          <ThemedText type="smallBold" style={styles.formLabel}>{label}</ThemedText>
+        </View>
+        <View style={styles.dateFieldValue}>
+          <ThemedText type="small" style={styles.dateInput}>{value}</ThemedText>
+          {onClear ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Clear ${label.toLowerCase()}`}
+              onPress={(event) => {
+                event.stopPropagation();
+                onClear();
+              }}
+              hitSlop={8}>
+              <MaterialCommunityIcons name="close-circle" size={16} color="#82908E" />
+            </Pressable>
+          ) : null}
+        </View>
+      </Pressable>
+      {error ? <ThemedText type="small" style={styles.inlineErrorText}>{error}</ThemedText> : null}
+    </View>
+  );
+}
+
 function FormSelect({
   icon,
   label,
   placeholder,
   value,
   expanded,
+  disabled = false,
   onPress,
 }: {
   icon: IconName;
@@ -742,14 +1223,16 @@ function FormSelect({
   placeholder: string;
   value: string;
   expanded: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ expanded }}
+      accessibilityState={{ disabled, expanded }}
+      disabled={disabled}
       onPress={onPress}
-      style={styles.formSelect}>
+      style={[styles.formSelect, disabled && styles.disabledFormSelect]}>
       <View style={styles.formSelectTop}>
         <MaterialCommunityIcons name={icon} size={13} color="#168458" />
         <ThemedText type="smallBold" style={styles.formLabel}>{label}</ThemedText>
@@ -1074,6 +1557,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
   },
+  disabledFormSelect: {
+    opacity: 0.55,
+  },
   formSelectTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1108,6 +1594,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     overflow: 'hidden',
   },
+  farmerPickerSearch: {
+    minHeight: 34,
+    marginHorizontal: 7,
+    marginTop: 7,
+    marginBottom: 3,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: '#E4ECE7',
+    paddingHorizontal: 8,
+    color: '#344A3F',
+    fontSize: 9,
+  },
   selectOption: {
     paddingHorizontal: 9,
     paddingVertical: 6,
@@ -1132,6 +1630,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 8,
     paddingVertical: 4,
+  },
+  dateFieldValue: {
+    minHeight: 23,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   formFieldLabel: {
     flexDirection: 'row',
@@ -1301,6 +1805,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
     padding: 7,
   },
+  dateRangeButtons: {
+    gap: 2,
+  },
   dateRange: {
     height: 30,
     borderRadius: 8,
@@ -1314,10 +1821,52 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     gap: 5,
   },
+  clearDateButton: {
+    alignSelf: 'flex-end',
+    paddingHorizontal: 5,
+    paddingVertical: 3,
+  },
   dateRangeText: {
     flex: 1,
     color: '#52685D',
     fontSize: 8,
+  },
+  inlineError: {
+    paddingHorizontal: 7,
+    paddingVertical: 6,
+    gap: 4,
+  },
+  inlineErrorText: {
+    color: '#B5473F',
+    fontSize: 8,
+  },
+  paginationRow: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  paginationText: {
+    flex: 1,
+    color: '#73867C',
+    fontSize: 8,
+  },
+  paginationButtons: {
+    flexDirection: 'row',
+    gap: 5,
+  },
+  pageButton: {
+    minHeight: 25,
+    borderRadius: 6,
+    backgroundColor: '#087B56',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 7,
+  },
+  pageButtonText: {
+    color: '#FFFFFF',
+    fontSize: 7,
   },
   emptyState: {
     minHeight: 110,

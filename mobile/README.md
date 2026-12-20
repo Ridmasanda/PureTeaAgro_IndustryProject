@@ -32,7 +32,8 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    starts Metro in LAN mode so a physical phone can access the backend on the
    same network. Some university Wi-Fi networks isolate connected devices; if
    so, use a network that permits device-to-device connections or a deployed
-   API URL.
+   API URL. After changing `mobile/.env`, restart Expo so the updated public
+   variable is included in the app bundle.
 
 ## Start the backend
 

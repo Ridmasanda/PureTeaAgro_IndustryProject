@@ -19,6 +19,7 @@ const userColumns = {
   profilePhotoMimeType: 'profile_photo_mime_type',
   farmerCode: 'farmer_code',
   status: 'status',
+  approvalStatus: 'approval_status',
 };
 
 function fromDatabase(row) {
@@ -64,7 +65,8 @@ async function findByEmail(email) {
     `select
       id, full_name, nic, mobile, email, password_hash, role, address,
       organization, district, designation, inspector_id, employee_id, factory,
-      vehicle_number, profile_photo_mime_type, farmer_code, status, created_at, updated_at
+      vehicle_number, profile_photo_mime_type, farmer_code, status, approval_status,
+      created_at, updated_at
     from public.users where email = $1 limit 1`,
     [email],
   );
@@ -123,6 +125,15 @@ async function updateFieldOfficerProfile(id, profile) {
   return rows[0] ? fromDatabase(rows[0]) : null;
 }
 
+async function findApprovalStatusById(id) {
+  const { rows } = await pool.query(
+    'SELECT approval_status FROM users WHERE id = $1 LIMIT 1',
+    [id],
+  );
+
+  return rows[0]?.approval_status ?? null;
+}
+
 async function create(user) {
   const databaseUser = toDatabase(user);
   const columns = Object.values(userColumns).filter((column) => column in databaseUser);
@@ -141,5 +152,6 @@ module.exports = {
   findByEmail,
   findById,
   findFieldOfficerById,
+  findApprovalStatusById,
   updateFieldOfficerProfile,
 };

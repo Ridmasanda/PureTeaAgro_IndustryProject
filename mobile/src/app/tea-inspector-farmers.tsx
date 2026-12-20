@@ -1,8 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  ActivityIndicator,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -14,74 +16,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import {
+  useAgrochemicalRecords,
+  useAreas,
+  useFarmer,
+  useFarmerLands,
+  useFarmers,
+  teaInspectorQueryKeys,
+} from '@/hooks/useTeaInspector';
+import type {
+  AgrochemicalRecord,
+  Farmer as FarmerDetailsData,
+  FarmerLand,
+  FarmerListItem,
+  FarmersPage,
+  FarmersQuery,
+} from '@/services/teaInspector';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
-type Farmer = {
-  name: string;
-  id: string;
-  village: string;
-  lands: number;
-  lastVisit: string;
-  phone: string;
-  landDetails: { name: string; size: string; area: string }[];
-};
-
-const farmers: Farmer[] = [
-  {
-    name: 'Nimal Perera',
-    id: 'F001',
-    village: 'Kandy',
-    lands: 2,
-    lastVisit: '25 Sep 2026',
-    phone: '071 234 5678',
-    landDetails: [
-      { name: 'Land 001', size: '3.5 hectares', area: 'Kandy - Peradeniya' },
-      { name: 'Land 002', size: '2.0 hectares', area: 'Kandy - Digana' },
-    ],
-  },
-  {
-    name: 'Sunil Silva',
-    id: 'F002',
-    village: 'Gampola',
-    lands: 1,
-    lastVisit: '22 Sep 2026',
-    phone: '077 345 6789',
-    landDetails: [{ name: 'Land 003', size: '2.4 hectares', area: 'Gampola' }],
-  },
-  {
-    name: 'Kamal Fernando',
-    id: 'F003',
-    village: 'Matale',
-    lands: 3,
-    lastVisit: '20 Sep 2026',
-    phone: '076 456 7890',
-    landDetails: [{ name: 'Land 004', size: '4.0 hectares', area: 'Matale - Ukuwela' }],
-  },
-  {
-    name: 'Wijesiri Perera',
-    id: 'F004',
-    village: 'Kandy',
-    lands: 2,
-    lastVisit: '18 Sep 2026',
-    phone: '071 567 8901',
-    landDetails: [{ name: 'Land 005', size: '2.8 hectares', area: 'Kandy - Digana' }],
-  },
-];
-
-const agrochemicalRecords: {
-  name: string;
-  type: string;
-  date: string;
-  wait: string;
-  amount: string;
-  icon: IconName;
-  tone: 'green' | 'amber';
-}[] = [
-  { name: 'Urea', type: 'Fertilizer', date: '15 Sep 2026', wait: 'No waiting period', amount: '50 kg', icon: 'leaf', tone: 'green' },
-  { name: 'Chlorpyrifos', type: 'Pesticide', date: '05 Sep 2026', wait: '14 days (PHI)', amount: '10 L', icon: 'flask-outline', tone: 'amber' },
-  { name: 'Mancozeb', type: 'Fungicide', date: '20 Aug 2026', wait: '7 days (PHI)', amount: '5 kg', icon: 'leaf', tone: 'green' },
-];
 
 const tabs: { label: DashboardTab; icon: IconName }[] = [
   { label: 'Home', icon: 'home' },
@@ -100,7 +53,20 @@ function SectionTitle({ icon, title }: { icon: IconName; title: string }) {
   );
 }
 
-function FarmerCard({ farmer, onPress }: { farmer: Farmer; onPress: () => void }) {
+function formatDate(value: string | null): string {
+  if (!value) return 'No visits yet';
+  const date = new Date(`${value.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function FarmerCard({ farmer, onPress }: { farmer: FarmerListItem; onPress: () => void }) {
+  const farmerId = farmer.farmerCode || farmer.id;
   return (
     <Pressable
       accessibilityRole="button"
@@ -114,25 +80,25 @@ function FarmerCard({ farmer, onPress }: { farmer: Farmer; onPress: () => void }
         <View style={styles.farmerCardHeading}>
           <View>
             <ThemedText type="smallBold" style={styles.farmerName}>{farmer.name}</ThemedText>
-            <ThemedText type="small" style={styles.farmerId}>Farmer ID: {farmer.id}</ThemedText>
+            <ThemedText type="small" style={styles.farmerId}>Farmer ID: {farmerId}</ThemedText>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={17} color="#9BA9B9" />
         </View>
         <View style={styles.farmerLocationRow}>
           <MaterialCommunityIcons name="map-marker" size={12} color="#28A56E" />
-          <ThemedText type="small" style={styles.farmerMeta}>{farmer.village}</ThemedText>
+          <ThemedText type="small" style={styles.farmerMeta}>{farmer.village || 'Location not available'}</ThemedText>
         </View>
         <View style={styles.farmerCardFooter}>
           <View style={styles.farmerFacts}>
             <View style={styles.farmerFact}>
               <MaterialCommunityIcons name="leaf" size={12} color="#16835B" />
               <ThemedText type="small" style={styles.farmerMeta}>
-                {farmer.lands} tea land{farmer.lands === 1 ? '' : 's'}
+                {farmer.teaLandsCount} tea land{farmer.teaLandsCount === 1 ? '' : 's'}
               </ThemedText>
             </View>
             <View style={styles.farmerFact}>
               <MaterialCommunityIcons name="calendar-month-outline" size={12} color="#16835B" />
-              <ThemedText type="small" style={styles.farmerMeta}>Last visit: {farmer.lastVisit}</ThemedText>
+              <ThemedText type="small" style={styles.farmerMeta}>Last visit: {formatDate(farmer.lastVisitDate)}</ThemedText>
             </View>
           </View>
           <View style={styles.viewDetailsButton}>
@@ -145,7 +111,20 @@ function FarmerCard({ farmer, onPress }: { farmer: Farmer; onPress: () => void }
   );
 }
 
-function FarmerDetails({ farmer, onRecordVisit }: { farmer: Farmer; onRecordVisit: () => void }) {
+function FarmerDetails({
+  farmer,
+  lands,
+  records,
+  onRecordVisit,
+  onViewAllRecords,
+}: {
+  farmer: FarmerDetailsData;
+  lands: FarmerLand[];
+  records: AgrochemicalRecord[];
+  onRecordVisit: () => void;
+  onViewAllRecords: () => void;
+}) {
+  const farmerId = farmer.farmerCode || farmer.id;
   return (
     <View style={styles.farmerDetailsContent}>
       <View style={styles.farmerSummaryCard}>
@@ -154,40 +133,51 @@ function FarmerDetails({ farmer, onRecordVisit }: { farmer: Farmer; onRecordVisi
         </View>
         <View style={styles.farmerSummaryCopy}>
           <ThemedText type="smallBold" style={styles.detailFarmerName}>{farmer.name}</ThemedText>
-          <ThemedText type="small" style={styles.detailFarmerId}>Farmer ID: {farmer.id}</ThemedText>
+          <ThemedText type="small" style={styles.detailFarmerId}>Farmer ID: {farmerId}</ThemedText>
           <View style={styles.detailInfoRow}>
             <MaterialCommunityIcons name="phone-outline" size={12} color="#718578" />
-            <ThemedText type="small" style={styles.detailFarmerMeta}>{farmer.phone}</ThemedText>
+            <ThemedText type="small" style={styles.detailFarmerMeta}>{farmer.phone || 'Phone not available'}</ThemedText>
           </View>
           <View style={styles.detailInfoRow}>
             <MaterialCommunityIcons name="map-marker" size={12} color="#718578" />
-            <ThemedText type="small" style={styles.detailFarmerMeta}>{farmer.village}, Sri Lanka</ThemedText>
+            <ThemedText type="small" style={styles.detailFarmerMeta}>{farmer.village || 'Village not available'}</ThemedText>
           </View>
-          <ThemedText type="small" style={styles.detailFarmerMeta}>{farmer.lands} registered tea lands</ThemedText>
+          <ThemedText type="small" style={styles.detailFarmerMeta}>
+            {farmer.teaLandsCount} registered tea lands
+          </ThemedText>
         </View>
       </View>
 
       <View style={styles.detailsSection}>
         <SectionTitle icon="sprout" title="Tea Lands" />
         <View style={styles.detailCards}>
-          {farmer.landDetails.map((land) => (
-            <View key={land.name} style={styles.landCard}>
+          {lands.map((land) => (
+            <View key={land.id} style={styles.landCard}>
               <View style={styles.landIcon}>
                 <MaterialCommunityIcons name="land-plots" size={17} color="#16835B" />
               </View>
               <View style={styles.landCopy}>
-                <ThemedText type="smallBold" style={styles.detailCardTitle}>{land.name}</ThemedText>
-                <ThemedText type="small" style={styles.detailCardMeta}>{land.size}</ThemedText>
+                <ThemedText type="smallBold" style={styles.detailCardTitle}>{land.landCode}</ThemedText>
+                <ThemedText type="small" style={styles.detailCardMeta}>
+                  {land.sizeHectares.toLocaleString()} hectares
+                </ThemedText>
                 <View style={styles.landMetaRow}>
                   <View style={styles.sectorTag}>
-                    <ThemedText type="smallBold" style={styles.sectorTagText}>Small Sector</ThemedText>
+                    <ThemedText type="smallBold" style={styles.sectorTagText}>
+                      {land.sectors.length} sector{land.sectors.length === 1 ? '' : 's'}
+                    </ThemedText>
                   </View>
-                  <ThemedText type="small" style={styles.detailCardMeta}>{land.area}</ThemedText>
+                  <ThemedText type="small" style={styles.detailCardMeta}>
+                    {land.location || 'Location not available'}
+                  </ThemedText>
                 </View>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={17} color="#A4B1B8" />
             </View>
           ))}
+          {!lands.length ? (
+            <ThemedText type="small" style={styles.detailCardMeta}>No tea lands found.</ThemedText>
+          ) : null}
         </View>
       </View>
 
@@ -195,42 +185,62 @@ function FarmerDetails({ farmer, onRecordVisit }: { farmer: Farmer; onRecordVisi
         <SectionTitle icon="flask-outline" title="Agrochemical Records" />
         <ThemedText type="small" style={styles.recordsSubtitle}>Recent applications and waiting periods</ThemedText>
         <View style={styles.detailCards}>
-          {agrochemicalRecords.map((record) => (
-            <View key={record.name} style={styles.chemicalCard}>
-              <View style={[styles.chemicalIcon, record.tone === 'amber' && styles.chemicalIconAmber]}>
+          {records.map((record) => {
+            const noWaitingPeriod = record.waitingDaysRemaining === 0;
+            const waitingLabel = noWaitingPeriod
+              ? 'No waiting period'
+              : record.waitingDaysRemaining === null
+                ? record.waitingPeriodLabel
+                : `${record.waitingDaysRemaining} days (PHI)`;
+            const waitingIsAmber = !noWaitingPeriod;
+            return (
+            <View key={record.id} style={styles.chemicalCard}>
+              <View style={[styles.chemicalIcon, waitingIsAmber && styles.chemicalIconAmber]}>
                 <MaterialCommunityIcons
-                  name={record.icon}
+                  name={record.chemicalType === 'Fertilizer' ? 'leaf' : 'flask-outline'}
                   size={16}
-                  color={record.tone === 'amber' ? '#D98718' : '#16835B'}
+                  color={waitingIsAmber ? '#D98718' : '#16835B'}
                 />
               </View>
               <View style={styles.chemicalCopy}>
                 <ThemedText type="smallBold" style={styles.detailCardTitle}>
-                  {record.name} <ThemedText type="small" style={styles.chemicalType}>({record.type})</ThemedText>
+                  {record.chemicalName}{' '}
+                  <ThemedText type="small" style={styles.chemicalType}>({record.chemicalType})</ThemedText>
                 </ThemedText>
-                <ThemedText type="small" style={styles.detailCardMeta}>{record.date}</ThemedText>
+                <ThemedText type="small" style={styles.detailCardMeta}>{formatDate(record.applicationDate)}</ThemedText>
                 <View style={styles.waitingPeriod}>
                   <MaterialCommunityIcons
-                    name={record.tone === 'amber' ? 'clock-outline' : 'check-circle-outline'}
+                    name={waitingIsAmber ? 'clock-outline' : 'check-circle-outline'}
                     size={11}
-                    color={record.tone === 'amber' ? '#D98718' : '#15945F'}
+                    color={waitingIsAmber ? '#D98718' : '#15945F'}
                   />
-                  <ThemedText type="small" style={[styles.waitingPeriodText, record.tone === 'amber' && styles.waitingPeriodAmber]}>
-                    {record.wait}
+                  <ThemedText
+                    type="small"
+                    style={[
+                      styles.waitingPeriodText,
+                      waitingIsAmber && styles.waitingPeriodAmber,
+                    ]}>
+                    {waitingLabel}
                   </ThemedText>
                 </View>
               </View>
               <View style={styles.chemicalAmount}>
-                <ThemedText type="smallBold" style={styles.chemicalAmountText}>{record.amount}</ThemedText>
+                <ThemedText type="smallBold" style={styles.chemicalAmountText}>
+                  {record.quantity} {record.unit}
+                </ThemedText>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={16} color="#A4B1B8" />
             </View>
-          ))}
+            );
+          })}
+          {!records.length ? (
+            <ThemedText type="small" style={styles.detailCardMeta}>No agrochemical records found.</ThemedText>
+          ) : null}
         </View>
       </View>
 
       <View style={styles.farmerDetailActions}>
-        <Pressable accessibilityRole="button" style={styles.recordsButton}>
+        <Pressable accessibilityRole="button" onPress={onViewAllRecords} style={styles.recordsButton}>
           <MaterialCommunityIcons name="file-document-outline" size={14} color="#087B56" />
           <ThemedText type="smallBold" style={styles.recordsButtonText}>View All Records</ThemedText>
         </Pressable>
@@ -254,16 +264,65 @@ export default function TeaInspectorFarmersScreen() {
     mobile?: string;
     organization?: string;
   }>();
-  const [selectedFarmer, setSelectedFarmer] = useState<Farmer | null>(null);
+  const queryClient = useQueryClient();
+  const [selectedFarmer, setSelectedFarmer] = useState<FarmerListItem | null>(null);
   const [farmerSearch, setFarmerSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedArea, setSelectedArea] = useState('All Areas');
   const [showAreaOptions, setShowAreaOptions] = useState(false);
+  const [page, setPage] = useState(1);
 
-  const visibleFarmers = farmers.filter((farmer) => {
-    const matchesSearch = `${farmer.name} ${farmer.id}`.toLowerCase().includes(farmerSearch.trim().toLowerCase());
-    const matchesArea = selectedArea === 'All Areas' || farmer.village === selectedArea;
-    return matchesSearch && matchesArea;
+  const areaFilter = selectedArea === 'All Areas' ? undefined : selectedArea;
+  const farmersQuery = useFarmers({
+    search: debouncedSearch || undefined,
+    area: areaFilter,
+    page,
+    pageSize: 10,
   });
+  const areasQuery = useAreas();
+  const selectedFarmerId = selectedFarmer?.id ?? '';
+  const farmerQuery = useFarmer(selectedFarmerId);
+  const landsQuery = useFarmerLands(selectedFarmerId);
+  const recordsQuery = useAgrochemicalRecords(selectedFarmerId, 3);
+  const cachedPages = queryClient
+    .getQueriesData<FarmersPage>({ queryKey: teaInspectorQueryKeys.farmers })
+    .flatMap(([queryKey, data]) => {
+      const filters = queryKey[2];
+      if (!data || !filters || typeof filters !== 'object') return [];
+      const pageFilters = filters as FarmersQuery;
+      if (
+        (pageFilters.search ?? '') !== debouncedSearch
+        || pageFilters.area !== areaFilter
+        || pageFilters.pageSize !== 10
+        || (pageFilters.page ?? data.page) > page
+      ) {
+        return [];
+      }
+      return [{ page: data.page, data }];
+    })
+    .sort((left, right) => left.page - right.page);
+  const farmerItems: FarmerListItem[] = [];
+  for (const cachedPage of cachedPages) {
+    for (const item of cachedPage.data.items) {
+      if (!farmerItems.some((existing) => existing.id === item.id)) farmerItems.push(item);
+    }
+  }
+  const totalFarmers = farmersQuery.data?.total ?? cachedPages[0]?.data.total ?? 0;
+  const detailQueries = [farmerQuery, landsQuery, recordsQuery];
+  const detailError = detailQueries.find((query) => query.isError);
+  const detailLoading = detailQueries.some((query) => query.isLoading);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(farmerSearch.trim()), 400);
+    return () => clearTimeout(timer);
+  }, [farmerSearch]);
+
+  const refreshFarmers = () => {
+    void Promise.all([farmersQuery.refetch(), areasQuery.refetch()]);
+  };
+  const refreshFarmerDetails = () => {
+    void Promise.all(detailQueries.map((query) => query.refetch()));
+  };
 
   const navigateToDashboardTab = (tab: Exclude<DashboardTab, 'Farmers'>) => {
     if (tab === 'Visits') {
@@ -290,6 +349,39 @@ export default function TeaInspectorFarmersScreen() {
     router.replace({
       pathname: '/tea-inspector-dashboard',
       params: { tab, fullName, inspectorId, district, mobile, organization },
+    });
+  };
+
+  const openVisitForm = () => {
+    if (!farmerQuery.data) return;
+    router.push({
+      pathname: './tea-inspector-visits',
+      params: {
+        fullName,
+        inspectorId,
+        district,
+        mobile,
+        organization,
+        screen: 'record',
+        farmerId: farmerQuery.data.id,
+        farmerName: farmerQuery.data.name,
+        landId: landsQuery.data?.[0]?.id,
+      },
+    });
+  };
+
+  const openAllRecords = () => {
+    if (!farmerQuery.data) return;
+    router.push({
+      pathname: './tea-inspector-agrochemical-records',
+      params: {
+        fullName,
+        inspectorId,
+        district,
+        mobile,
+        organization,
+        farmerId: farmerQuery.data.id,
+      },
     });
   };
 
@@ -324,7 +416,33 @@ export default function TeaInspectorFarmersScreen() {
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {selectedFarmer ? (
-          <FarmerDetails farmer={selectedFarmer} onRecordVisit={() => navigateToDashboardTab('Visits')} />
+          detailLoading ? (
+            <View style={styles.emptyFarmers}>
+              <ActivityIndicator size="small" color="#07815A" />
+            </View>
+          ) : detailError ? (
+            <View style={styles.emptyFarmers}>
+              <ThemedText type="small" style={styles.errorText}>
+                {detailError.error instanceof Error
+                  ? detailError.error.message
+                  : 'Could not load farmer details.'}
+              </ThemedText>
+              <Pressable
+                accessibilityRole="button"
+                onPress={refreshFarmerDetails}
+                style={styles.retryButton}>
+                <ThemedText type="smallBold" style={styles.retryText}>Retry</ThemedText>
+              </Pressable>
+            </View>
+          ) : farmerQuery.data ? (
+            <FarmerDetails
+              farmer={farmerQuery.data}
+              lands={landsQuery.data ?? []}
+              records={recordsQuery.data ?? []}
+              onRecordVisit={openVisitForm}
+              onViewAllRecords={openAllRecords}
+            />
+          ) : null
         ) : (
           <View style={styles.farmersContent}>
             <View style={styles.searchBox}>
@@ -334,7 +452,10 @@ export default function TeaInspectorFarmersScreen() {
                 placeholder="Search by farmer name or ID"
                 placeholderTextColor="#8A9999"
                 value={farmerSearch}
-                onChangeText={setFarmerSearch}
+                onChangeText={(value) => {
+                  setFarmerSearch(value);
+                  setPage(1);
+                }}
                 style={styles.searchInput}
               />
               {farmerSearch ? (
@@ -358,12 +479,13 @@ export default function TeaInspectorFarmersScreen() {
             </Pressable>
             {showAreaOptions ? (
               <View style={styles.areaOptions}>
-                {['All Areas', 'Gampola', 'Kandy', 'Matale', 'Peradeniya'].map((area) => (
+                {['All Areas', ...(areasQuery.data ?? [])].map((area) => (
                   <Pressable
                     accessibilityRole="button"
                     key={area}
                     onPress={() => {
                       setSelectedArea(area);
+                      setPage(1);
                       setShowAreaOptions(false);
                     }}
                     style={styles.areaOption}>
@@ -373,6 +495,14 @@ export default function TeaInspectorFarmersScreen() {
                     {area === selectedArea ? <MaterialCommunityIcons name="check" size={15} color="#07815A" /> : null}
                   </Pressable>
                 ))}
+                {areasQuery.isError ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => { void areasQuery.refetch(); }}
+                    style={styles.areaOption}>
+                    <ThemedText type="small" style={styles.errorText}>Could not load areas. Retry</ThemedText>
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
             <View style={styles.resultsHeader}>
@@ -380,18 +510,51 @@ export default function TeaInspectorFarmersScreen() {
                 <MaterialCommunityIcons name="account-group-outline" size={14} color="#07815A" />
               </View>
               <ThemedText type="smallBold" style={styles.resultsText}>
-                {farmerSearch || selectedArea !== 'All Areas' ? `${visibleFarmers.length} farmers found` : '18 farmers found'}
+                {`${totalFarmers} farmers found`}
               </ThemedText>
             </View>
             <View style={styles.farmerCards}>
-              {visibleFarmers.length ? visibleFarmers.map((farmer) => (
+              {farmerItems.map((farmer) => (
                 <FarmerCard key={farmer.id} farmer={farmer} onPress={() => setSelectedFarmer(farmer)} />
-              )) : (
+              ))}
+              {farmersQuery.isLoading && !farmerItems.length ? (
+                <View style={styles.emptyFarmers}>
+                  <ActivityIndicator size="small" color="#07815A" />
+                </View>
+              ) : null}
+              {farmersQuery.isError ? (
+                <View style={styles.emptyFarmers}>
+                  <ThemedText type="small" style={styles.errorText}>
+                    {farmersQuery.error instanceof Error
+                      ? farmersQuery.error.message
+                      : 'Could not load assigned farmers.'}
+                  </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={refreshFarmers}
+                    style={styles.retryButton}>
+                    <ThemedText type="smallBold" style={styles.retryText}>Retry</ThemedText>
+                  </Pressable>
+                </View>
+              ) : null}
+              {!farmersQuery.isLoading && !farmersQuery.isError && !farmerItems.length ? (
                 <View style={styles.emptyFarmers}>
                   <MaterialCommunityIcons name="account-search-outline" size={28} color="#8BA39A" />
-                  <ThemedText type="small" style={styles.emptyFarmersText}>No farmers match your search.</ThemedText>
+                  <ThemedText type="small" style={styles.emptyFarmersText}>No farmers found.</ThemedText>
                 </View>
-              )}
+              ) : null}
+              {!farmersQuery.isError && farmerItems.length < totalFarmers ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={farmersQuery.isFetching}
+                  onPress={() => setPage((current) => current + 1)}
+                  style={[styles.loadMoreButton, farmersQuery.isFetching && styles.loadMoreButtonDisabled]}>
+                  {farmersQuery.isFetching ? <ActivityIndicator size="small" color="#087B56" /> : null}
+                  <ThemedText type="smallBold" style={styles.loadMoreText}>
+                    {farmersQuery.isFetching ? 'Loading...' : 'Load More'}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         )}
@@ -580,6 +743,25 @@ const styles = StyleSheet.create({
   farmerCards: {
     gap: 7,
   },
+  loadMoreButton: {
+    minHeight: 30,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: '#14825B',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 5,
+    marginTop: 2,
+  },
+  loadMoreButtonDisabled: {
+    opacity: 0.65,
+  },
+  loadMoreText: {
+    color: '#087B56',
+    fontSize: 8,
+  },
   farmerCard: {
     minHeight: 83,
     borderRadius: 11,
@@ -673,6 +855,23 @@ const styles = StyleSheet.create({
   emptyFarmersText: {
     color: '#718578',
     fontSize: 10,
+  },
+  errorText: {
+    color: '#B42318',
+    fontSize: 9,
+    textAlign: 'center',
+  },
+  retryButton: {
+    minHeight: 25,
+    borderRadius: 6,
+    backgroundColor: '#087B56',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontSize: 8,
   },
   farmerDetailsContent: {
     paddingHorizontal: 13,
