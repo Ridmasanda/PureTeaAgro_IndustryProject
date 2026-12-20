@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { authUserQueryKey, getStoredUser } from '@/services/auth-api';
 import * as teaInspectorApi from '@/services/teaInspector';
 import type {
   AlertsQuery,
@@ -201,10 +202,32 @@ export function useMarkAllRead() {
 }
 
 export function useMe() {
-  return useQuery({
-    queryKey: teaInspectorQueryKeys.me,
-    queryFn: teaInspectorApi.getMe,
+  const authUserQuery = useQuery({
+    queryKey: authUserQueryKey,
+    queryFn: getStoredUser,
+    staleTime: Infinity,
   });
+  const userId = authUserQuery.data?.role === 'tea-inspector'
+    ? authUserQuery.data._id
+    : null;
+  const profileQuery = useQuery({
+    queryKey: [...teaInspectorQueryKeys.me, userId],
+    queryFn: teaInspectorApi.getMe,
+    enabled: Boolean(userId),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+  });
+  const sessionError = authUserQuery.isSuccess && !userId
+    ? new Error('No signed-in tea inspector was found. Please log in again.')
+    : null;
+
+  return {
+    ...profileQuery,
+    isLoading: authUserQuery.isLoading || profileQuery.isFetching,
+    isError: authUserQuery.isError || profileQuery.isError || Boolean(sessionError),
+    error: authUserQuery.error ?? profileQuery.error ?? sessionError,
+  };
 }
 
 export function useUpdateMe() {

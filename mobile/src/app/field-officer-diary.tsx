@@ -137,7 +137,7 @@ export default function FieldOfficerDiaryScreen() {
               />
 
               <ThemedText type="smallBold" style={styles.sectionTitle}>
-                <MaterialCommunityIcons name="clipboard-text-outline" size={12} color="#14774D" /> Today's Field Work
+                <MaterialCommunityIcons name="clipboard-text-outline" size={12} color="#14774D" /> Today&apos;s Field Work
               </ThemedText>
               <View style={styles.workGrid}>
                 {workTypes.map((work) => (

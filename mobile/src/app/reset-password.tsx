@@ -72,7 +72,7 @@ export default function ResetPasswordScreen() {
             Reset password
           </ThemedText>
           <ThemedText type="small" style={styles.subtitle}>
-            We'll send you an OTP to your registered{`\n`}NIC / Email / Mobile.
+            We&apos;ll send you an OTP to your registered{`\n`}NIC / Email / Mobile.
           </ThemedText>
 
           <View style={styles.form}>

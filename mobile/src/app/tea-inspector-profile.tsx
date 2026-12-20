@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ComponentProps } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -58,6 +58,10 @@ export default function TeaInspectorProfileScreen() {
   }>();
   const [activeAction, setActiveAction] = useState<ProfileAction | null>(null);
   const meQuery = useMe();
+  const { refetch: refetchMe } = meQuery;
+  useFocusEffect(useCallback(() => {
+    void refetchMe();
+  }, [refetchMe]));
   const settingsQuery = useNotificationSettings();
   const faqsQuery = useFaqs();
   const updateMeMutation = useUpdateMe();
@@ -254,12 +258,12 @@ export default function TeaInspectorProfileScreen() {
                 <View style={styles.onlineIndicator} />
               </View>
               <View style={styles.profileInfo}>
-                <ThemedText type="smallBold" style={styles.profileName}>{profile.fullName}</ThemedText>
-                <ThemedText type="smallBold" style={styles.employeeId}>Employee ID: {profile.employeeId || 'Not assigned'}</ThemedText>
-                <ProfileDetail icon="phone-outline" value={profile.phone || 'Phone not set'} />
-                <ProfileDetail icon="map-marker-outline" value={profile.district || 'District not set'} />
-                <ProfileDetail icon="office-building-outline" value={profile.organization || 'Organization not set'} />
-                <ProfileDetail icon="briefcase-outline" value={profile.designation || 'Designation not set'} />
+                <ThemedText type="smallBold" style={styles.profileName}>{profile.fullName || '-'}</ThemedText>
+                <ThemedText type="smallBold" style={styles.employeeId}>Employee ID: {profile.employeeId || '-'}</ThemedText>
+                <ProfileDetail icon="phone-outline" value={profile.phone || '-'} />
+                <ProfileDetail icon="map-marker-outline" value={profile.district || '-'} />
+                <ProfileDetail icon="office-building-outline" value={profile.organization || '-'} />
+                <ProfileDetail icon="briefcase-outline" value={profile.designation || '-'} />
                 <View style={styles.roleBadge}>
                   <MaterialCommunityIcons name="flag-variant-outline" size={10} color="#13834F" />
                   <ThemedText type="smallBold" style={styles.roleBadgeText}>Tea Inspector</ThemedText>

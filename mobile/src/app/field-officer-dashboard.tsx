@@ -114,7 +114,7 @@ export default function FieldOfficerDashboardScreen() {
             </View>
 
             <ThemedText type="smallBold" style={styles.sectionHeading}>
-              <MaterialCommunityIcons name="lightning-bolt" size={15} color="#16804A" /> Today's Work
+              <MaterialCommunityIcons name="lightning-bolt" size={15} color="#16804A" /> Today&apos;s Work
             </ThemedText>
 
             <View style={styles.metricsGrid}>
