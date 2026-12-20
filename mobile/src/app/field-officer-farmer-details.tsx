@@ -133,7 +133,7 @@ export default function FieldOfficerFarmerDetailsScreen() {
               accessibilityRole="button"
               onPress={() =>
                 router.push({
-                  pathname: '/field-officer-tea-land-details',
+                  pathname: '/tea-land-details',
                   params: { name, id, area },
                 })
               }

@@ -38,7 +38,7 @@ function isDemoLandId(id: string): id is DemoLandId {
   return Object.prototype.hasOwnProperty.call(landSectors, id);
 }
 
-export default function FieldOfficerTeaLandDetailsScreen() {
+export default function TeaLandDetailsScreen() {
   const params = useLocalSearchParams<{
     name?: string;
     id?: string;
@@ -111,7 +111,7 @@ export default function FieldOfficerTeaLandDetailsScreen() {
                 <MaterialCommunityIcons name="arrow-left" size={22} color="#233A4B" />
               </Pressable>
               <View style={styles.headerCopy}>
-                <ThemedText type="smallBold" style={styles.headerTitle}>{landName}</ThemedText>
+                <ThemedText type="smallBold" numberOfLines={1} ellipsizeMode="tail" style={styles.headerTitle}>{landName}</ThemedText>
                 <ThemedText style={styles.headerSubtitle}>{areaLabel} • {sectorType}</ThemedText>
               </View>
               <View style={styles.headerButton}>
@@ -146,12 +146,12 @@ export default function FieldOfficerTeaLandDetailsScreen() {
               <View style={styles.detailRow}>
                 <MaterialCommunityIcons name="ruler-square" size={15} color="#95A9A0" />
                 <ThemedText style={styles.detailLabel}>Total Land Size</ThemedText>
-                <ThemedText type="smallBold" style={styles.detailValue}>{areaValue}</ThemedText>
+                <ThemedText type="smallBold" numberOfLines={1} style={styles.detailValue}>{areaValue}</ThemedText>
               </View>
               <View style={styles.detailRow}>
                 <MaterialCommunityIcons name="card-account-details-outline" size={15} color="#95A9A0" />
                 <ThemedText style={styles.detailLabel}>Land Registration No.</ThemedText>
-                <ThemedText type="smallBold" style={styles.detailValue}>{registrationNumber || '—'}</ThemedText>
+                <ThemedText type="smallBold" numberOfLines={1} style={styles.detailValue}>{registrationNumber || '—'}</ThemedText>
               </View>
             </View>
 
@@ -203,11 +203,11 @@ export default function FieldOfficerTeaLandDetailsScreen() {
                     <MaterialCommunityIcons name={sector.icon} size={16} color={sector.color} />
                   </View>
                   <View style={styles.sectorCopy}>
-                    <ThemedText type="smallBold" style={styles.sectorName}>{sector.name}</ThemedText>
+                    <ThemedText type="smallBold" numberOfLines={1} ellipsizeMode="tail" style={styles.sectorName}>{sector.name}</ThemedText>
                     <ThemedText style={styles.sectorSize}>{sector.size}</ThemedText>
                   </View>
                   <View style={[styles.statusBadge, isRestricted ? styles.statusRestricted : isReady ? styles.statusReady : styles.statusFollow]}>
-                    <ThemedText style={[styles.statusText, isRestricted ? styles.statusRestrictedText : isReady ? styles.statusReadyText : styles.statusFollowText]}>
+                    <ThemedText numberOfLines={1} style={[styles.statusText, isRestricted ? styles.statusRestrictedText : isReady ? styles.statusReadyText : styles.statusFollowText]}>
                       {sector.status}
                     </ThemedText>
                   </View>
@@ -220,58 +220,87 @@ export default function FieldOfficerTeaLandDetailsScreen() {
             )}
           </ScrollView>
         </View>
+        {isFarmer && (
+          <View style={styles.bottomNav}>
+            <FarmerNavItem icon="home-outline" label="Home" onPress={() => router.replace('/farmer-dashboard')} />
+            <FarmerNavItem icon="map" label="My Lands" active onPress={() => router.replace('/farmer-my-tea-lands')} />
+            <FarmerNavItem icon="flask-outline" label="Agrochemicals" onPress={() => router.push('/farmer-agrochemicals')} />
+            <FarmerNavItem icon="bell-outline" label="Notifications" onPress={() => router.push('/farmer-notification')} />
+            <FarmerNavItem icon="account-outline" label="Profile" onPress={() => router.push('/farmer-profile')} />
+          </View>
+        )}
       </SafeAreaView>
     </ImageBackground>
+  );
+}
+
+function FarmerNavItem({ icon, label, active, onPress }: {
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={styles.navItem}>
+      <MaterialCommunityIcons name={icon} size={22} color={active ? '#168B3E' : '#58776A'} />
+      <ThemedText type="small" style={[styles.navLabel, active && styles.navLabelActive]}>{label}</ThemedText>
+      {active && <View style={styles.navIndicator} />}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(255,255,255,0.42)' },
-  safeArea: { flex: 1, paddingHorizontal: 7 },
+  safeArea: { flex: 1 },
   page: { flex: 1 },
-  scrollContent: { paddingBottom: 12 },
-  header: { minHeight: 55, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, backgroundColor: 'rgba(250,255,251,0.76)' },
-  headerButton: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  headerCopy: { flex: 1, alignItems: 'center' },
-  headerTitle: { color: '#17283D', fontSize: 12, lineHeight: 16, textAlign: 'center' },
-  headerSubtitle: { color: '#82928D', fontSize: 8, lineHeight: 11 },
-  landMap: { height: 190, marginHorizontal: 12, marginTop: 9, borderRadius: 11, backgroundColor: '#252F40', overflow: 'hidden' },
+  scrollContent: { flexGrow: 1, paddingBottom: 14 },
+  header: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, backgroundColor: 'rgba(250,255,251,0.84)' },
+  headerButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  headerCopy: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 4 },
+  headerTitle: { color: '#17283D', fontSize: 17, lineHeight: 22, textAlign: 'center', flexShrink: 1 },
+  headerSubtitle: { color: '#64776F', fontSize: 11, lineHeight: 15, marginTop: 2 },
+  landMap: { height: 220, marginHorizontal: 14, marginTop: 12, borderRadius: 13, backgroundColor: '#252F40', overflow: 'hidden' },
   mapSector: { position: 'absolute', borderWidth: 2, borderColor: '#FFFFFF' },
-  mapSectorTop: { left: '37%', top: 10, width: '48%', height: 67, backgroundColor: '#3978D8', transform: [{ rotate: '-3deg' }, { skewY: '8deg' }] },
-  mapSectorLeft: { left: '2%', top: 83, width: '49%', height: 90, backgroundColor: '#E69B0D', transform: [{ rotate: '-7deg' }, { skewY: '-7deg' }] },
-  mapSectorRight: { left: '37%', top: 81, width: '57%', height: 93, backgroundColor: '#12B483', transform: [{ rotate: '-8deg' }, { skewY: '7deg' }] },
-  mapButton: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderRadius: 5, paddingHorizontal: 5, minWidth: 56, minHeight: 22 },
+  mapSectorTop: { left: '37%', top: 10, width: '48%', height: 76, backgroundColor: '#3978D8', transform: [{ rotate: '-3deg' }, { skewY: '8deg' }] },
+  mapSectorLeft: { left: '2%', top: 96, width: '49%', height: 104, backgroundColor: '#E69B0D', transform: [{ rotate: '-7deg' }, { skewY: '-7deg' }] },
+  mapSectorRight: { left: '37%', top: 94, width: '57%', height: 106, backgroundColor: '#12B483', transform: [{ rotate: '-8deg' }, { skewY: '7deg' }] },
+  mapButton: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderRadius: 6, paddingHorizontal: 7, minWidth: 64, minHeight: 28 },
   mapButtonSelected: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.62)' },
-  mapButtonOne: { right: '22%', top: 112 },
-  mapButtonTwo: { left: '13%', top: 105 },
-  mapButtonThree: { left: '56%', top: 23 },
-  mapLabel: { color: '#FFFFFF', fontSize: 8, lineHeight: 11 },
-  mapCompass: { position: 'absolute', right: 8, bottom: 7, width: 25, height: 25, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  detailsCard: { marginHorizontal: 12, marginTop: 11, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 10, paddingVertical: 5 },
-  detailRow: { minHeight: 27, flexDirection: 'row', alignItems: 'center', gap: 7 },
-  detailLabel: { color: '#879890', fontSize: 8, lineHeight: 11, flex: 1 },
-  detailValue: { color: '#26384D', fontSize: 9, lineHeight: 12 },
-  sectorHeading: { height: 37, marginHorizontal: 14, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingBottom: 6 },
-  sectorHeadingText: { color: '#8A9A94', fontSize: 8, lineHeight: 11 },
-  sectorCount: { color: '#16834B', fontSize: 8, lineHeight: 11 },
-  addSectorButton: { minHeight: 25, borderRadius: 13, backgroundColor: '#12552F', paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  addSectorText: { color: '#FFF', fontSize: 8 },
-  loadError: { marginHorizontal: 14, marginTop: 8, color: '#B42318', fontSize: 9 },
-  emptySectors: { marginHorizontal: 14, paddingVertical: 12, color: '#527565', fontSize: 9, textAlign: 'center' },
-  sectorCard: { minHeight: 58, marginHorizontal: 12, marginBottom: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.97)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderWidth: 1, borderColor: 'transparent' },
+  mapButtonOne: { right: '22%', top: 137 },
+  mapButtonTwo: { left: '13%', top: 130 },
+  mapButtonThree: { left: '56%', top: 27 },
+  mapLabel: { color: '#FFFFFF', fontSize: 11, lineHeight: 15 },
+  mapCompass: { position: 'absolute', right: 9, bottom: 9, width: 31, height: 31, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  detailsCard: { marginHorizontal: 14, marginTop: 13, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 12, paddingVertical: 8 },
+  detailRow: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  detailLabel: { color: '#64776F', fontSize: 12, lineHeight: 17, flex: 1 },
+  detailValue: { color: '#26384D', fontSize: 13, lineHeight: 18, maxWidth: '48%', textAlign: 'right' },
+  sectorHeading: { minHeight: 48, marginHorizontal: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingBottom: 8 },
+  sectorHeadingText: { color: '#65776F', fontSize: 11, lineHeight: 15 },
+  sectorCount: { color: '#16834B', fontSize: 11, lineHeight: 15 },
+  addSectorButton: { minHeight: 36, borderRadius: 18, backgroundColor: '#12552F', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  addSectorText: { color: '#FFF', fontSize: 11 },
+  loadError: { marginHorizontal: 16, marginTop: 8, color: '#B42318', fontSize: 12 },
+  emptySectors: { marginHorizontal: 16, paddingVertical: 14, color: '#527565', fontSize: 12, textAlign: 'center' },
+  sectorCard: { minHeight: 74, marginHorizontal: 14, marginBottom: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.97)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: 'transparent' },
   sectorCardSelected: { borderColor: '#B8DFC4' },
-  sectorIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
-  sectorCopy: { flex: 1 },
-  sectorName: { color: '#26384D', fontSize: 8, lineHeight: 11 },
-  sectorSize: { color: '#87968F', fontSize: 7, lineHeight: 10, marginTop: 2 },
-  statusBadge: { borderRadius: 9, paddingHorizontal: 6, paddingVertical: 4, marginRight: 3 },
+  sectorIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  sectorCopy: { flex: 1, minWidth: 0 },
+  sectorName: { color: '#26384D', fontSize: 13, lineHeight: 18 },
+  sectorSize: { color: '#64776F', fontSize: 11, lineHeight: 15, marginTop: 3 },
+  statusBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, marginRight: 4 },
   statusReady: { backgroundColor: '#DFF5E9' },
   statusRestricted: { backgroundColor: '#FCE6EA' },
   statusFollow: { backgroundColor: '#E8EDF2' },
-  statusText: { fontSize: 6, lineHeight: 9 },
+  statusText: { fontSize: 9, lineHeight: 12 },
   statusReadyText: { color: '#18824A' },
   statusRestrictedText: { color: '#D83C60' },
   statusFollowText: { color: '#465A70' },
+  bottomNav: { height: 62, borderTopWidth: 1, borderTopColor: '#D9E9DC', backgroundColor: 'rgba(255,255,255,0.98)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  navItem: { alignItems: 'center', justifyContent: 'center', minWidth: 58, height: 60 },
+  navLabel: { color: '#648074', fontSize: 9, lineHeight: 12, marginTop: 2 },
+  navLabelActive: { color: '#168B3E', fontWeight: '700' },
+  navIndicator: { width: 20, height: 2, borderRadius: 1, backgroundColor: '#168B3E', marginTop: 3 },
   pressed: { opacity: 0.82 },
 });
