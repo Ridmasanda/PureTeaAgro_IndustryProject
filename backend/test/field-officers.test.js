@@ -24,6 +24,9 @@ const profile = {
 
 let lastUpdate;
 const users = {
+  async findById(id) {
+    return id === profile._id ? profile : null;
+  },
   async findFieldOfficerById(id) {
     return id === profile._id ? profile : null;
   },

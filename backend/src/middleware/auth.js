@@ -1,11 +1,16 @@
 const jwt = require('jsonwebtoken');
 
-function authenticate(req, res, next) {
-  const authorization = req.get('Authorization');
-  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : null;
+const User = require('../models/User');
 
-  if (!token) {
-    return res.status(401).json({ success: false, message: 'Authentication is required.' });
+async function authenticate(req, res, next) {
+  const authorization = req.get('authorization');
+  const [scheme, token] = authorization ? authorization.split(' ') : [];
+
+  if (scheme !== 'Bearer' || !token) {
+    return res.status(401).json({
+      success: false,
+      message: 'Authentication is required.',
+    });
   }
 
   const jwtSecret = process.env.JWT_SECRET;
@@ -15,14 +20,51 @@ function authenticate(req, res, next) {
 
   try {
     const payload = jwt.verify(token, jwtSecret);
-    if (!payload || typeof payload !== 'object' || typeof payload.userId !== 'string' || typeof payload.role !== 'string') {
-      return res.status(401).json({ success: false, message: 'Invalid authentication token.' });
+    if (
+      typeof payload !== 'object' ||
+      typeof payload.userId !== 'string' ||
+      typeof payload.role !== 'string'
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid authentication token.',
+      });
     }
 
-    req.auth = { userId: payload.userId, role: payload.role };
+    const user = await User.findById(payload.userId);
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'The account for this token no longer exists.',
+      });
+    }
+
+    if (user.status === 'suspended' || user.status === 'rejected') {
+      return res.status(403).json({
+        success: false,
+        message: `This account is ${user.status}.`,
+      });
+    }
+
+    if (user.role !== payload.role) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account permissions have changed. Please sign in again.',
+      });
+    }
+
+    req.user = user;
+    req.auth = { userId: payload.userId, role: user.role };
     return next();
-  } catch {
-    return res.status(401).json({ success: false, message: 'Invalid or expired authentication token.' });
+  } catch (error) {
+    if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid or expired authentication token.',
+      });
+    }
+
+    return next(error);
   }
 }
 
@@ -35,4 +77,6 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { authenticate, requireRole };
+module.exports = authenticate;
+module.exports.authenticate = authenticate;
+module.exports.requireRole = requireRole;

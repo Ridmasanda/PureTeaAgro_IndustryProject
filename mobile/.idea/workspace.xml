@@ -5,8 +5,23 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="59c811a3-d3e2-42d9-99cc-969d9aafaadf" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/src/app/login.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/login.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/app/register.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/register.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/src/db/schema.sql" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/db/schema.sql" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/src/models/CollectorFarmerAssignment.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/models/CollectorFarmerAssignment.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/src/routes/collectors.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/routes/collectors.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/src/server.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/server.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/test/collectors.test.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/test/collectors.test.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/collector-collection-history.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-collection-history.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/collector-farmers.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-farmers.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/collector-home.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-home.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/collector-new-collection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-new-collection.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/collector-profile.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-profile.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/services/auth-api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/auth-api.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/services/collector-api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/collector-api.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -28,23 +43,23 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.cidr.known.project.marker": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.readMode.enableVisualFormatting": "true",
-    "cf.first.check.clang-format": "false",
-    "cidr.known.project.marker": "true",
-    "dart.analysis.tool.window.visible": "false",
-    "git-widget-placeholder": "senuri",
-    "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "C:/ucsc/PureTeaAgro_IndustryProject/mobile",
-    "settings.editor.selected.configurable": "AndroidSdkUpdater",
-    "show.migrate.to.gradle.popup": "false"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.cidr.known.project.marker&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.readMode.enableVisualFormatting&quot;: &quot;true&quot;,
+    &quot;cf.first.check.clang-format&quot;: &quot;false&quot;,
+    &quot;cidr.known.project.marker&quot;: &quot;true&quot;,
+    &quot;dart.analysis.tool.window.visible&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;senuri&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/ucsc/PureTeaAgro_IndustryProject/mobile&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;AndroidSdkUpdater&quot;,
+    &quot;show.migrate.to.gradle.popup&quot;: &quot;false&quot;
   }
-}]]></component>
+}</component>
   <component name="TaskManager">
     <task active="true" id="Default" summary="Default task">
       <changelist id="59c811a3-d3e2-42d9-99cc-969d9aafaadf" name="Changes" comment="" />

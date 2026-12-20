@@ -1,10 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   Image,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,14 +11,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { CollectorDashboardShell } from '@/app/collector-dashboard-shell';
+import { getAssignedFarmers, getStoredUser, type AssignedFarmer } from '@/services/auth-api';
+import { getAssignedFarmerTeaLands } from '@/services/collector-api';
+import { createGreenLeafCollection } from '@/services/green-leaf-collection-api';
+import type { TeaLand } from '@/services/tea-land-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
-type Farmer = { name: string; id: string };
-type TeaLand = { name: string; id: string };
+type Farmer = AssignedFarmer;
 type CollectionDetails = {
   date: string;
   time: string;
@@ -32,22 +33,6 @@ type CollectionDetails = {
   remarks: string;
 };
 
-const farmers: Farmer[] = [
-  { name: 'Nimal Perera', id: 'FRM-0021' },
-  { name: 'Kamala Silva', id: 'FRM-0045' },
-  { name: 'Sampath Wickramasinghe', id: 'FRM-0078' },
-  { name: 'Sunil Fernando', id: 'FRM-0092' },
-  { name: 'Ranjith Silva', id: 'FRM-0101' },
-];
-
-const teaLands: TeaLand[] = [
-  { name: 'Land 01 - Thalatu Oya', id: 'LA-001' },
-  { name: 'Land 02 - Kandy', id: 'LA-002' },
-  { name: 'Land 03 - Galaha', id: 'LA-003' },
-];
-
-const qualityOptions = ['Good', 'Average', 'Poor'] as const;
-type LeafQuality = (typeof qualityOptions)[number];
 type WorkflowPage = 'steps' | 'success' | 'summary';
 
 function currentDate() {
@@ -111,48 +96,144 @@ function InfoRow({
   icon,
   label,
   value,
+  variant = 'default',
 }: {
   icon: IconName;
   label: string;
   value: string;
+  variant?: 'default' | 'review';
 }) {
   return (
-    <View style={styles.infoRow}>
-      <View style={styles.infoIcon}>
+    <View style={[styles.infoRow, variant === 'review' && styles.reviewInfoRow]}>
+      <View style={[styles.infoIcon, variant === 'review' && styles.reviewInfoIcon]}>
         <MaterialCommunityIcons name={icon} size={16} color="#2D7A43" />
       </View>
       <View style={styles.infoText}>
-        <ThemedText type="small" style={styles.infoLabel}>{label}</ThemedText>
-        <ThemedText type="smallBold" style={styles.infoValue}>{value}</ThemedText>
+        <ThemedText type="small" style={[styles.infoLabel, variant === 'review' && styles.reviewInfoLabel]}>{label}</ThemedText>
+        <ThemedText type="smallBold" style={[styles.infoValue, variant === 'review' && styles.reviewInfoValue]}>{value}</ThemedText>
       </View>
     </View>
   );
 }
 
 export default function CollectorNewCollectionScreen() {
+  const { farmerId: requestedFarmerId } = useLocalSearchParams<{ farmerId?: string }>();
   const [step, setStep] = useState(1);
   const [page, setPage] = useState<WorkflowPage>('steps');
+  const [farmers, setFarmers] = useState<Farmer[]>([]);
+  const [isLoadingFarmers, setIsLoadingFarmers] = useState(true);
+  const [farmerLoadError, setFarmerLoadError] = useState('');
   const [farmerSearch, setFarmerSearch] = useState('');
-  const [selectedFarmer, setSelectedFarmer] = useState(farmers[0].id);
-  const [selectedLand, setSelectedLand] = useState(teaLands[0].id);
-  const [quality, setQuality] = useState<LeafQuality>('Good');
-  const [factoryOptionsVisible, setFactoryOptionsVisible] = useState(false);
+  const [selectedFarmer, setSelectedFarmer] = useState('');
+  const [teaLands, setTeaLands] = useState<TeaLand[]>([]);
+  const [selectedLand, setSelectedLand] = useState('');
+  const [loadedFarmerId, setLoadedFarmerId] = useState('');
+  const [landLoadError, setLandLoadError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [collectionId, setCollectionId] = useState('');
+  const quality = 'Good';
   const [error, setError] = useState('');
   const [details, setDetails] = useState<CollectionDetails>({
     date: currentDate(),
     time: currentTime(),
-    weight: '420',
-    vehicle: 'CP - 1234',
-    collectorId: 'COL-003',
-    factory: 'Thalawakale Factory',
+    weight: '',
+    vehicle: '',
+    collectorId: '',
+    factory: '',
     moisture: '68',
     remarks: '',
   });
 
-  const farmer = farmers.find((item) => item.id === selectedFarmer) ?? farmers[0];
-  const land = teaLands.find((item) => item.id === selectedLand) ?? teaLands[0];
-  const collectionId = `CL-${currentDate().replaceAll('-', '')}-001`;
+  useEffect(() => {
+    let isMounted = true;
 
+    getStoredUser()
+      .then((user) => {
+        if (!isMounted) return;
+        if (!user) {
+          setError('Unable to load collector ID. Please log in again.');
+          return;
+        }
+        setDetails((previous) => ({
+          ...previous,
+          collectorId: user?.collectorId ?? user?.employeeId ?? 'Not available',
+        }));
+      })
+      .catch(() => {
+        if (isMounted) {
+          setError('Unable to load collector ID. Please log in again.');
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    getAssignedFarmers()
+      .then((assignedFarmers) => {
+        if (!isMounted) return;
+        setFarmers(assignedFarmers);
+        const requestedFarmer = assignedFarmers.find(
+          (farmer) => farmer.farmerId === requestedFarmerId,
+        );
+        setSelectedFarmer(requestedFarmer?.farmerId ?? assignedFarmers[0]?.farmerId ?? '');
+      })
+      .catch((loadError: unknown) => {
+        if (isMounted) {
+          setFarmerLoadError(
+            loadError instanceof Error ? loadError.message : 'Unable to load your assigned farmers.',
+          );
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoadingFarmers(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [requestedFarmerId]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    if (!selectedFarmer) {
+      return;
+    }
+
+    getAssignedFarmerTeaLands(selectedFarmer)
+      .then((assignedLands) => {
+        if (!isMounted) return;
+        setTeaLands(assignedLands);
+        setSelectedLand(assignedLands[0]?.id ?? '');
+        setLandLoadError('');
+        setLoadedFarmerId(selectedFarmer);
+      })
+      .catch((loadError: unknown) => {
+        if (!isMounted) return;
+        setTeaLands([]);
+        setSelectedLand('');
+        setLandLoadError(
+          loadError instanceof Error ? loadError.message : 'Unable to load this farmer’s tea lands.',
+        );
+        setLoadedFarmerId(selectedFarmer);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedFarmer]);
+
+  const farmer = farmers.find((item) => item.farmerId === selectedFarmer);
+  const land = loadedFarmerId === selectedFarmer
+    ? teaLands.find((item) => item.id === selectedLand)
+    : undefined;
+  const isLoadingLands = selectedFarmer !== '' && loadedFarmerId !== selectedFarmer;
+  const currentLandError = loadedFarmerId === selectedFarmer ? landLoadError : '';
   function updateDetails(field: keyof CollectionDetails, value: string) {
     setDetails((previous) => ({ ...previous, [field]: value }));
     setError('');
@@ -176,10 +257,22 @@ export default function CollectorNewCollectionScreen() {
     router.back();
   }
 
-  function goNext() {
+  async function goNext() {
     setError('');
+    if (step === 1 && !selectedFarmer) {
+      setError('Select an assigned farmer before continuing.');
+      return;
+    }
+    if (step === 2 && !selectedLand) {
+      setError('Select an associated tea land before continuing.');
+      return;
+    }
     if (step === 3 && (!details.weight.trim() || !Number.isFinite(Number(details.weight)) || Number(details.weight) <= 0)) {
       setError('Enter a valid green leaf weight.');
+      return;
+    }
+    if (step === 3 && (!details.vehicle.trim() || !details.factory.trim())) {
+      setError('Enter a vehicle number and factory destination.');
       return;
     }
     if (step === 4 && (
@@ -195,29 +288,69 @@ export default function CollectorNewCollectionScreen() {
       setStep((current) => current + 1);
       return;
     }
-    setPage('success');
+    if (!farmer || !land) {
+      setError('Select a farmer and tea land before submitting.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const saved = await createGreenLeafCollection({
+        farmerId: farmer.farmerId,
+        teaLandId: land.id,
+        collectionDate: details.date,
+        collectionTime: details.time,
+        weight: Number(details.weight),
+        vehicleNumber: details.vehicle,
+        factoryDestination: details.factory,
+        qualityDetails: {
+          leafQuality: quality,
+          moisture: Number(details.moisture),
+          remarks: details.remarks.trim() || null,
+        },
+      });
+      setCollectionId(`COL-${saved.id.slice(0, 8).toUpperCase()}`);
+      setPage('success');
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : 'Could not save this collection. Please try again.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function updateField(
     label: string,
     key: keyof CollectionDetails,
-    options: { keyboardType?: 'default' | 'decimal-pad'; icon?: IconName } = {},
+    options: {
+      keyboardType?: 'default' | 'decimal-pad';
+      icon?: IconName;
+      readOnly?: boolean;
+      placeholder?: string;
+    } = {},
   ) {
     return (
       <View style={styles.fieldGroup}>
-        <ThemedText type="smallBold" style={styles.fieldLabel}>
-          {options.icon && <MaterialCommunityIcons name={options.icon} size={14} color="#34754A" />} {label}
-        </ThemedText>
-        <TextInput
-          accessibilityLabel={label}
-          value={details[key]}
-          onChangeText={(value) => updateDetails(key, value)}
-          style={styles.textInput}
-          placeholder={label}
-          placeholderTextColor="#87958A"
-          keyboardType={options.keyboardType ?? 'default'}
-          autoCapitalize="none"
-        />
+        <View style={styles.fieldIcon}>
+          {options.icon && <MaterialCommunityIcons name={options.icon} size={24} color="#168B3E" />}
+        </View>
+        <View style={styles.fieldContent}>
+          <ThemedText type="smallBold" style={styles.fieldLabel}>{label}</ThemedText>
+          <TextInput
+            accessibilityLabel={label}
+            value={details[key]}
+            onChangeText={(value) => updateDetails(key, value)}
+            style={[styles.textInput, options.readOnly && styles.readOnlyInput]}
+            placeholder={options.placeholder ?? label}
+            placeholderTextColor="#87958A"
+            keyboardType={options.keyboardType ?? 'default'}
+            autoCapitalize="none"
+            editable={!options.readOnly}
+          />
+        </View>
       </View>
     );
   }
@@ -225,12 +358,35 @@ export default function CollectorNewCollectionScreen() {
   function renderStep() {
     if (step === 1) {
       const matchingFarmers = farmers.filter((item) =>
-        `${item.name} ${item.id}`.toLowerCase().includes(farmerSearch.trim().toLowerCase()),
-      );
+        `${item.name} ${item.farmerId}`.toLowerCase().includes(farmerSearch.trim().toLowerCase()),
+      ).filter((item) => item.farmerId !== selectedFarmer);
+      const selectedFarmerData = farmers.find((item) => item.farmerId === selectedFarmer);
 
       return (
         <View style={styles.stepBody}>
-          <ThemedText type="smallBold" style={styles.stepTitle}>Select Farmer</ThemedText>
+          {selectedFarmerData && (
+            <View style={styles.selectedFarmerCard}>
+              <View style={styles.selectedFarmerAvatar}>
+                <MaterialCommunityIcons name="account-tie-hat" size={55} color="#2D7A43" />
+              </View>
+              <View style={styles.personText}>
+                <ThemedText type="smallBold" style={styles.selectedFarmerName}>
+                  {selectedFarmerData.name}
+                </ThemedText>
+                <ThemedText type="small" style={styles.selectedFarmerId}>
+                  {selectedFarmerData.farmerId}
+                </ThemedText>
+                <View style={styles.locationRow}>
+                  <MaterialCommunityIcons name="map-marker" size={17} color="#267541" />
+                  <ThemedText type="small" style={styles.locationText}>
+                    {selectedFarmerData.district || 'District not set'}
+                  </ThemedText>
+                </View>
+              </View>
+              <MaterialCommunityIcons name="check-circle" size={27} color="#238144" />
+            </View>
+          )}
+
           <SectionCard style={styles.searchCard}>
             <MaterialCommunityIcons name="magnify" size={19} color="#779181" />
             <TextInput
@@ -242,27 +398,40 @@ export default function CollectorNewCollectionScreen() {
               value={farmerSearch}
             />
           </SectionCard>
+          <ThemedText type="smallBold" style={styles.availableTitle}>Available Farmers</ThemedText>
+          {isLoadingFarmers ? (
+            <ThemedText type="small" style={styles.emptySearch}>Loading assigned farmers...</ThemedText>
+          ) : farmerLoadError ? (
+            <ThemedText accessibilityRole="alert" type="small" style={styles.emptySearch}>
+              {farmerLoadError}
+            </ThemedText>
+          ) : (
           <View style={styles.list}>
             {matchingFarmers.map((item) => {
-              const selected = selectedFarmer === item.id;
-              const index = farmers.indexOf(item);
+              const selected = selectedFarmer === item.farmerId;
               return (
                 <Pressable
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
                   key={item.id}
-                  onPress={() => setSelectedFarmer(item.id)}
+                  onPress={() => setSelectedFarmer(item.farmerId)}
                   style={({ pressed }) => [styles.farmerCard, selected && styles.selectedCard, pressed && styles.pressed]}>
                   <View style={styles.personAvatar}>
                     <MaterialCommunityIcons
-                      name={index % 2 === 0 ? 'account-tie-hat-outline' : 'account-outline'}
-                      size={25}
+                      name="account-tie-hat"
+                      size={43}
                       color="#2D7A43"
                     />
                   </View>
                   <View style={styles.personText}>
                     <ThemedText type="smallBold" style={styles.personName}>{item.name}</ThemedText>
-                    <ThemedText type="small" style={styles.personId}>{item.id}</ThemedText>
+                    <ThemedText type="small" style={styles.personId}>{item.farmerId}</ThemedText>
+                    <View style={styles.locationRow}>
+                      <MaterialCommunityIcons name="map-marker" size={15} color="#267541" />
+                      <ThemedText type="small" style={styles.locationText}>
+                        {item.district || 'District not set'}
+                      </ThemedText>
+                    </View>
                   </View>
                   <MaterialCommunityIcons
                     name={selected ? 'check-circle' : 'chevron-right'}
@@ -274,10 +443,11 @@ export default function CollectorNewCollectionScreen() {
             })}
             {matchingFarmers.length === 0 && (
               <ThemedText type="small" style={styles.emptySearch}>
-                No farmers match that search.
+                {farmers.length === 0 ? 'No farmers are assigned to your account.' : 'No farmers match that search.'}
               </ThemedText>
             )}
           </View>
+          )}
         </View>
       );
     }
@@ -291,13 +461,23 @@ export default function CollectorNewCollectionScreen() {
               <MaterialCommunityIcons name="account-tie-hat-outline" size={25} color="#2D7A43" />
             </View>
             <View style={styles.personText}>
-              <ThemedText type="smallBold" style={styles.personName}>{farmer.name}</ThemedText>
-              <ThemedText type="small" style={styles.personId}>{farmer.id}</ThemedText>
+              <ThemedText type="smallBold" style={styles.personName}>{farmer?.name}</ThemedText>
+              <ThemedText type="small" style={styles.personId}>{farmer?.farmerId}</ThemedText>
             </View>
           </SectionCard>
           <ThemedText type="smallBold" style={styles.subsectionTitle}>Associated Lands</ThemedText>
+          {isLoadingLands && (
+            <View style={styles.landState}>
+              <ThemedText type="small" style={styles.landStateText}>Loading associated lands...</ThemedText>
+            </View>
+          )}
+          {!isLoadingLands && currentLandError !== '' && (
+            <View style={styles.landState}>
+              <ThemedText type="small" style={styles.landStateText}>{currentLandError}</ThemedText>
+            </View>
+          )}
           <View style={styles.list}>
-            {teaLands.map((item) => {
+            {!isLoadingLands && currentLandError === '' && teaLands.map((item) => {
               const selected = selectedLand === item.id;
               return (
                 <Pressable
@@ -310,7 +490,7 @@ export default function CollectorNewCollectionScreen() {
                     <MaterialCommunityIcons name="leaf" size={20} color="#4C9B48" />
                   </View>
                   <View style={styles.personText}>
-                    <ThemedText type="smallBold" style={styles.personName}>{item.name}</ThemedText>
+                    <ThemedText type="smallBold" style={styles.personName}>{item.landName}</ThemedText>
                     <ThemedText type="small" style={styles.personId}>{item.id}</ThemedText>
                   </View>
                   <MaterialCommunityIcons
@@ -321,14 +501,23 @@ export default function CollectorNewCollectionScreen() {
                 </Pressable>
               );
             })}
+            {!isLoadingLands && currentLandError === '' && teaLands.length === 0 && (
+              <View style={styles.landState}>
+                <ThemedText type="small" style={styles.landStateText}>
+                  This farmer has no registered tea lands.
+                </ThemedText>
+              </View>
+            )}
           </View>
-          <SectionCard style={styles.selectedLand}>
-            <MaterialCommunityIcons name="map-marker-check-outline" size={20} color="#317B43" />
-            <View style={styles.selectedLandText}>
-              <ThemedText type="smallBold" style={styles.personName}>Selected Land</ThemedText>
-              <ThemedText type="small" style={styles.personId}>{land.id} · {land.name.replace('Land 01 - ', '').replace('Land 02 - ', '').replace('Land 03 - ', '')}</ThemedText>
-            </View>
-          </SectionCard>
+          {land && (
+            <SectionCard style={styles.selectedLand}>
+              <MaterialCommunityIcons name="map-marker-check-outline" size={20} color="#317B43" />
+              <View style={styles.selectedLandText}>
+                <ThemedText type="smallBold" style={styles.personName}>Selected Land</ThemedText>
+                <ThemedText type="small" style={styles.personId}>{land.id} · {land.landName}</ThemedText>
+              </View>
+            </SectionCard>
+          )}
         </View>
       );
     }
@@ -336,43 +525,36 @@ export default function CollectorNewCollectionScreen() {
     if (step === 3) {
       return (
         <View style={styles.stepBody}>
-          <ThemedText type="smallBold" style={styles.stepTitle}>Collection Details</ThemedText>
-          <SectionCard>
-            {updateField('Collection Date', 'date', { icon: 'calendar-month-outline' })}
-            {updateField('Collection Time', 'time', { icon: 'clock-outline' })}
-            {updateField('Green Leaf Weight (kg)', 'weight', { keyboardType: 'decimal-pad', icon: 'leaf' })}
-            {updateField('Vehicle Number', 'vehicle', { icon: 'truck-outline' })}
-            {updateField('Collector ID', 'collectorId', { icon: 'badge-account-outline' })}
-            <View style={styles.fieldGroup}>
-              <ThemedText type="smallBold" style={styles.fieldLabel}>
-                <MaterialCommunityIcons name="factory" size={14} color="#34754A" /> Factory Destination
-              </ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setFactoryOptionsVisible((visible) => !visible)}
-                style={styles.selectInput}>
-                <ThemedText type="small" style={styles.selectText}>{details.factory}</ThemedText>
-                <MaterialCommunityIcons name="chevron-down" size={19} color="#34754A" />
-              </Pressable>
-              {factoryOptionsVisible && (
-                <View style={styles.optionsList}>
-                  {['Thalawakale Factory', 'Kandy Factory', 'Nuwara Eliya Factory'].map((factoryName) => (
-                    <Pressable
-                      key={factoryName}
-                      onPress={() => {
-                        updateDetails('factory', factoryName);
-                        setFactoryOptionsVisible(false);
-                      }}
-                      style={styles.optionRow}>
-                      <ThemedText type="small" style={styles.optionText}>{factoryName}</ThemedText>
-                      {details.factory === factoryName && (
-                        <MaterialCommunityIcons name="check" size={17} color="#287B40" />
-                      )}
-                    </Pressable>
-                  ))}
-                </View>
-              )}
+          <View style={styles.collectionFarmerCard}>
+            <View style={styles.collectionFarmerImage}>
+              <MaterialCommunityIcons name="account-tie-hat" size={42} color="#2D7A43" />
             </View>
+            <View style={styles.collectionFarmerText}>
+              <ThemedText type="smallBold" style={styles.collectionFarmerName}>
+                {farmer?.name ?? 'Selected Farmer'}
+              </ThemedText>
+              <ThemedText type="small" style={styles.collectionFarmerMeta}>
+                {farmer?.farmerId ?? '—'} · Land: {land?.id ?? '—'}
+              </ThemedText>
+            </View>
+          </View>
+          <SectionCard style={styles.detailsCard}>
+            {updateField('Collection Date', 'date', { icon: 'calendar-month-outline', readOnly: true })}
+            {updateField('Collection Time', 'time', { icon: 'clock-outline', readOnly: true })}
+            {updateField('Green Leaf Weight (kg)', 'weight', {
+              keyboardType: 'decimal-pad',
+              icon: 'leaf',
+              placeholder: 'Green Leaf Weight (kg)',
+            })}
+            {updateField('Vehicle Number', 'vehicle', {
+              icon: 'truck-outline',
+              placeholder: 'Vehicle Number',
+            })}
+            {updateField('Collector ID', 'collectorId', { icon: 'badge-account-outline', readOnly: true })}
+            {updateField('Factory Destination', 'factory', {
+              icon: 'factory',
+              placeholder: 'Factory Destination',
+            })}
           </SectionCard>
         </View>
       );
@@ -382,40 +564,20 @@ export default function CollectorNewCollectionScreen() {
       return (
         <View style={styles.stepBody}>
           <ThemedText type="smallBold" style={styles.stepTitle}>Quality Details</ThemedText>
-          <SectionCard>
-            <ThemedText type="smallBold" style={styles.fieldLabel}>Leaf Quality</ThemedText>
-            <View style={styles.qualityOptions}>
-              {qualityOptions.map((option) => {
-                const selected = quality === option;
-                return (
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected }}
-                    key={option}
-                    onPress={() => setQuality(option)}
-                    style={[styles.qualityChip, selected && styles.qualityChipSelected]}>
-                    <ThemedText type="smallBold" style={[styles.qualityText, selected && styles.qualityTextSelected]}>
-                      {option}
-                    </ThemedText>
-                    {selected && <MaterialCommunityIcons name="check" size={15} color="#FFFFFF" />}
-                  </Pressable>
-                );
-              })}
-            </View>
-            {updateField('Moisture (%)', 'moisture', { keyboardType: 'decimal-pad', icon: 'water-percent' })}
-            <View style={styles.fieldGroup}>
-              <ThemedText type="smallBold" style={styles.fieldLabel}>Remarks (Optional)</ThemedText>
-              <TextInput
-                accessibilityLabel="Remarks (Optional)"
-                value={details.remarks}
-                onChangeText={(value) => updateDetails('remarks', value)}
-                placeholder="Fresh leaves, good quality..."
-                placeholderTextColor="#87958A"
-                style={[styles.textInput, styles.remarksInput]}
-                multiline
-                textAlignVertical="top"
-              />
-            </View>
+          <SectionCard style={styles.remarksCard}>
+            <ThemedText type="smallBold" style={styles.fieldLabel}>Remarks (Optional)</ThemedText>
+            <TextInput
+              accessibilityLabel="Remarks (Optional)"
+              value={details.remarks}
+              onChangeText={(value) => updateDetails('remarks', value)}
+              placeholder="Fresh leaves, good quality..."
+              placeholderTextColor="#87958A"
+              style={[styles.textInput, styles.remarksInput]}
+              multiline
+              textAlignVertical="top"
+            />
+          </SectionCard>
+          <SectionCard style={styles.photoCard}>
             <View style={styles.photoPlaceholder}>
               <MaterialCommunityIcons name="camera-plus-outline" size={25} color="#448650" />
               <ThemedText type="smallBold" style={styles.photoText}>Add leaf quality photo</ThemedText>
@@ -428,21 +590,19 @@ export default function CollectorNewCollectionScreen() {
 
     return (
       <View style={styles.stepBody}>
-        <ThemedText type="smallBold" style={styles.stepTitle}>Review &amp; Submit</ThemedText>
+        <ThemedText type="smallBold" style={[styles.stepTitle, styles.reviewTitle]}>Review &amp; Submit</ThemedText>
         <ThemedText type="small" style={styles.reviewHint}>Confirm your details before recording.</ThemedText>
         <SectionCard style={styles.reviewCard}>
-          <InfoRow icon="account-outline" label="Farmer" value={`${farmer.name} (${farmer.id})`} />
-          <InfoRow icon="leaf" label="Land" value={`${land.id} · ${land.name}`} />
+          <InfoRow variant="review" icon="account-outline" label="Farmer" value={`${farmer?.name ?? ''} (${farmer?.farmerId ?? ''})`} />
+          <InfoRow variant="review" icon="leaf" label="Land" value={`${land?.id ?? ''} · ${land?.landName ?? ''}`} />
           <View style={styles.reviewDivider} />
-          <InfoRow icon="calendar-clock-outline" label="Collection Details" value={`${details.date}  ·  ${details.time}`} />
-          <InfoRow icon="weight-kilogram" label="Green Leaf Weight" value={`${details.weight} kg`} />
-          <InfoRow icon="truck-outline" label="Vehicle" value={details.vehicle} />
-          <InfoRow icon="badge-account-outline" label="Collector ID" value={details.collectorId} />
-          <InfoRow icon="factory" label="Factory Destination" value={details.factory} />
+          <InfoRow variant="review" icon="calendar-clock-outline" label="Collection Details" value={`${details.date}  ·  ${details.time}`} />
+          <InfoRow variant="review" icon="weight-kilogram" label="Green Leaf Weight" value={`${details.weight} kg`} />
+          <InfoRow variant="review" icon="truck-outline" label="Vehicle" value={details.vehicle} />
+          <InfoRow variant="review" icon="badge-account-outline" label="Collector ID" value={details.collectorId} />
+          <InfoRow variant="review" icon="factory" label="Factory Destination" value={details.factory} />
           <View style={styles.reviewDivider} />
-          <InfoRow icon="leaf-circle-outline" label="Leaf Quality" value={quality} />
-          <InfoRow icon="water-percent" label="Moisture" value={`${details.moisture}%`} />
-          {details.remarks.trim() ? <InfoRow icon="note-text-outline" label="Remarks" value={details.remarks} /> : null}
+          {details.remarks.trim() ? <InfoRow variant="review" icon="note-text-outline" label="Remarks" value={details.remarks} /> : null}
         </SectionCard>
       </View>
     );
@@ -476,8 +636,8 @@ export default function CollectorNewCollectionScreen() {
         <SectionCard style={styles.summaryCard}>
           <Image source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.summaryLogo} />
           <ThemedText type="smallBold" style={styles.summaryHeading}>Green Leaf Collection</ThemedText>
-          <InfoRow icon="account-outline" label="Farmer" value={`${farmer.name} (${farmer.id})`} />
-          <InfoRow icon="leaf" label="Land" value={`${land.id} · ${land.name}`} />
+          <InfoRow icon="account-outline" label="Farmer" value={`${farmer?.name ?? ''} (${farmer?.farmerId ?? ''})`} />
+          <InfoRow icon="leaf" label="Land" value={`${land?.id ?? ''} · ${land?.landName ?? ''}`} />
           <InfoRow icon="weight-kilogram" label="Weight" value={`${details.weight} kg`} />
           <InfoRow icon="truck-outline" label="Vehicle" value={details.vehicle} />
           <InfoRow icon="badge-account-outline" label="Collector" value={details.collectorId} />
@@ -493,7 +653,19 @@ export default function CollectorNewCollectionScreen() {
     );
   }
 
-  const title = page === 'summary' ? 'Collection Summary' : page === 'success' ? 'Collection Recorded' : 'Green Leaf Collection';
+  const title = page === 'summary'
+    ? 'Collection Summary'
+    : page === 'success'
+      ? 'Collection Recorded'
+      : step === 1
+        ? 'Select Farmer'
+        : step === 2
+          ? 'Select Tea Land'
+          : step === 3
+            ? 'Collection Details'
+            : step === 4
+              ? 'Quality Details'
+              : 'Review & Submit';
   const buttonTitle = page === 'summary'
     ? 'Done'
     : page === 'success'
@@ -511,7 +683,7 @@ export default function CollectorNewCollectionScreen() {
       router.back();
       return;
     }
-    goNext();
+    void goNext();
   }
 
   function returnHome() {
@@ -519,19 +691,13 @@ export default function CollectorNewCollectionScreen() {
   }
 
   return (
-    <ImageBackground
-      source={require('@/assets/images/background.png')}
-      resizeMode="cover"
-      style={styles.container}>
-      <StatusBar style="dark" />
-      <View style={styles.overlay} />
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardArea}>
+    <CollectorDashboardShell activeTab="Collections" scrollable={false}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboardArea}>
           <View style={styles.header}>
             <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={goBack} style={styles.backButton}>
-              <MaterialCommunityIcons name="arrow-left" size={21} color="#194D2D" />
+              <MaterialCommunityIcons name="arrow-left" size={25} color="#FFFFFF" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.headerTitle}>{title}</ThemedText>
             <BrandHeaderLogo />
@@ -541,7 +707,7 @@ export default function CollectorNewCollectionScreen() {
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            {page === 'steps' && <StepProgress step={step} />}
+            {page === 'steps' && step !== 1 && step !== 3 && <StepProgress step={step} />}
             {page === 'steps' ? renderStep() : page === 'success' ? renderSuccess() : renderSummary()}
           </ScrollView>
 
@@ -554,8 +720,11 @@ export default function CollectorNewCollectionScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={handlePrimaryAction}
+              disabled={isSubmitting}
               style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
-              <ThemedText type="smallBold" style={styles.primaryButtonText}>{buttonTitle}</ThemedText>
+              <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                {isSubmitting ? 'Submitting...' : buttonTitle}
+              </ThemedText>
               <MaterialCommunityIcons
                 name={page === 'summary' ? 'check' : page === 'success' ? 'receipt-text-outline' : 'arrow-right'}
                 size={18}
@@ -571,9 +740,8 @@ export default function CollectorNewCollectionScreen() {
               </Pressable>
             )}
           </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ImageBackground>
+      </KeyboardAvoidingView>
+    </CollectorDashboardShell>
   );
 }
 
@@ -593,12 +761,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    minHeight: 47,
+    minHeight: 74,
+    marginHorizontal: -16,
+    marginTop: -4,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(49,104,61,0.1)',
+    backgroundColor: '#08763B',
   },
   backButton: {
     width: 38,
@@ -608,8 +777,9 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    color: '#214C30',
-    fontSize: 15,
+    color: '#FFFFFF',
+    fontSize: 21,
+    lineHeight: 27,
     textAlign: 'center',
   },
   headerSpacer: {
@@ -618,7 +788,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 17,
-    paddingTop: 7,
+    paddingTop: 12,
     paddingBottom: 14,
   },
   progressBlock: {
@@ -684,6 +854,72 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 10,
   },
+  collectionFarmerCard: {
+    minHeight: 92,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#DDECE0',
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  collectionFarmerImage: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: '#DCEED8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  collectionFarmerText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  collectionFarmerName: {
+    color: '#294C33',
+    fontSize: 18,
+    lineHeight: 23,
+  },
+  collectionFarmerMeta: {
+    color: '#61766A',
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  selectedFarmerCard: {
+    minHeight: 112,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: '#5B9E65',
+    backgroundColor: '#ECF8EA',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  selectedFarmerAvatar: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    backgroundColor: '#DCEED8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 13,
+  },
+  selectedFarmerName: {
+    color: '#294C33',
+    fontSize: 18,
+    lineHeight: 23,
+  },
+  selectedFarmerId: {
+    color: '#61766A',
+    fontSize: 15,
+    lineHeight: 20,
+  },
   subsectionTitle: {
     color: '#365C3F',
     fontSize: 12,
@@ -691,7 +927,7 @@ const styles = StyleSheet.create({
     marginBottom: 7,
   },
   searchCard: {
-    minHeight: 41,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 11,
@@ -699,14 +935,14 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    minHeight: 38,
+    minHeight: 48,
     color: '#203B29',
-    fontSize: 12,
+    fontSize: 15,
     paddingHorizontal: 8,
   },
   emptySearch: {
     color: '#76867A',
-    fontSize: 12,
+    fontSize: 14,
     textAlign: 'center',
     paddingVertical: 18,
   },
@@ -726,42 +962,69 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   farmerCard: {
-    minHeight: 54,
-    borderRadius: 12,
+    minHeight: 92,
+    borderRadius: 15,
     borderWidth: 1,
     borderColor: '#DFECE1',
     backgroundColor: 'rgba(255,255,255,0.95)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
+  landState: {
+    minHeight: 72,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  landStateText: { color: '#71877A', fontSize: 10, textAlign: 'center' },
   selectedCard: {
     borderColor: '#5B9E65',
     backgroundColor: 'rgba(236,248,234,0.97)',
   },
   personAvatar: {
-    width: 37,
-    height: 37,
-    borderRadius: 19,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#E0F1DE',
-    marginRight: 9,
+    marginRight: 12,
   },
   personText: {
     flex: 1,
   },
   personName: {
     color: '#294C33',
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 17,
+    lineHeight: 22,
   },
   personId: {
     color: '#78897D',
-    fontSize: 10,
-    lineHeight: 14,
+    fontSize: 14,
+    lineHeight: 18,
     marginTop: 1,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
+  },
+  locationText: {
+    color: '#668274',
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  availableTitle: {
+    color: '#19472A',
+    fontSize: 17,
+    lineHeight: 22,
+    marginTop: 13,
+    marginBottom: 8,
   },
   selectedPerson: {
     flexDirection: 'row',
@@ -799,23 +1062,43 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   fieldGroup: {
-    marginBottom: 8,
+    minHeight: 69,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#EDF2ED',
+    paddingVertical: 8,
+  },
+  fieldIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 22,
+    backgroundColor: '#E4F6E5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 11,
+  },
+  fieldContent: {
+    flex: 1,
+    minWidth: 0,
   },
   fieldLabel: {
     color: '#31563A',
-    fontSize: 11,
-    lineHeight: 16,
-    marginBottom: 4,
+    fontSize: 14,
+    lineHeight: 18,
+    marginBottom: 2,
   },
   textInput: {
-    minHeight: 39,
-    borderWidth: 1,
-    borderColor: '#DCE9DE',
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
+    minHeight: 28,
+    paddingHorizontal: 0,
     color: '#28442F',
-    fontSize: 12,
+    fontSize: 17,
+    lineHeight: 22,
+  },
+  readOnlyInput: { color: '#60766A' },
+  detailsCard: {
+    paddingHorizontal: 13,
+    paddingVertical: 3,
   },
   selectInput: {
     minHeight: 39,
@@ -853,37 +1136,15 @@ const styles = StyleSheet.create({
     color: '#36543D',
     fontSize: 12,
   },
-  qualityOptions: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 13,
-  },
-  qualityChip: {
-    minHeight: 36,
-    flex: 1,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: '#DCE9DE',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 4,
-  },
-  qualityChipSelected: {
-    backgroundColor: '#238044',
-    borderColor: '#238044',
-  },
-  qualityText: {
-    color: '#506A56',
-    fontSize: 11,
-  },
-  qualityTextSelected: {
-    color: '#FFFFFF',
+  remarksCard: {
+    marginBottom: 10,
   },
   remarksInput: {
-    minHeight: 65,
+    minHeight: 74,
     paddingTop: 9,
+  },
+  photoCard: {
+    padding: 10,
   },
   photoPlaceholder: {
     minHeight: 82,
@@ -894,7 +1155,7 @@ const styles = StyleSheet.create({
     borderColor: '#BFD7C2',
     borderRadius: 10,
     backgroundColor: '#F7FBF6',
-    marginTop: 2,
+    marginTop: 0,
   },
   photoText: {
     color: '#3D7048',
@@ -908,10 +1169,16 @@ const styles = StyleSheet.create({
   },
   reviewHint: {
     color: '#728276',
-    fontSize: 11,
+    fontSize: 13,
     textAlign: 'center',
-    marginTop: -5,
-    marginBottom: 9,
+    lineHeight: 18,
+    marginTop: -2,
+    marginBottom: 10,
+  },
+  reviewTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+    marginBottom: 8,
   },
   reviewCard: {
     paddingHorizontal: 11,
@@ -946,6 +1213,24 @@ const styles = StyleSheet.create({
     color: '#36543D',
     fontSize: 11,
     lineHeight: 15,
+  },
+  reviewInfoRow: {
+    minHeight: 51,
+    paddingVertical: 6,
+  },
+  reviewInfoIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    marginRight: 10,
+  },
+  reviewInfoLabel: {
+    fontSize: 10,
+    lineHeight: 13,
+  },
+  reviewInfoValue: {
+    fontSize: 13,
+    lineHeight: 17,
   },
   reviewDivider: {
     height: 1,
@@ -1024,8 +1309,8 @@ const styles = StyleSheet.create({
     borderTopColor: '#E2ECE3',
   },
   primaryButton: {
-    minHeight: 47,
-    borderRadius: 11,
+    minHeight: 56,
+    borderRadius: 15,
     backgroundColor: '#14743A',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1034,7 +1319,8 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 17,
+    lineHeight: 22,
   },
   homeButton: {
     minHeight: 43,

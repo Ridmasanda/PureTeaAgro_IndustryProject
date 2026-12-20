@@ -205,3 +205,27 @@ CREATE TABLE IF NOT EXISTS field_diaries (
 
 CREATE INDEX IF NOT EXISTS field_diaries_officer_date_idx
   ON field_diaries (field_officer_id, diary_date DESC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS green_leaf_collections (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  collector_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  farmer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tea_land_id UUID NOT NULL REFERENCES tea_lands(id) ON DELETE CASCADE,
+  collection_date DATE NOT NULL,
+  collection_time TEXT NOT NULL,
+  weight_kg NUMERIC(12, 3) NOT NULL CHECK (weight_kg > 0),
+  vehicle_number TEXT NOT NULL CHECK (char_length(BTRIM(vehicle_number)) BETWEEN 1 AND 50),
+  factory_destination TEXT NOT NULL CHECK (char_length(BTRIM(factory_destination)) BETWEEN 1 AND 150),
+  leaf_quality TEXT NOT NULL CHECK (leaf_quality IN ('Good', 'Average', 'Poor')),
+  moisture_percentage NUMERIC(5, 2) NOT NULL CHECK (moisture_percentage BETWEEN 0 AND 100),
+  remarks TEXT CHECK (remarks IS NULL OR char_length(remarks) <= 1000),
+  photo_url TEXT CHECK (photo_url IS NULL OR char_length(photo_url) <= 2048),
+  status TEXT NOT NULL DEFAULT 'recorded' CHECK (status IN ('recorded')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS green_leaf_collections_collector_created_at_idx
+  ON green_leaf_collections (collector_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS green_leaf_collections_farmer_created_at_idx
+  ON green_leaf_collections (farmer_id, created_at DESC);

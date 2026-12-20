@@ -18,15 +18,20 @@ export type AuthUser = {
   fullName: string;
   email: string;
   role: AuthRole;
-  nic?: string;
-  mobile?: string;
-  address?: string;
-  organization?: string;
-  district?: string;
-  designation?: string;
-  employeeId?: string;
-  vehicleNumber?: string;
+  nic?: string | null;
+  mobile?: string | null;
+  address?: string | null;
+  organization?: string | null;
+  district?: string | null;
+  designation?: string | null;
+  employeeId?: string | null;
+  vehicleNumber?: string | null;
   profilePhotoUrl?: string;
+  collectorId?: string | null;
+  factory?: string | null;
+  assignedFactory?: string | null;
+  farmerCode?: string | null;
+  inspectorId?: string | null;
 };
 
 export type AuthenticatedPhotoSource = {
@@ -63,6 +68,13 @@ export type AuthResponse = {
   message: string;
   token: string;
   user: AuthUser;
+};
+
+export type AssignedFarmer = {
+  id: string;
+  farmerId: string;
+  name: string;
+  district?: string | null;
 };
 
 export type RegisterInput = {
@@ -128,6 +140,29 @@ export async function login(email: string, password: string): Promise<AuthRespon
       error,
       'Unable to connect to the backend. Check that the API server is running.',
     );
+  }
+}
+
+export async function getCurrentUser(): Promise<AuthUser> {
+  try {
+    const response = await client.get<{ success: boolean; user: AuthUser }>('/auth/me');
+    await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(response.data.user));
+    return response.data.user;
+  } catch (error) {
+    throw getApiErrorMessage(error, 'Unable to load your profile. Please try again.');
+  }
+}
+
+export async function getAssignedFarmers(): Promise<AssignedFarmer[]> {
+  try {
+    const response = await client.get<{
+      success: boolean;
+      farmers: AssignedFarmer[];
+    }>('/collectors/me/assigned-farmers');
+
+    return response.data.farmers;
+  } catch (error) {
+    throw getApiErrorMessage(error, 'Unable to load your assigned farmers. Please try again.');
   }
 }
 

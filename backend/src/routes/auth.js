@@ -1,6 +1,8 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+
+const authenticate = require('../middleware/auth');
 const User = require('../models/User');
 const { parseProfilePhoto } = require('../utils/profile-photo');
 
@@ -34,12 +36,29 @@ function createToken(user) {
 
 function publicUser(user) {
   const { passwordHash, profilePhotoData, profilePhotoMimeType, ...userData } = user;
-  return {
+  const publicData = {
     ...userData,
-    ...(profilePhotoMimeType ? { profilePhotoUrl: `/auth/profile-photo/${user._id}` } : {}),
-    _id: user._id.toString(),
   };
+
+  if (user.role === 'leaf-collector') {
+    publicData.collectorId = user.employeeId;
+    publicData.assignedFactory = user.factory;
+  }
+
+  if (profilePhotoMimeType) {
+    publicData.profilePhotoUrl = `/auth/profile-photo/${user._id}`;
+  }
+
+  publicData._id = user._id.toString();
+  return publicData;
 }
+
+router.get('/me', authenticate, (req, res) => {
+  return res.status(200).json({
+    success: true,
+    user: publicUser(req.user),
+  });
+});
 
 router.post('/register', async (req, res, next) => {
   try {
@@ -66,9 +85,10 @@ router.post('/register', async (req, res, next) => {
       !fullName.trim() ||
       typeof email !== 'string' ||
       !email.trim() ||
+      typeof password !== 'string' ||
+      !password ||
       typeof role !== 'string' ||
-      !role ||
-      !password
+      !role
     ) {
       return res.status(400).json({
         success: false,
@@ -93,7 +113,7 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    if (typeof password !== 'string' || password.length < 8) {
+    if (password.length < 8) {
       return res.status(400).json({
         success: false,
         message: 'Password must be at least 8 characters long.',
@@ -185,7 +205,12 @@ router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
 
-    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
+    if (
+      typeof email !== 'string' ||
+      !email.trim() ||
+      typeof password !== 'string' ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Email and password are required.',

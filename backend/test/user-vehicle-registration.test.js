@@ -50,6 +50,7 @@ test('collector registration stores the vehicle number in users', async () => {
   });
 
   assert.match(queryText, /vehicle_number/);
-  assert.equal(queryValues[13], 'KA-1234');
+  const columns = queryText.match(/\(([^)]+)\) values/)[1].split(',').map((column) => column.trim());
+  assert.equal(queryValues[columns.indexOf('vehicle_number')], 'KA-1234');
   assert.equal(savedUser.vehicleNumber, 'KA-1234');
 });

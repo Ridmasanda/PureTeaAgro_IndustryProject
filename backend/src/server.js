@@ -1,33 +1,48 @@
 require('dotenv').config();
 
+const dns = require('node:dns');
 const express = require('express');
 const cors = require('cors');
+const path = require('node:path');
 const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
 const fieldOfficerRoutes = require('./routes/field-officers');
 const fieldDiaryRoutes = require('./routes/field-diaries');
 const leafCollectionRoutes = require('./routes/leaf-collections');
+const collectorRoutes = require('./routes/collectors');
+const assignmentRoutes = require('./routes/assignments');
 const teaLandRoutes = require('./routes/tea-lands');
 const agrochemicalApplicationRoutes = require('./routes/agrochemical-applications');
 const harvestEligibilityRoutes = require('./routes/harvest-eligibility');
 const approvedAgrochemicalRoutes = require('./routes/approved-agrochemicals');
 const sectorStatusRoutes = require('./routes/sector-statuses');
-const collectorRoutes = require('./routes/collectors');
+const greenLeafCollectionRoutes = require('./routes/green-leaf-collections');
+const { uploadDirectory } = require('./middleware/green-leaf-photo-upload');
+
+const dnsServers = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
+  .split(',')
+  .map((server) => server.trim())
+  .filter(Boolean);
+
+dns.setServers(dnsServers);
 
 const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
+app.use('/uploads/green-leaf', express.static(path.join(uploadDirectory)));
 app.use('/api/auth', authRoutes);
 app.use('/api/field-officers', fieldOfficerRoutes);
 app.use('/api/field-diaries', fieldDiaryRoutes);
 app.use('/api/leaf-collections', leafCollectionRoutes);
+app.use('/api/collectors', collectorRoutes);
+app.use('/api/assignments', assignmentRoutes);
 app.use('/api/tea-lands', teaLandRoutes);
 app.use('/api/agrochemical-applications', agrochemicalApplicationRoutes);
 app.use('/api/harvest-eligibility', harvestEligibilityRoutes);
 app.use('/api/approved-agrochemicals', approvedAgrochemicalRoutes);
 app.use('/api/tea-land-sectors', sectorStatusRoutes);
-app.use('/api/collectors', collectorRoutes);
+app.use('/api/green-leaf-collections', greenLeafCollectionRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({

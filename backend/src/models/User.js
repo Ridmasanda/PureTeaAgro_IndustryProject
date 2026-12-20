@@ -1,56 +1,93 @@
 const pool = require('../config/db');
 
-function mapUser(row) {
-  if (!row) {
-    return null;
-  }
+const userColumns = {
+  fullName: 'full_name',
+  nic: 'nic',
+  mobile: 'mobile',
+  email: 'email',
+  passwordHash: 'password_hash',
+  role: 'role',
+  address: 'address',
+  organization: 'organization',
+  district: 'district',
+  designation: 'designation',
+  inspectorId: 'inspector_id',
+  employeeId: 'employee_id',
+  factory: 'factory',
+  vehicleNumber: 'vehicle_number',
+  profilePhotoData: 'profile_photo',
+  profilePhotoMimeType: 'profile_photo_mime_type',
+  farmerCode: 'farmer_code',
+  status: 'status',
+};
 
-  return {
+function fromDatabase(row) {
+  const user = {
     _id: row.id,
-    fullName: row.full_name,
-    nic: row.nic,
-    mobile: row.mobile,
-    email: row.email,
-    passwordHash: row.password_hash,
-    role: row.role,
-    address: row.address,
-    organization: row.organization,
-    district: row.district,
-    designation: row.designation,
-    inspectorId: row.inspector_id,
-    employeeId: row.employee_id,
-    factory: row.factory,
-    vehicleNumber: row.vehicle_number,
     profilePhotoData: row.profile_photo || null,
-    profilePhotoMimeType: row.profile_photo_mime_type || null,
-    status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+
+  for (const [apiColumn, databaseColumn] of Object.entries(userColumns)) {
+    user[apiColumn] = row[databaseColumn];
+  }
+
+  return user;
+}
+
+function toDatabase(user) {
+  const row = {};
+
+  for (const [apiColumn, databaseColumn] of Object.entries(userColumns)) {
+    if (user[apiColumn] !== undefined) {
+      const value = user[apiColumn];
+      row[databaseColumn] = typeof value === 'string' ? value.trim() : value;
+    }
+  }
+
+  for (const column of ['nic', 'inspector_id', 'employee_id', 'vehicle_number']) {
+    if (typeof row[column] === 'string') {
+      row[column] = row[column].toUpperCase();
+    }
+  }
+
+  if (typeof row.email === 'string') {
+    row.email = row.email.toLowerCase();
+  }
+
+  return row;
 }
 
 async function findByEmail(email) {
   const { rows } = await pool.query(
-    `SELECT
+    `select
       id, full_name, nic, mobile, email, password_hash, role, address,
       organization, district, designation, inspector_id, employee_id, factory,
-      vehicle_number, profile_photo_mime_type, status, created_at, updated_at
-    FROM users WHERE email = $1 LIMIT 1`,
+      vehicle_number, profile_photo_mime_type, farmer_code, status, created_at, updated_at
+    from public.users where email = $1 limit 1`,
     [email],
   );
+  return rows[0] ? fromDatabase(rows[0]) : null;
+}
 
-  return mapUser(rows[0]);
+async function findById(id) {
+  const { rows } = await pool.query(
+    'select * from public.users where id = $1 limit 1',
+    [id],
+  );
+  return rows[0] ? fromDatabase(rows[0]) : null;
 }
 
 async function findFieldOfficerById(id) {
   const { rows } = await pool.query(
-    `SELECT * FROM users
-     WHERE id = $1 AND role = 'field-officer'
-     LIMIT 1`,
+    `select * from public.users
+     where id = $1 and role = 'field-officer'
+     limit 1`,
     [id],
   );
 
-  return mapUser(rows[0]);
+  return rows[0] ? fromDatabase(rows[0]) : null;
 }
 
 async function updateFieldOfficerProfile(id, profile) {
@@ -76,65 +113,33 @@ async function updateFieldOfficerProfile(id, profile) {
     ([field], index) => `${columns[field]} = $${index + 2}`,
   );
   const { rows } = await pool.query(
-    `UPDATE users
-     SET ${assignments.join(', ')}, updated_at = NOW()
-     WHERE id = $1 AND role = 'field-officer'
-     RETURNING *`,
+    `update public.users
+     set ${assignments.join(', ')}, updated_at = now()
+     where id = $1 and role = 'field-officer'
+     returning *`,
     [id, ...values],
   );
 
-  return mapUser(rows[0]);
+  return rows[0] ? fromDatabase(rows[0]) : null;
 }
 
 async function create(user) {
+  const databaseUser = toDatabase(user);
+  const columns = Object.values(userColumns).filter((column) => column in databaseUser);
+  const values = columns.map((column) => databaseUser[column]);
+  const placeholders = values.map((_, index) => `$${index + 1}`);
   const { rows } = await pool.query(
-    `INSERT INTO users (
-      full_name, nic, mobile, email, password_hash, role, address,
-      organization, district, designation, inspector_id, employee_id, factory,
-      vehicle_number, profile_photo, profile_photo_mime_type
-    ) VALUES (
-      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
-    )
-    RETURNING
-      id, full_name, nic, mobile, email, password_hash, role, address,
-      organization, district, designation, inspector_id, employee_id, factory,
-      vehicle_number, profile_photo_mime_type, status, created_at, updated_at`,
-    [
-      user.fullName.trim(),
-      user.nic?.trim().toUpperCase() || null,
-      user.mobile?.trim() || null,
-      user.email.trim().toLowerCase(),
-      user.passwordHash,
-      user.role,
-      user.address?.trim() || null,
-      user.organization?.trim() || null,
-      user.district?.trim() || null,
-      user.designation?.trim() || null,
-      user.inspectorId?.trim().toUpperCase() || null,
-      user.employeeId?.trim().toUpperCase() || null,
-      user.factory?.trim() || null,
-      user.vehicleNumber?.trim().toUpperCase() || null,
-      user.profilePhotoData || null,
-      user.profilePhotoMimeType || null,
-    ],
+    `insert into public.users (${columns.join(', ')}) values (${placeholders.join(', ')}) returning *`,
+    values,
   );
 
-  return mapUser(rows[0]);
+  return fromDatabase(rows[0]);
 }
 
 module.exports = {
+  create,
   findByEmail,
+  findById,
   findFieldOfficerById,
   updateFieldOfficerProfile,
-  findById,
-  create,
 };
-
-async function findById(id) {
-  const { rows } = await pool.query(
-    'SELECT * FROM users WHERE id = $1 LIMIT 1',
-    [id],
-  );
-
-  return mapUser(rows[0]);
-}

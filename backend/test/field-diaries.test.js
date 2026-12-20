@@ -6,6 +6,9 @@ const jwt = require('jsonwebtoken');
 
 const jwtSecret = 'field-diaries-test-secret';
 process.env.JWT_SECRET = jwtSecret;
+const User = require('../src/models/User');
+const originalFindById = User.findById;
+User.findById = async (id) => ({ _id: id, role: 'field-officer', status: 'active' });
 
 const ids = {
   officer: '20000000-0000-4000-8000-000000000001',
@@ -65,6 +68,7 @@ test.before(async () => {
 });
 
 test.after(async () => {
+  User.findById = originalFindById;
   if (server) {
     await new Promise((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
