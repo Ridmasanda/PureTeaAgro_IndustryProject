@@ -349,7 +349,7 @@ function SectorTabs({
       {sectors.map((sector, index) => (
         <Tab
           key={sector.id}
-          label={`${index + 1}`}
+          label={`Sector ${index + 1}`}
           active={selectedSectorId === sector.id}
           onPress={() => onSelect(sector.id)}
         />
