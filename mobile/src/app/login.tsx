@@ -6,9 +6,9 @@ import {
   Image,
   ImageBackground,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +19,8 @@ import { login as loginWithApi } from '@/services/auth-api';
 const languages = ['English', 'Sinhala', 'Tamil'] as const;
 
 export default function LoginScreen() {
+  const { height } = useWindowDimensions();
+  const isCompact = height < 800;
   const [emailInput, setEmailInput] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -90,13 +92,16 @@ export default function LoginScreen() {
           </Pressable>
         </View>
 
-        <ScrollView
-          bounces={false}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}>
-          <Image source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.logoImage} />
+        <View style={styles.content}>
+          <Image
+            source={require('@/assets/images/logo.png')}
+            resizeMode="contain"
+            style={[styles.logoImage, isCompact && styles.logoImageCompact]}
+          />
 
-          <ThemedText type="subtitle" style={styles.title}>
+          <ThemedText
+            type="subtitle"
+            style={[styles.title, isCompact && styles.titleCompact]}>
             Welcome Back!{` `}
             <MaterialCommunityIcons name="leaf" size={22} color="#2E7A33" />
           </ThemedText>
@@ -214,7 +219,7 @@ export default function LoginScreen() {
 
             <MaterialCommunityIcons name="shield-lock-outline" size={34} color="rgba(31,104,49,0.75)" />
           </View>
-        </ScrollView>
+        </View>
       </SafeAreaView>
     </ImageBackground>
   );
@@ -292,19 +297,32 @@ const styles = StyleSheet.create({
     marginTop: 25,
     marginBottom: 28,
   },
+  logoImageCompact: {
+    width: 180,
+    height: 180,
+    marginTop: 10,
+    marginBottom: 16,
+  },
   title: {
     color: '#1C6A2F',
     fontSize: 41,
     lineHeight: 44,
     fontWeight: '800',
     textAlign: 'center',
-    marginTop: 10,
+    width: '100%',
+    flexShrink: 1,
+    marginTop: 0,
+  },
+  titleCompact: {
+    fontSize: 30,
+    lineHeight: 34,
   },
   subtitle: {
     color: '#58645A',
     textAlign: 'center',
-    marginTop: 4,
-    marginBottom: 16,
+    width: '100%',
+    marginTop: 2,
+    marginBottom: 10,
   },
   roleSwitch: {
     width: '100%',
@@ -340,7 +358,7 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 10 },
     elevation: 4,
-    marginTop: 20,
+    marginTop: 8,
   },
   demoNote: {
     color: '#758276',
@@ -380,13 +398,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 5,
   },
   labelText: {
     color: '#1F2C1F',
   },
   inputWrap: {
-    minHeight: 50,
+    minHeight: 44,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: 'rgba(45,84,45,0.22)',
@@ -403,8 +421,8 @@ const styles = StyleSheet.create({
   },
   forgotPasswordButton: {
     alignSelf: 'flex-end',
-    marginBottom: 12,
-    marginTop: 2,
+    marginBottom: 8,
+    marginTop: 0,
   },
   forgotPasswordText: {
     color: '#2A7B37',
@@ -416,7 +434,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   loginButton: {
-    height: 50,
+    height: 46,
     borderRadius: 10,
     backgroundColor: '#156E31',
     flexDirection: 'row',
@@ -433,11 +451,11 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   securityCard: {
-    marginTop: 20,
+    marginTop: 10,
     width: '100%',
     borderRadius: 14,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 9,
     backgroundColor: 'rgba(240, 247, 238, 0.94)',
     borderWidth: 1,
     borderColor: 'rgba(56, 102, 56, 0.12)',
