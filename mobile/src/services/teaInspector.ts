@@ -5,6 +5,7 @@ export type AdviceCategory =
   | 'safe_chemical_application'
   | 'phi_waiting_period'
   | 'fertilizer_use'
+  | 'pest_management'
   | 'other';
 
 export type VisitStatus = 'completed' | 'follow_up_required';
@@ -207,6 +208,20 @@ export type SupportFaq = {
   answer: string;
 };
 
+export type CorrectiveProof = {
+  id: string;
+  visitId: string;
+  farmerId: string;
+  inspectorId: string;
+  proofUrl: string | null;
+  fileName: string | null;
+  note: string | null;
+  status: 'pending' | 'accepted' | 'rejected';
+  reviewerNote: string | null;
+  uploadedAt: string;
+  reviewedAt: string | null;
+};
+
 type ApiEnvelope<T> = {
   success: boolean;
 } & T;
@@ -307,6 +322,42 @@ export async function updateVisit(id: string, input: VisitInput): Promise<Visit>
     'Could not update the visit. Check your connection and try again.',
   );
   return response.visit;
+}
+
+export async function completeFollowUp(id: string, adviceText = ''): Promise<Visit> {
+  const response = await request(
+    () => authClient.patch<ApiEnvelope<{ visit: Visit }>>(
+      `${apiPrefix}/visits/${encodeURIComponent(id)}/complete-follow-up`,
+      { adviceText },
+    ),
+    'Could not complete the follow-up. Check your connection and try again.',
+  );
+  return response.visit;
+}
+
+export async function listVisitProofs(id: string): Promise<CorrectiveProof[]> {
+  const response = await request(
+    () => authClient.get<ApiEnvelope<{ proofs: CorrectiveProof[] }>>(
+      `${apiPrefix}/visits/${encodeURIComponent(id)}/proofs`,
+    ),
+    'Could not load corrective proof.',
+  );
+  return response.proofs;
+}
+
+export async function reviewCorrectiveProof(
+  proofId: string,
+  status: 'accepted' | 'rejected',
+  reviewerNote: string,
+): Promise<CorrectiveProof> {
+  const response = await request(
+    () => authClient.patch<ApiEnvelope<{ proof: CorrectiveProof }>>(
+      `${apiPrefix}/proofs/${encodeURIComponent(proofId)}/review`,
+      { status, reviewerNote },
+    ),
+    'Could not review the corrective proof.',
+  );
+  return response.proof;
 }
 
 export async function getVisit(id: string): Promise<Visit> {

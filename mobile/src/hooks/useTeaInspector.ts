@@ -159,6 +159,58 @@ export function useUpdateVisit() {
   });
 }
 
+export function useCompleteFollowUp() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, adviceText }: { id: string; adviceText?: string }) =>
+      teaInspectorApi.completeFollowUp(id, adviceText),
+    onSuccess: async (visit) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: teaInspectorQueryKeys.visits }),
+        queryClient.invalidateQueries({ queryKey: teaInspectorQueryKeys.visit(visit.id) }),
+        queryClient.invalidateQueries({ queryKey: teaInspectorQueryKeys.dashboard }),
+        queryClient.invalidateQueries({ queryKey: teaInspectorQueryKeys.alerts }),
+        queryClient.invalidateQueries({ queryKey: teaInspectorQueryKeys.unreadCount }),
+      ]);
+    },
+  });
+}
+
+export function useVisitProofs(id: string) {
+  return useQuery({
+    queryKey: [...teaInspectorQueryKeys.visit(id), 'proofs'],
+    queryFn: () => teaInspectorApi.listVisitProofs(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useReviewCorrectiveProof() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      proofId,
+      status,
+      reviewerNote,
+      visitId,
+    }: {
+      proofId: string;
+      status: 'accepted' | 'rejected';
+      reviewerNote: string;
+      visitId: string;
+    }) => teaInspectorApi.reviewCorrectiveProof(proofId, status, reviewerNote),
+    onSuccess: async (_proof, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: [...teaInspectorQueryKeys.visit(variables.visitId), 'proofs'],
+        }),
+        queryClient.invalidateQueries({ queryKey: teaInspectorQueryKeys.visit(variables.visitId) }),
+        queryClient.invalidateQueries({ queryKey: teaInspectorQueryKeys.visits }),
+        queryClient.invalidateQueries({ queryKey: teaInspectorQueryKeys.dashboard }),
+      ]);
+    },
+  });
+}
+
 export function useAlerts(filters: AlertsQuery = {}) {
   return useQuery({
     queryKey: [...teaInspectorQueryKeys.alerts, filters],

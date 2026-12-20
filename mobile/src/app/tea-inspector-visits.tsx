@@ -24,6 +24,9 @@ import {
   useFarmers,
   useFollowUpsDue,
   useUpdateVisit,
+  useCompleteFollowUp,
+  useVisitProofs,
+  useReviewCorrectiveProof,
   useUpcomingVisits,
   useVisits,
   useVisit,
@@ -51,6 +54,7 @@ const adviceCategories: { value: AdviceCategory; label: string; icon: IconName }
   { value: 'safe_chemical_application', label: 'Safe Chemical Application', icon: 'shield-check-outline' },
   { value: 'phi_waiting_period', label: 'PHI Harvest Waiting Period', icon: 'calendar-clock-outline' },
   { value: 'fertilizer_use', label: 'Fertilizer Use', icon: 'leaf' },
+  { value: 'pest_management', label: 'Pest Management', icon: 'bug-outline' },
   { value: 'other', label: 'Other', icon: 'dots-horizontal' },
 ];
 
@@ -259,6 +263,7 @@ export default function TeaInspectorVisitsScreen() {
   const [followUpRequired, setFollowUpRequired] = useState(true);
   const [editingVisitId, setEditingVisitId] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [proofReviewNote, setProofReviewNote] = useState('');
   const [activePicker, setActivePicker] = useState<DatePickerTarget | null>(null);
   const [farmerSearch, setFarmerSearch] = useState('');
   const [debouncedFarmerSearch, setDebouncedFarmerSearch] = useState('');
@@ -300,6 +305,9 @@ export default function TeaInspectorVisitsScreen() {
   });
   const createVisitMutation = useCreateVisit();
   const updateVisitMutation = useUpdateVisit();
+  const completeFollowUpMutation = useCompleteFollowUp();
+  const proofQuery = useVisitProofs(selectedVisitId);
+  const reviewProofMutation = useReviewCorrectiveProof();
   const selectedVisit = selectedVisitQuery.data;
   const selectedLands = selectedLandsQuery.data ?? [];
   const homeVisits = homeFilter === 'Upcoming'
@@ -1114,6 +1122,99 @@ export default function TeaInspectorVisitsScreen() {
                     Next visit scheduled for {formatDate(selectedVisit.nextVisitDate)}
                   </ThemedText>
                 </View>
+              </View>
+            ) : null}
+            {selectedVisit.followUpRequired ? (
+              <View style={styles.proofReviewCard}>
+                <ThemedText type="smallBold" style={styles.proofReviewTitle}>Corrective Proof</ThemedText>
+                {proofQuery.isLoading ? (
+                  <ActivityIndicator size="small" color="#087B56" />
+                ) : proofQuery.data?.length ? (
+                  proofQuery.data.map((proof) => (
+                    <View key={proof.id} style={styles.proofItem}>
+                      <ThemedText type="small" style={styles.proofMeta}>
+                        {proof.fileName || proof.proofUrl || 'Proof submitted'} · {proof.status}
+                      </ThemedText>
+                      {proof.note ? (
+                        <ThemedText type="small" style={styles.proofMeta}>{proof.note}</ThemedText>
+                      ) : null}
+                      {proof.status === 'pending' ? (
+                        <>
+                          <TextInput
+                            accessibilityLabel="Proof review note"
+                            value={proofReviewNote}
+                            onChangeText={setProofReviewNote}
+                            placeholder="Review note"
+                            placeholderTextColor="#91A79A"
+                            style={styles.proofReviewInput}
+                          />
+                          <View style={styles.proofReviewActions}>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => {
+                                if (!proofReviewNote.trim()) {
+                                  Alert.alert('Review note required', 'Enter a note for the proof review.');
+                                  return;
+                                }
+                                void reviewProofMutation.mutateAsync({
+                                  proofId: proof.id,
+                                  visitId: selectedVisit.id,
+                                  status: 'accepted',
+                                  reviewerNote: proofReviewNote.trim(),
+                                }).then(() => {
+                                  setProofReviewNote('');
+                                  Alert.alert('Proof accepted', 'The follow-up is now closed.');
+                                });
+                              }}
+                              style={styles.proofAcceptButton}>
+                              <ThemedText type="smallBold" style={styles.proofAcceptText}>Accept</ThemedText>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => {
+                                if (!proofReviewNote.trim()) {
+                                  Alert.alert('Review note required', 'Enter a reason for rejection.');
+                                  return;
+                                }
+                                void reviewProofMutation.mutateAsync({
+                                  proofId: proof.id,
+                                  visitId: selectedVisit.id,
+                                  status: 'rejected',
+                                  reviewerNote: proofReviewNote.trim(),
+                                }).then(() => {
+                                  setProofReviewNote('');
+                                  Alert.alert('Proof rejected', 'The follow-up remains open.');
+                                });
+                              }}
+                              style={styles.proofRejectButton}>
+                              <ThemedText type="smallBold" style={styles.proofRejectText}>Reject</ThemedText>
+                            </Pressable>
+                          </View>
+                        </>
+                      ) : (
+                        proof.reviewerNote ? (
+                          <ThemedText type="small" style={styles.proofMeta}>Review: {proof.reviewerNote}</ThemedText>
+                        ) : null
+                      )}
+                    </View>
+                  ))
+                ) : (
+                  <ThemedText type="small" style={styles.proofMeta}>No corrective proof submitted.</ThemedText>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={completeFollowUpMutation.isPending}
+                  onPress={() => {
+                    void completeFollowUpMutation.mutateAsync({
+                      id: selectedVisit.id,
+                      adviceText: selectedVisit.adviceText,
+                    }).then(() => Alert.alert('Follow-up completed', 'The follow-up was marked completed.'));
+                  }}
+                  style={styles.completeFollowUpButton}>
+                  <ThemedText type="smallBold" style={styles.completeFollowUpText}>
+                    {completeFollowUpMutation.isPending ? 'Completing...' : 'Mark Follow-up Completed'}
+                  </ThemedText>
+                </Pressable>
               </View>
             ) : null}
             <Pressable
@@ -2018,6 +2119,82 @@ const styles = StyleSheet.create({
     color: '#6B8374',
     fontSize: 7,
     lineHeight: 10,
+  },
+  proofReviewCard: {
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#DDEEE2',
+    backgroundColor: '#FFFFFF',
+    padding: 7,
+    marginBottom: 7,
+  },
+  proofReviewTitle: {
+    color: '#305242',
+    fontSize: 8,
+    marginBottom: 4,
+  },
+  proofItem: {
+    borderTopWidth: 1,
+    borderTopColor: '#EDF3EF',
+    paddingTop: 5,
+    marginTop: 3,
+  },
+  proofMeta: {
+    color: '#61766A',
+    fontSize: 7,
+    marginBottom: 3,
+  },
+  proofReviewInput: {
+    minHeight: 28,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#DCEBE3',
+    color: '#456C54',
+    fontSize: 7,
+    paddingHorizontal: 7,
+  },
+  proofReviewActions: {
+    flexDirection: 'row',
+    gap: 5,
+    marginTop: 5,
+  },
+  proofAcceptButton: {
+    flex: 1,
+    minHeight: 27,
+    borderRadius: 6,
+    backgroundColor: '#087B56',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proofAcceptText: {
+    color: '#FFFFFF',
+    fontSize: 7,
+  },
+  proofRejectButton: {
+    flex: 1,
+    minHeight: 27,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E5A9A9',
+    backgroundColor: '#FFF7F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proofRejectText: {
+    color: '#C14D4D',
+    fontSize: 7,
+  },
+  completeFollowUpButton: {
+    minHeight: 29,
+    borderRadius: 7,
+    backgroundColor: '#087B56',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 7,
+  },
+  completeFollowUpText: {
+    color: '#FFFFFF',
+    fontSize: 8,
   },
   viewFarmerButton: {
     minHeight: 29,

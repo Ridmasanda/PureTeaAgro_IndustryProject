@@ -18,6 +18,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { authClient } from '@/services/auth-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Recipient = 'All Farmers' | 'All Inspectors' | 'All Leaf Collectors' | 'Specific User' | 'Specific District';
@@ -89,7 +90,7 @@ export default function AdministratorNotificationsScreen() {
     }
   }
 
-  function saveNotification(status: Notification['status']) {
+  async function saveNotification(status: Notification['status']) {
     if (!title.trim() || !message.trim()) {
       Alert.alert('Missing information', 'Enter a notification title and message before continuing.');
       return;
@@ -111,6 +112,47 @@ export default function AdministratorNotificationsScreen() {
       status: notificationStatus,
       date: scheduled ? `${scheduleDate} ${scheduleTime}` : 'Just now',
     };
+    if (notificationStatus !== 'Draft') {
+      const recipientType =
+        recipient === 'All Inspectors'
+          ? 'all_inspectors'
+          : recipient === 'All Farmers'
+            ? 'all_farmers'
+            : recipient === 'All Leaf Collectors'
+              ? 'all_collectors'
+              : recipient === 'Specific User'
+                ? 'specific_user'
+                : 'specific_district';
+      let scheduledAt: string | undefined;
+      if (scheduled) {
+        const parsed = new Date(`${scheduleDate}T${scheduleTime}:00`);
+        if (!Number.isFinite(parsed.getTime())) {
+          Alert.alert('Invalid schedule', 'Enter a valid date and time.');
+          return;
+        }
+        scheduledAt = parsed.toISOString();
+      }
+      try {
+        await authClient.post('/approved-agrochemicals/alerts/publish', {
+          title: title.trim(),
+          message: message.trim(),
+          recipientType,
+          recipientValue: recipient === 'All Inspectors'
+            || recipient === 'All Farmers'
+            || recipient === 'All Leaf Collectors'
+            ? undefined
+            : area.trim(),
+          alertType: 'agricultural_advisory',
+          scheduledAt,
+        });
+      } catch (error) {
+        Alert.alert(
+          'Notification not published',
+          error instanceof Error ? error.message : 'Could not publish the notification.',
+        );
+        return;
+      }
+    }
     setNotifications((current) => [notification, ...current]);
     if (notificationStatus === 'Sent') {
       Alert.alert('Notification sent', 'This sample notification was added to Sent Notifications.');

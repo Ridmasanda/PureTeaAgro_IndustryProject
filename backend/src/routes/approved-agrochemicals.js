@@ -1,5 +1,6 @@
 const express = require('express');
 const ApprovedAgrochemical = require('../models/ApprovedAgrochemical');
+const TeaInspectorAlertsService = require('../services/tea-inspector-alerts-service');
 const { authenticate, requireRole } = require('../middleware/auth');
 const {
   parseApprovedAgrochemical,
@@ -49,6 +50,45 @@ router.patch('/:chemicalId', authenticate, requireRole('administrator'), async (
     return res.status(400).json({
       success: false,
       message: 'Provide a valid active ingredient, PHI, minimum gap, and optional active status.',
+    });
+
+    router.post('/alerts/publish', authenticate, requireRole('administrator'), async (req, res, next) => {
+      const body = req.body || {};
+      if (
+        typeof body.title !== 'string'
+        || !body.title.trim()
+        || typeof body.message !== 'string'
+        || !body.message.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Alert title and message are required.',
+        });
+      }
+
+      let scheduledAt = null;
+      if (body.scheduledAt) {
+        if (typeof body.scheduledAt !== 'string' || !Number.isFinite(Date.parse(body.scheduledAt))) {
+          return res.status(400).json({ success: false, message: 'Invalid scheduled time.' });
+        }
+        scheduledAt = new Date(body.scheduledAt).toISOString();
+      }
+
+      try {
+        const publication = await TeaInspectorAlertsService.publishOrScheduleAlert(req.user.id, {
+          title: body.title.trim(),
+          message: body.message.trim(),
+          alertType: body.alertType || 'agricultural_advisory',
+          recipientType: body.recipientType,
+          recipientValue: typeof body.recipientValue === 'string'
+            ? body.recipientValue.trim()
+            : '',
+          scheduledAt,
+        });
+        return res.status(201).json({ success: true, publication });
+      } catch (error) {
+        return next(error);
+      }
     });
   }
 

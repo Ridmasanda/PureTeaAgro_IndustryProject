@@ -5,8 +5,12 @@ function runUpcomingVisitAlertJob() {
   return TeaInspectorAlertsService.createUpcomingVisitAlerts();
 }
 
+function runScheduledAlertJob() {
+  return TeaInspectorAlertsService.sendScheduledAlerts();
+}
+
 function scheduleUpcomingVisitAlertJob() {
-  return cron.schedule(
+  const upcomingTask = cron.schedule(
     '0 7 * * *',
     () => {
       runUpcomingVisitAlertJob().catch((error) => {
@@ -15,9 +19,20 @@ function scheduleUpcomingVisitAlertJob() {
     },
     { timezone: 'Asia/Colombo' },
   );
+  cron.schedule(
+    '* * * * *',
+    () => {
+      runScheduledAlertJob().catch((error) => {
+        console.error('Unable to send scheduled alerts:', error);
+      });
+    },
+    { timezone: 'Asia/Colombo' },
+  );
+  return upcomingTask;
 }
 
 module.exports = {
   runUpcomingVisitAlertJob,
   scheduleUpcomingVisitAlertJob,
+  runScheduledAlertJob,
 };

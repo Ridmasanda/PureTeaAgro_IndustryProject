@@ -24,6 +24,7 @@ BEGIN
       'safe_chemical_application',
       'phi_waiting_period',
       'fertilizer_use',
+      'pest_management',
       'other'
     );
   END IF;

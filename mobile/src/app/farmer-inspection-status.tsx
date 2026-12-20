@@ -1,11 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, ImageBackground, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { authClient } from '@/services/auth-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Screen = 'history' | 'details' | 'findings' | 'evidence' | 'timeline' | 'followUp';
@@ -29,6 +30,8 @@ const inspections: Inspection[] = [
 ];
 
 export default function FarmerInspectionStatusScreen() {
+  const { visitId } = useLocalSearchParams<{ visitId?: string }>();
+  const routeVisitId = Array.isArray(visitId) ? visitId[0] : visitId;
   const [screen, setScreen] = useState<Screen>('history');
   const [selectedInspection, setSelectedInspection] = useState(inspections[0]);
   const [selectedSector, setSelectedSector] = useState('All');
@@ -48,7 +51,7 @@ export default function FarmerInspectionStatusScreen() {
           {screen === 'findings' && <Findings onBack={() => setScreen('details')} />}
           {screen === 'evidence' && <Evidence onBack={() => setScreen('details')} />}
           {screen === 'timeline' && <Timeline onNext={() => setScreen('followUp')} />}
-          {screen === 'followUp' && <FollowUp />}
+          {screen === 'followUp' && <FollowUp visitId={routeVisitId} />}
         </ScrollView>
       </SafeAreaView>
     </ImageBackground>
@@ -230,8 +233,92 @@ function Timeline({ onNext }: { onNext: () => void }) {
   return <><View style={styles.timeline}>{steps.map(([icon, label, date, tone], index) => <View key={label} style={styles.timelineRow}><View style={[styles.timelineIcon, styles[`${tone}Icon` as keyof typeof styles] as object]}><MaterialCommunityIcons name={icon} size={16} color="#FFF" /></View><View style={[styles.timelineLine, index === steps.length - 1 && styles.hidden]} /><View style={[styles.timelineCopy, label === 'Completed' && styles.completedRow]}><ThemedText type="smallBold" style={styles.rowTitle}>{label}</ThemedText><ThemedText type="small" style={styles.rowDate}>{date}</ThemedText></View></View>)}</View><ActionButton label="View Follow-up Status" onPress={onNext} /></>;
 }
 
-function FollowUp() {
-  return <><View style={styles.followUp}><MaterialCommunityIcons name="alert-circle" size={42} color="#E34B4B" /><View style={styles.rowCopy}><ThemedText type="smallBold" style={styles.followTitle}>Follow-up Required</ThemedText><ThemedText type="small" style={styles.rowDate}>Some issues need to be addressed for the next inspection.</ThemedText></View></View><ThemedText type="smallBold" style={styles.sectionTitle}>Next Steps</ThemedText><View style={styles.card}><InfoRow icon="file-search-outline" label="Review" value="Inspector comments" /><InfoRow icon="check-decagram-outline" label="Actions" value="Take corrective actions" /><InfoRow icon="file-edit-outline" label="Records" value="Update records" /></View><ActionButton label="View Details" onPress={() => undefined} outline /></>;
+function FollowUp({ visitId }: { visitId?: string }) {
+  const [proofUrl, setProofUrl] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submitProof() {
+    if (!visitId) {
+      Alert.alert('Visit unavailable', 'Open this screen from a recorded follow-up visit.');
+      return;
+    }
+    if (!proofUrl.trim() && !fileName.trim()) {
+      Alert.alert('Proof required', 'Enter a proof URL or file name.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await authClient.post(`/farmer/visits/${encodeURIComponent(visitId)}/proofs`, {
+        proofUrl: proofUrl.trim(),
+        fileName: fileName.trim(),
+        note: note.trim(),
+      });
+      setProofUrl('');
+      setFileName('');
+      setNote('');
+      Alert.alert('Proof submitted', 'The Tea Inspector will review your corrective proof.');
+    } catch (error) {
+      Alert.alert(
+        'Could not submit proof',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <View style={styles.followUp}>
+        <MaterialCommunityIcons name="alert-circle" size={42} color="#E34B4B" />
+        <View style={styles.rowCopy}>
+          <ThemedText type="smallBold" style={styles.followTitle}>Follow-up Required</ThemedText>
+          <ThemedText type="small" style={styles.rowDate}>Complete corrective actions and submit proof.</ThemedText>
+        </View>
+      </View>
+      <ThemedText type="smallBold" style={styles.sectionTitle}>Submit Corrective Proof</ThemedText>
+      <View style={styles.card}>
+        <TextInput
+          accessibilityLabel="Proof URL"
+          value={proofUrl}
+          onChangeText={setProofUrl}
+          placeholder="Photo or document URL"
+          placeholderTextColor="#91A79A"
+          style={styles.proofInput}
+          autoCapitalize="none"
+        />
+        <TextInput
+          accessibilityLabel="Proof file name"
+          value={fileName}
+          onChangeText={setFileName}
+          placeholder="File name (optional)"
+          placeholderTextColor="#91A79A"
+          style={styles.proofInput}
+        />
+        <TextInput
+          accessibilityLabel="Corrective action note"
+          value={note}
+          onChangeText={setNote}
+          placeholder="Describe corrective action"
+          placeholderTextColor="#91A79A"
+          style={[styles.proofInput, styles.proofNoteInput]}
+          multiline
+          textAlignVertical="top"
+        />
+        <Pressable
+          accessibilityRole="button"
+          disabled={submitting}
+          onPress={() => void submitProof()}
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+          <ThemedText type="smallBold" style={styles.actionButtonText}>
+            {submitting ? 'Submitting...' : 'Submit Proof'}
+          </ThemedText>
+        </Pressable>
+      </View>
+    </>
+  );
 }
 
 function Info({ icon, label, value }: { icon: IconName; label: string; value: string }) {
@@ -248,7 +335,7 @@ function ActionButton({ label, onPress, outline = false }: { label: string; onPr
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5FCF7' }, overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#F7FFF8', opacity: 0.62 }, safeArea: { flex: 1 }, content: { paddingHorizontal: 14, paddingBottom: 24 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }, back: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#E9F7EC', alignItems: 'center', justifyContent: 'center' }, headerTitle: { color: '#173F25', fontSize: 16 }, headerLogo: { width: 34, height: 34 }, sectionTitle: { color: '#195436', fontSize: 14, marginBottom: 9, marginTop: 7 }, card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 14, borderWidth: 1, borderColor: '#D4E9D9', overflow: 'hidden', marginBottom: 14 }, historyRow: { minHeight: 74, padding: 10, borderBottomWidth: 1, borderBottomColor: '#E6F1E8', flexDirection: 'row', alignItems: 'center', gap: 8 }, statusIcon: { width: 34, height: 34, borderRadius: 18, backgroundColor: '#E5F7E8', alignItems: 'center', justifyContent: 'center' }, rowCopy: { flex: 1 }, rowTitle: { color: '#315945', fontSize: 11 }, rowDate: { color: '#789080', fontSize: 10, marginTop: 2 }, statusBadge: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, marginTop: 3 }, greenSoft: { backgroundColor: '#DDF5E1' }, blueSoft: { backgroundColor: '#D9F1FF' }, yellowSoft: { backgroundColor: '#FFF1C2' }, redSoft: { backgroundColor: '#FFE1E1' }, greenBadge: { backgroundColor: '#C9F0CF' }, blueBadge: { backgroundColor: '#D9F1FF' }, yellowBadge: { backgroundColor: '#FFF1C2' }, redBadge: { backgroundColor: '#FFD2D2' }, statusText: { color: '#28733A', fontSize: 9 }, inspectionSummary: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 14, borderWidth: 1, borderColor: '#D4E9D9', padding: 12, flexDirection: 'row', gap: 10, marginBottom: 8 }, largeIcon: { width: 44, height: 44, borderRadius: 23, backgroundColor: '#DDF5E1', alignItems: 'center', justifyContent: 'center' }, summaryCopy: { flex: 1 }, summaryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }, completed: { color: '#168B3E', backgroundColor: '#C9F0CF', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2, fontSize: 9 }, infoLine: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }, infoLabel: { color: '#789080', fontSize: 9, width: 48 }, infoValue: { color: '#315945', fontSize: 9, flex: 1 }, infoRow: { minHeight: 51, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#E6F1E8', flexDirection: 'row', alignItems: 'center', gap: 8 }, finding: { minHeight: 42, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }, compliance: { marginTop: 8, marginBottom: 13, borderRadius: 13, padding: 14, backgroundColor: 'rgba(219,250,224,0.92)', flexDirection: 'row', alignItems: 'center', gap: 10 }, compliant: { color: '#168B3E', fontSize: 18 }, evidenceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 12 }, evidenceTile: { width: '48.5%', backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 12, padding: 7, borderWidth: 1, borderColor: '#D4E9D9' }, evidenceImage: { height: 76, borderRadius: 8, backgroundColor: '#DFF3FA', alignItems: 'center', justifyContent: 'center' }, evidenceLabel: { color: '#315945', fontSize: 10, marginTop: 4 }, timeline: { marginBottom: 14 }, timelineRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', position: 'relative' }, timelineIcon: { width: 34, height: 34, borderRadius: 18, alignItems: 'center', justifyContent: 'center', zIndex: 1 }, greenIcon: { backgroundColor: '#168B3E' }, blueIcon: { backgroundColor: '#218FD6' }, redIcon: { backgroundColor: '#E51E5A' }, timelineLine: { position: 'absolute', left: 16, top: 34, width: 2, height: 68, backgroundColor: '#B7DEC0' }, hidden: { opacity: 0 }, timelineCopy: { flex: 1, marginLeft: 12, padding: 8 }, completedRow: { backgroundColor: 'rgba(219,250,224,0.92)', borderRadius: 12 }, followUp: { borderWidth: 1, borderColor: '#F0A3A3', backgroundColor: 'rgba(255,241,241,0.94)', borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }, followTitle: { color: '#D52C2C', fontSize: 14 }, actionButton: { minHeight: 45, borderRadius: 23, backgroundColor: '#07863C', alignItems: 'center', justifyContent: 'center', marginTop: 8 }, actionButtonText: { color: '#FFF', fontSize: 11 }, actionButtonOutline: { backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: '#168B3E' }, actionButtonOutlineText: { color: '#168B3E' },
+  container: { flex: 1, backgroundColor: '#F5FCF7' }, proofInput: { minHeight: 36, marginHorizontal: 10, marginTop: 8, borderRadius: 8, borderWidth: 1, borderColor: '#DCEBE3', color: '#456C54', fontSize: 10, paddingHorizontal: 8 }, proofNoteInput: { minHeight: 72, paddingTop: 8 }, overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#F7FFF8', opacity: 0.62 }, safeArea: { flex: 1 }, content: { paddingHorizontal: 14, paddingBottom: 24 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }, back: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#E9F7EC', alignItems: 'center', justifyContent: 'center' }, headerTitle: { color: '#173F25', fontSize: 16 }, headerLogo: { width: 34, height: 34 }, sectionTitle: { color: '#195436', fontSize: 14, marginBottom: 9, marginTop: 7 }, card: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 14, borderWidth: 1, borderColor: '#D4E9D9', overflow: 'hidden', marginBottom: 14 }, historyRow: { minHeight: 74, padding: 10, borderBottomWidth: 1, borderBottomColor: '#E6F1E8', flexDirection: 'row', alignItems: 'center', gap: 8 }, statusIcon: { width: 34, height: 34, borderRadius: 18, backgroundColor: '#E5F7E8', alignItems: 'center', justifyContent: 'center' }, rowCopy: { flex: 1 }, rowTitle: { color: '#315945', fontSize: 11 }, rowDate: { color: '#789080', fontSize: 10, marginTop: 2 }, statusBadge: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, marginTop: 3 }, greenSoft: { backgroundColor: '#DDF5E1' }, blueSoft: { backgroundColor: '#D9F1FF' }, yellowSoft: { backgroundColor: '#FFF1C2' }, redSoft: { backgroundColor: '#FFE1E1' }, greenBadge: { backgroundColor: '#C9F0CF' }, blueBadge: { backgroundColor: '#D9F1FF' }, yellowBadge: { backgroundColor: '#FFF1C2' }, redBadge: { backgroundColor: '#FFD2D2' }, statusText: { color: '#28733A', fontSize: 9 }, inspectionSummary: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 14, borderWidth: 1, borderColor: '#D4E9D9', padding: 12, flexDirection: 'row', gap: 10, marginBottom: 8 }, largeIcon: { width: 44, height: 44, borderRadius: 23, backgroundColor: '#DDF5E1', alignItems: 'center', justifyContent: 'center' }, summaryCopy: { flex: 1 }, summaryTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }, completed: { color: '#168B3E', backgroundColor: '#C9F0CF', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2, fontSize: 9 }, infoLine: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 }, infoLabel: { color: '#789080', fontSize: 9, width: 48 }, infoValue: { color: '#315945', fontSize: 9, flex: 1 }, infoRow: { minHeight: 51, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#E6F1E8', flexDirection: 'row', alignItems: 'center', gap: 8 }, finding: { minHeight: 42, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }, compliance: { marginTop: 8, marginBottom: 13, borderRadius: 13, padding: 14, backgroundColor: 'rgba(219,250,224,0.92)', flexDirection: 'row', alignItems: 'center', gap: 10 }, compliant: { color: '#168B3E', fontSize: 18 }, evidenceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 12 }, evidenceTile: { width: '48.5%', backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 12, padding: 7, borderWidth: 1, borderColor: '#D4E9D9' }, evidenceImage: { height: 76, borderRadius: 8, backgroundColor: '#DFF3FA', alignItems: 'center', justifyContent: 'center' }, evidenceLabel: { color: '#315945', fontSize: 10, marginTop: 4 }, timeline: { marginBottom: 14 }, timelineRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', position: 'relative' }, timelineIcon: { width: 34, height: 34, borderRadius: 18, alignItems: 'center', justifyContent: 'center', zIndex: 1 }, greenIcon: { backgroundColor: '#168B3E' }, blueIcon: { backgroundColor: '#218FD6' }, redIcon: { backgroundColor: '#E51E5A' }, timelineLine: { position: 'absolute', left: 16, top: 34, width: 2, height: 68, backgroundColor: '#B7DEC0' }, hidden: { opacity: 0 }, timelineCopy: { flex: 1, marginLeft: 12, padding: 8 }, completedRow: { backgroundColor: 'rgba(219,250,224,0.92)', borderRadius: 12 }, followUp: { borderWidth: 1, borderColor: '#F0A3A3', backgroundColor: 'rgba(255,241,241,0.94)', borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }, followTitle: { color: '#D52C2C', fontSize: 14 }, actionButton: { minHeight: 45, borderRadius: 23, backgroundColor: '#07863C', alignItems: 'center', justifyContent: 'center', marginTop: 8 }, actionButtonText: { color: '#FFF', fontSize: 11 }, actionButtonOutline: { backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: '#168B3E' }, actionButtonOutlineText: { color: '#168B3E' },
 });
 
 const inspectionStyles = StyleSheet.create({

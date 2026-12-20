@@ -120,11 +120,15 @@ async function listPresetVisits(inspectorId, preset) {
     clauses.push('visit.visit_date = CURRENT_DATE');
     orderBy = 'visit.visit_time ASC NULLS LAST, visit.created_at DESC, visit.id';
   } else if (preset === 'upcoming') {
+    clauses.push('visit.status = \'follow_up_required\'');
+    clauses.push('visit.follow_up_required = TRUE');
     clauses.push('visit.next_visit_date >= CURRENT_DATE');
     orderBy = 'visit.next_visit_date ASC, visit.created_at DESC, visit.id';
   } else if (preset === 'follow-ups-due') {
+    clauses.push("visit.status = 'follow_up_required'");
     clauses.push('visit.follow_up_required = TRUE');
     clauses.push('visit.next_visit_date IS NOT NULL');
+    clauses.push('visit.next_visit_date <= CURRENT_DATE');
     orderBy = 'visit.next_visit_date ASC, visit.created_at DESC, visit.id';
   }
 
@@ -304,10 +308,54 @@ async function updateVisit(inspectorId, visitId, visit) {
   });
 }
 
+async function completeFollowUp(inspectorId, visitId, adviceText) {
+  return runVisitTransaction(async (client) => {
+    const owned = await client.query(
+      `SELECT id
+       FROM visits
+       WHERE id = $1
+         AND inspector_id = $2
+         AND status = 'follow_up_required'
+       FOR UPDATE`,
+      [visitId, inspectorId],
+    );
+    if (!owned.rows[0]) throw createNotFoundError();
+
+    const { rows } = await client.query(
+      `UPDATE visits
+       SET status = 'completed',
+           follow_up_required = FALSE,
+           next_visit_date = NULL,
+           advice_text = CASE
+             WHEN $3 = '' THEN advice_text
+             ELSE $3
+           END,
+           record_status = 'submitted',
+           updated_at = NOW()
+       WHERE id = $1
+         AND inspector_id = $2
+       RETURNING id, visit_code, farmer_id, tea_land_id, visit_date::TEXT AS visit_date,
+                 advice_category, advice_text, follow_up_required,
+                 next_visit_date::TEXT AS next_visit_date,
+                 TO_CHAR(visit_time, 'HH24:MI') AS visit_time, status, record_status`,
+      [visitId, inspectorId, adviceText],
+    );
+    await client.query(
+      `DELETE FROM alerts
+       WHERE inspector_id = $1
+         AND related_visit_id = $2
+         AND type IN ('follow_up_due', 'upcoming_visit')`,
+      [inspectorId, visitId],
+    );
+    return toVisit(rows[0]);
+  });
+}
+
 module.exports = {
   listVisits,
   listPresetVisits,
   getVisit,
   createVisit,
   updateVisit,
+  completeFollowUp,
 };

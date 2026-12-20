@@ -79,6 +79,23 @@ async function updateVisit(req, res, next) {
   }
 }
 
+async function completeFollowUp(req, res, next) {
+  const visitId = getVisitId(req, res);
+  if (!visitId) return;
+  const adviceText = typeof req.body?.adviceText === 'string' ? req.body.adviceText.trim() : '';
+
+  try {
+    const visit = await TeaInspectorVisitsService.completeFollowUp(
+      req.user.id,
+      visitId,
+      adviceText,
+    );
+    return res.status(200).json({ success: true, visit });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   createVisit,
   listVisits,
@@ -88,4 +105,5 @@ module.exports = {
   listFollowUpsDue: presetHandler('follow-ups-due', 'visits'),
   getVisit,
   updateVisit,
+  completeFollowUp,
 };
