@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type ProfileSetting = 'Edit Profile' | 'Change Password' | 'Notification Settings' | 'Language' | 'Theme' | 'Logout';
@@ -73,6 +74,7 @@ export default function FactoryOfficerProfileScreen() {
             style={styles.headerButton}>
             <MaterialCommunityIcons name="cog-outline" size={17} color="#31473A" />
           </Pressable>
+          <BrandHeaderLogo />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

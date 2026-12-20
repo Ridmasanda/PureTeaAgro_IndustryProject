@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
@@ -104,12 +105,11 @@ export default function TeaInspectorProfileScreen() {
             <MaterialCommunityIcons name="chevron-left" size={22} color="#374B5B" />
           </Pressable>
           <View style={styles.brand}>
-            <MaterialCommunityIcons name="sprout" size={18} color="#058A54" />
             <ThemedText type="smallBold" style={styles.brandText}>
               pureTea<ThemedText type="smallBold" style={styles.brandTextGreen}>Agro</ThemedText>
             </ThemedText>
           </View>
-          <View style={styles.headerSpacer} />
+          <BrandHeaderLogo />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

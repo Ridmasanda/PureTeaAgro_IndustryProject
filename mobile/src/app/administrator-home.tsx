@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ComponentProps } from 'react';
 import {
-  Image,
   ImageBackground,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 export type AdministratorTab =
   | 'Home'
@@ -234,10 +234,6 @@ export default function AdministratorHomeScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}>
           <View style={styles.hero}>
-            <View style={styles.brandBlock}>
-              <Image source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.logo} />
-              <ThemedText type="smallBold" style={styles.brandName}>pureTeaAgro</ThemedText>
-            </View>
             <View style={styles.welcome}>
               <ThemedText type="smallBold" style={styles.greeting}>Good Morning,</ThemedText>
               <ThemedText type="smallBold" style={styles.adminName}>Administrator</ThemedText>
@@ -254,6 +250,7 @@ export default function AdministratorHomeScreen() {
             <View style={styles.adminAvatar}>
               <MaterialCommunityIcons name="account-tie" size={26} color="#176B32" />
             </View>
+            <BrandHeaderLogo />
           </View>
 
           {activeSection === 'Home' ? (

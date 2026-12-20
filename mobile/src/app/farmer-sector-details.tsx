@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getMyAgrochemicalApplications, type AgrochemicalApplication } from '@/services/agrochemical-api';
 import { getTeaLand, type TeaLand, type TeaLandSector } from '@/services/tea-land-api';
 
@@ -82,7 +83,7 @@ export default function FarmerSectorDetailsScreen() {
                   {land && sector ? `${land.landName} · ${sector.area.toFixed(1)} ha` : 'Tea land sector'}
                 </ThemedText>
               </View>
-              <View style={styles.headerIcon}><MaterialCommunityIcons name="leaf" size={19} color="#168B3E" /></View>
+              <BrandHeaderLogo />
             </View>
 
             {loading && <ThemedText type="small" style={styles.message}>Loading sector details...</ThemedText>}
@@ -196,41 +197,41 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#F7FFF8', opacity: 0.68 },
   safeArea: { flex: 1 },
   page: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 18 },
-  header: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  headerButton: { width: 31, height: 34, justifyContent: 'center' },
+  content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 18 },
+  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  headerButton: { width: 38, height: 38, justifyContent: 'center' },
   headerCopy: { flex: 1, alignItems: 'flex-start', paddingHorizontal: 10 },
-  title: { color: '#173F25', fontSize: 14 },
-  subtitle: { color: '#71867A', fontSize: 9, marginTop: 2 },
+  title: { color: '#173F25', fontSize: 17, lineHeight: 22 },
+  subtitle: { color: '#64776F', fontSize: 11, lineHeight: 15, marginTop: 2 },
   headerIcon: { width: 30, height: 30, borderRadius: 16, backgroundColor: '#DFF5E6', alignItems: 'center', justifyContent: 'center' },
-  statusCard: { minHeight: 61, borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 13, backgroundColor: '#F6F9F6', paddingHorizontal: 12, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 11 },
+  statusCard: { minHeight: 72, borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 13, backgroundColor: '#F6F9F6', paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   statusAvailableCard: { borderColor: '#D5E9D9', backgroundColor: '#EAF7ED' },
   statusCopy: { flex: 1, gap: 4 },
-  statusTitle: { color: '#53665A', fontSize: 11 },
+  statusTitle: { color: '#53665A', fontSize: 14, lineHeight: 19 },
   statusAvailableTitle: { color: '#1C5635' },
-  statusSubtitle: { color: '#657D6E', fontSize: 8 },
-  statusBadge: { minWidth: 33, borderRadius: 10, backgroundColor: '#F2F5F2', paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center' },
+  statusSubtitle: { color: '#657D6E', fontSize: 11, lineHeight: 15 },
+  statusBadge: { minWidth: 44, borderRadius: 10, backgroundColor: '#F2F5F2', paddingHorizontal: 9, paddingVertical: 5, alignItems: 'center' },
   statusAvailableBadge: { backgroundColor: '#DDF5E6' },
-  statusBadgeText: { color: '#71867A', fontSize: 8 },
+  statusBadgeText: { color: '#71867A', fontSize: 10, lineHeight: 14 },
   statusAvailableBadgeText: { color: '#1C5635' },
-  statsCard: { borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 13, backgroundColor: '#FFF', paddingHorizontal: 11, paddingVertical: 7, marginBottom: 14 },
-  detailRow: { minHeight: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  detailLabel: { color: '#61786A', fontSize: 9 },
-  detailValue: { color: '#263F32', fontSize: 10 },
-  sectionHeading: { minHeight: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 },
-  sectionTitle: { color: '#71867A', fontSize: 8 },
-  emptyApplications: { minHeight: 62, borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', padding: 12, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  emptyText: { flex: 1, color: '#61786A', fontSize: 9, lineHeight: 14 },
-  applicationCard: { borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', padding: 11, marginBottom: 8, gap: 5 },
+  statsCard: { borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 13, backgroundColor: '#FFF', paddingHorizontal: 13, paddingVertical: 9, marginBottom: 16 },
+  detailRow: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  detailLabel: { color: '#61786A', fontSize: 12, lineHeight: 17 },
+  detailValue: { color: '#263F32', fontSize: 13, lineHeight: 18 },
+  sectionHeading: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 },
+  sectionTitle: { color: '#71867A', fontSize: 11, lineHeight: 15 },
+  emptyApplications: { minHeight: 74, borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  emptyText: { flex: 1, color: '#61786A', fontSize: 12, lineHeight: 18 },
+  applicationCard: { borderWidth: 1, borderColor: '#DFEAE1', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', padding: 13, marginBottom: 9, gap: 7 },
   applicationHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  applicationTitle: { color: '#263F32', fontSize: 10, flex: 1 },
-  applicationStatus: { color: '#6A6410', fontSize: 8, backgroundColor: '#FFF2C6', borderRadius: 9, paddingHorizontal: 7, paddingVertical: 3, overflow: 'hidden' },
-  applicationMeta: { color: '#61786A', fontSize: 9 },
-  message: { color: '#61786A', fontSize: 10, textAlign: 'center', marginTop: 24 },
-  error: { color: '#B42318', fontSize: 10, textAlign: 'center', marginTop: 24 },
-  footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
-  recordButton: { minHeight: 43, borderRadius: 11, backgroundColor: green, alignItems: 'center', justifyContent: 'center' },
-  recordButtonText: { color: '#FFF', fontSize: 11 },
+  applicationTitle: { color: '#263F32', fontSize: 13, lineHeight: 18, flex: 1 },
+  applicationStatus: { color: '#6A6410', fontSize: 10, backgroundColor: '#FFF2C6', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
+  applicationMeta: { color: '#61786A', fontSize: 12, lineHeight: 17 },
+  message: { color: '#61786A', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 24 },
+  error: { color: '#B42318', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 24 },
+  footer: { paddingHorizontal: 16, paddingTop: 9, paddingBottom: 9 },
+  recordButton: { minHeight: 48, borderRadius: 12, backgroundColor: green, alignItems: 'center', justifyContent: 'center' },
+  recordButtonText: { color: '#FFF', fontSize: 13, lineHeight: 18 },
   disabled: { opacity: 0.55 },
   pressed: { opacity: 0.8 },
 });

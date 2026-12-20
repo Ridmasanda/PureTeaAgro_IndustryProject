@@ -21,6 +21,8 @@ function mapUser(row) {
     employeeId: row.employee_id,
     factory: row.factory,
     vehicleNumber: row.vehicle_number,
+    profilePhotoData: row.profile_photo || null,
+    profilePhotoMimeType: row.profile_photo_mime_type || null,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -29,7 +31,11 @@ function mapUser(row) {
 
 async function findByEmail(email) {
   const { rows } = await pool.query(
-    'SELECT * FROM users WHERE email = $1 LIMIT 1',
+    `SELECT
+      id, full_name, nic, mobile, email, password_hash, role, address,
+      organization, district, designation, inspector_id, employee_id, factory,
+      vehicle_number, profile_photo_mime_type, status, created_at, updated_at
+    FROM users WHERE email = $1 LIMIT 1`,
     [email],
   );
 
@@ -85,11 +91,14 @@ async function create(user) {
     `INSERT INTO users (
       full_name, nic, mobile, email, password_hash, role, address,
       organization, district, designation, inspector_id, employee_id, factory,
-      vehicle_number
+      vehicle_number, profile_photo, profile_photo_mime_type
     ) VALUES (
-      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
     )
-    RETURNING *`,
+    RETURNING
+      id, full_name, nic, mobile, email, password_hash, role, address,
+      organization, district, designation, inspector_id, employee_id, factory,
+      vehicle_number, profile_photo_mime_type, status, created_at, updated_at`,
     [
       user.fullName.trim(),
       user.nic?.trim().toUpperCase() || null,
@@ -105,6 +114,8 @@ async function create(user) {
       user.employeeId?.trim().toUpperCase() || null,
       user.factory?.trim() || null,
       user.vehicleNumber?.trim().toUpperCase() || null,
+      user.profilePhotoData || null,
+      user.profilePhotoMimeType || null,
     ],
   );
 
@@ -115,5 +126,15 @@ module.exports = {
   findByEmail,
   findFieldOfficerById,
   updateFieldOfficerProfile,
+  findById,
   create,
 };
+
+async function findById(id) {
+  const { rows } = await pool.query(
+    'SELECT * FROM users WHERE id = $1 LIMIT 1',
+    [id],
+  );
+
+  return mapUser(rows[0]);
+}

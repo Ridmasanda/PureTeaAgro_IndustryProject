@@ -6,6 +6,7 @@ import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getCollectorsForTeaLand, type Collector } from '@/services/collector-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -145,7 +146,7 @@ export default function FarmerRecordPluckingScreen() {
                 {landName && sectorName ? `${landName} · ${sectorName}` : 'Tea plucking record'}
               </ThemedText>
             </View>
-            <View style={styles.leafBadge}><MaterialCommunityIcons name="leaf" size={17} color={green} /></View>
+            <BrandHeaderLogo />
           </View>
 
           {screen !== 'history' && <ProgressBar screen={screen} />}
@@ -276,7 +277,7 @@ export default function FarmerRecordPluckingScreen() {
                 </Pressable>
                 <View style={styles.hintCard}>
                   <MaterialCommunityIcons name="information-outline" size={17} color={green} />
-                  <ThemedText type="small" style={styles.hintText}>You can show your collection QR code when handing over the leaves.</ThemedText>
+                  <ThemedText type="small" style={styles.hintText}>Keep your plucking reference ready when handing over the leaves.</ThemedText>
                 </View>
               </>
             )}
@@ -295,7 +296,7 @@ export default function FarmerRecordPluckingScreen() {
                 ))}
                 <View style={styles.hintCard}>
                   <MaterialCommunityIcons name="map-marker-outline" size={17} color={green} />
-                  <ThemedText type="small" style={styles.hintText}>Bring your leaves and show the QR code at the selected centre.</ThemedText>
+                  <ThemedText type="small" style={styles.hintText}>Keep your plucking reference ready at the selected centre.</ThemedText>
                 </View>
               </>
             )}
@@ -345,14 +346,9 @@ export default function FarmerRecordPluckingScreen() {
                   <View style={styles.flex}>
                     <ThemedText type="smallBold" style={styles.waitingTitle}>Waiting for pickup</ThemedText>
                     <ThemedText type="small" style={styles.waitingText}>
-                      {deliverPersonally ? 'Take your leaves to the selected centre.' : `${selectedCollector} has been notified.`}
+                      {deliverPersonally ? 'Take your leaves to the selected centre.' : `${latestRecord.collector} has been notified.`}
                     </ThemedText>
                   </View>
-                </View>
-                <View style={styles.qrCard}>
-                  <MaterialCommunityIcons name="qrcode" size={132} color="#123F2B" />
-                  <ThemedText type="smallBold" style={styles.reference}>{latestRecord.reference}</ThemedText>
-                  <ThemedText type="small" style={styles.mutedText}>Show this QR at collection</ThemedText>
                 </View>
                 <View style={styles.reviewCard}>
                   <ReviewRow label="Reference" value={latestRecord.reference} />
@@ -567,78 +563,76 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: '#F7FFF8', opacity: 0.66 },
   safeArea: { flex: 1 },
   page: { flex: 1 },
-  header: { minHeight: 51, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13 },
-  backButton: { width: 34, height: 38, alignItems: 'flex-start', justifyContent: 'center' },
+  header: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
+  backButton: { width: 42, height: 44, alignItems: 'flex-start', justifyContent: 'center' },
   headerCopy: { flex: 1 },
-  title: { color: '#173F25', fontSize: 13 },
-  subtitle: { color: '#71867A', fontSize: 9, marginTop: 2 },
-  leafBadge: { width: 29, height: 29, borderRadius: 16, backgroundColor: '#DFF5E6', alignItems: 'center', justifyContent: 'center' },
-  progressRow: { flexDirection: 'row', gap: 4, paddingHorizontal: 15, marginTop: 2, marginBottom: 8 },
-  progressTrack: { height: 3, flex: 1, borderRadius: 2, backgroundColor: '#DDE8DF' },
+  title: { color: '#173F25', fontSize: 18, lineHeight: 24 },
+  subtitle: { color: '#71867A', fontSize: 13, lineHeight: 18, marginTop: 3 },
+  leafBadge: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#DFF5E6', alignItems: 'center', justifyContent: 'center' },
+  progressRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 18, marginTop: 3, marginBottom: 12 },
+  progressTrack: { height: 4, flex: 1, borderRadius: 2, backgroundColor: '#DDE8DF' },
   progressActive: { backgroundColor: green },
-  content: { paddingHorizontal: 15, paddingTop: 4, paddingBottom: 14 },
-  eligibilityCard: { minHeight: 57, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 12, borderWidth: 1, borderColor: '#D7EBDD', backgroundColor: 'rgba(237,249,239,0.96)', paddingHorizontal: 11, marginBottom: 16 },
-  checkIcon: { width: 24, height: 24, borderRadius: 13, backgroundColor: '#198344', alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 20 },
+  eligibilityCard: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 14, borderWidth: 1, borderColor: '#D7EBDD', backgroundColor: 'rgba(237,249,239,0.96)', paddingHorizontal: 14, marginBottom: 20 },
+  checkIcon: { width: 30, height: 30, borderRadius: 16, backgroundColor: '#198344', alignItems: 'center', justifyContent: 'center' },
   warningIcon: { backgroundColor: '#A37400' },
   flex: { flex: 1 },
-  cardHeading: { color: '#214C32', fontSize: 10 },
-  mutedText: { color: '#728579', fontSize: 8, lineHeight: 12, marginTop: 2 },
-  fieldHeading: { color: '#244C34', fontSize: 10, marginBottom: 7 },
-  chipRow: { flexDirection: 'row', gap: 7, marginBottom: 15 },
-  choiceChip: { minHeight: 30, borderWidth: 1, borderColor: '#BFD6C5', borderRadius: 17, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' },
+  cardHeading: { color: '#214C32', fontSize: 15, lineHeight: 21 },
+  mutedText: { color: '#728579', fontSize: 13, lineHeight: 18, marginTop: 3 },
+  fieldHeading: { color: '#244C34', fontSize: 15, lineHeight: 21, marginBottom: 9 },
+  chipRow: { flexDirection: 'row', gap: 8, marginBottom: 18 },
+  choiceChip: { minHeight: 40, borderWidth: 1, borderColor: '#BFD6C5', borderRadius: 20, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' },
   choiceChipSelected: { backgroundColor: green, borderColor: green },
-  choiceText: { color: '#40634C', fontSize: 8 },
+  choiceText: { color: '#40634C', fontSize: 13, lineHeight: 18 },
   choiceTextSelected: { color: '#FFF' },
-  quantityCard: { minHeight: 70, borderRadius: 13, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E1ECE3', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, marginBottom: 15 },
-  quantityButton: { width: 33, height: 33, borderRadius: 18, backgroundColor: '#E6F5E9', alignItems: 'center', justifyContent: 'center' },
-  quantityValue: { color: '#163F2A', fontSize: 23, fontWeight: '800' },
-  sectorCard: { minHeight: 57, borderRadius: 11, borderWidth: 1, borderColor: '#D3E5D7', backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 9 },
-  sectorIcon: { width: 33, height: 33, borderRadius: 18, backgroundColor: '#E6F5E9', alignItems: 'center', justifyContent: 'center' },
-  safeNote: { minHeight: 39, borderRadius: 10, backgroundColor: '#EAF7EC', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, marginTop: 11 },
-  safeNoteText: { color: '#376647', fontSize: 8, flex: 1 },
+  quantityCard: { minHeight: 82, borderRadius: 14, backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E1ECE3', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 18 },
+  quantityButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#E6F5E9', alignItems: 'center', justifyContent: 'center' },
+  quantityValue: { color: '#163F2A', fontSize: 26, fontWeight: '800' },
+  sectorCard: { minHeight: 72, borderRadius: 13, borderWidth: 1, borderColor: '#D3E5D7', backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  sectorIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#E6F5E9', alignItems: 'center', justifyContent: 'center' },
+  safeNote: { minHeight: 50, borderRadius: 12, backgroundColor: '#EAF7EC', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, marginTop: 14 },
+  safeNoteText: { color: '#376647', fontSize: 12, lineHeight: 17, flex: 1 },
   warningText: { color: '#806300' },
-  safeYes: { color: green, fontSize: 9 },
-  selectCard: { minHeight: 58, borderRadius: 11, borderWidth: 1, borderColor: '#E3ECE4', backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  safeYes: { color: green, fontSize: 13 },
+  selectCard: { minHeight: 70, borderRadius: 13, borderWidth: 1, borderColor: '#E3ECE4', backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   selectCardSelected: { borderColor: '#5D9A6D', backgroundColor: '#F3FAF4' },
-  selfDeliveryCard: { minHeight: 58, borderRadius: 11, borderWidth: 1, borderColor: '#E3ECE4', backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 2 },
-  selfDeliveryIcon: { width: 34, height: 34, borderRadius: 18, backgroundColor: '#E7F5E9', alignItems: 'center', justifyContent: 'center' },
-  hintCard: { minHeight: 46, borderRadius: 10, backgroundColor: '#EDF7EF', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, marginTop: 11 },
-  hintText: { color: '#52715B', fontSize: 8, lineHeight: 12, flex: 1 },
-  reviewCard: { borderWidth: 1, borderColor: '#E0EAE2', borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.97)', paddingHorizontal: 11, paddingVertical: 5, marginTop: 7 },
-  reviewRow: { minHeight: 35, borderBottomWidth: 1, borderBottomColor: '#EEF2EF', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  reviewValue: { color: '#254632', fontSize: 9, textAlign: 'right', flexShrink: 1 },
-  editButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 12 },
-  editText: { color: green, fontSize: 9 },
-  successCard: { minHeight: 128, borderWidth: 1, borderColor: '#E0EAE2', borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.97)', alignItems: 'center', justifyContent: 'center', marginTop: 6 },
-  successCheck: { width: 42, height: 42, borderRadius: 22, backgroundColor: '#E5F5E8', alignItems: 'center', justifyContent: 'center', marginBottom: 7 },
-  successTitle: { color: '#214C32', fontSize: 13 },
-  waitingCard: { minHeight: 55, borderRadius: 11, backgroundColor: '#FFF8E3', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 11, marginTop: 9 },
-  waitingTitle: { color: '#725F14', fontSize: 9 },
-  waitingText: { color: '#85763A', fontSize: 8, lineHeight: 12, marginTop: 2 },
-  qrCard: { minHeight: 189, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.97)', alignItems: 'center', justifyContent: 'center', marginTop: 9, paddingVertical: 10 },
-  reference: { color: '#244C34', fontSize: 9, marginTop: 1 },
-  statusItem: { minHeight: 60, borderWidth: 1, borderColor: '#E2EAE3', borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.97)', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, marginTop: 7 },
+  selfDeliveryCard: { minHeight: 70, borderRadius: 13, borderWidth: 1, borderColor: '#E3ECE4', backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 11, marginTop: 3 },
+  selfDeliveryIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#E7F5E9', alignItems: 'center', justifyContent: 'center' },
+  hintCard: { minHeight: 58, borderRadius: 12, backgroundColor: '#EDF7EF', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, marginTop: 14 },
+  hintText: { color: '#52715B', fontSize: 12, lineHeight: 17, flex: 1 },
+  reviewCard: { borderWidth: 1, borderColor: '#E0EAE2', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.97)', paddingHorizontal: 14, paddingVertical: 8, marginTop: 9 },
+  reviewRow: { minHeight: 44, borderBottomWidth: 1, borderBottomColor: '#EEF2EF', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  reviewValue: { color: '#254632', fontSize: 13, lineHeight: 18, textAlign: 'right', flexShrink: 1 },
+  editButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 14 },
+  editText: { color: green, fontSize: 13 },
+  successCard: { minHeight: 148, borderWidth: 1, borderColor: '#E0EAE2', borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.97)', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  successCheck: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#E5F5E8', alignItems: 'center', justifyContent: 'center', marginBottom: 9 },
+  successTitle: { color: '#214C32', fontSize: 19, lineHeight: 25 },
+  waitingCard: { minHeight: 68, borderRadius: 13, backgroundColor: '#FFF8E3', flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 14, marginTop: 11 },
+  waitingTitle: { color: '#725F14', fontSize: 14, lineHeight: 20 },
+  waitingText: { color: '#85763A', fontSize: 12, lineHeight: 17, marginTop: 3 },
+  statusItem: { minHeight: 72, borderWidth: 1, borderColor: '#E2EAE3', borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.97)', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, marginTop: 9 },
   statusItemComplete: { borderColor: '#D7EBDD' },
-  statusIcon: { width: 29, height: 29, borderRadius: 16, backgroundColor: '#F0F3F0', alignItems: 'center', justifyContent: 'center' },
+  statusIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F0F3F0', alignItems: 'center', justifyContent: 'center' },
   statusIconComplete: { backgroundColor: '#E5F5E8' },
-  historySummary: { color: '#365641', fontSize: 9, marginTop: 1, marginBottom: 7 },
-  periodRow: { marginTop: -7, marginBottom: 12 },
-  historyCard: { borderWidth: 1, borderColor: '#E1EAE2', borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.97)', padding: 10, marginBottom: 8 },
+  historySummary: { color: '#365641', fontSize: 14, lineHeight: 20, marginTop: 2, marginBottom: 9 },
+  periodRow: { marginTop: -7, marginBottom: 14 },
+  historyCard: { borderWidth: 1, borderColor: '#E1EAE2', borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.97)', padding: 14, marginBottom: 10 },
   historyCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  savedBadge: { borderRadius: 8, backgroundColor: '#E4F4E7', paddingHorizontal: 7, paddingVertical: 3 },
-  savedBadgeText: { color: green, fontSize: 7 },
-  historyMeta: { color: '#5C7463', fontSize: 8, marginTop: 6 },
-  referenceSmall: { color: '#71907A', fontSize: 7, marginTop: 3 },
-  emptyCard: { minHeight: 112, borderWidth: 1, borderColor: '#E1EAE2', borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.97)', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 12 },
-  footer: { paddingHorizontal: 15, paddingTop: 7, paddingBottom: 8 },
-  primaryButton: { minHeight: 44, flex: 1, borderRadius: 10, backgroundColor: green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9 },
-  primaryButtonText: { color: '#FFF', fontSize: 10 },
+  savedBadge: { borderRadius: 10, backgroundColor: '#E4F4E7', paddingHorizontal: 9, paddingVertical: 5 },
+  savedBadgeText: { color: green, fontSize: 11 },
+  historyMeta: { color: '#5C7463', fontSize: 12, lineHeight: 17, marginTop: 8 },
+  referenceSmall: { color: '#71907A', fontSize: 11, marginTop: 5 },
+  emptyCard: { minHeight: 132, borderWidth: 1, borderColor: '#E1EAE2', borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.97)', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 14 },
+  footer: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 12 },
+  primaryButton: { minHeight: 54, flex: 1, borderRadius: 12, backgroundColor: green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  primaryButtonText: { color: '#FFF', fontSize: 14 },
   disabledButton: { backgroundColor: '#9BAAA3' },
   reviewFooter: { flexDirection: 'row', gap: 8 },
-  secondaryButton: { minHeight: 44, minWidth: 74, borderRadius: 10, borderWidth: 1, borderColor: '#BBD3C0', backgroundColor: 'rgba(255,255,255,0.96)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
-  secondaryButtonText: { color: green, fontSize: 9 },
+  secondaryButton: { minHeight: 52, minWidth: 82, borderRadius: 12, borderWidth: 1, borderColor: '#BBD3C0', backgroundColor: 'rgba(255,255,255,0.96)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  secondaryButtonText: { color: green, fontSize: 13 },
   historyFooter: { height: 55, borderTopWidth: 1, borderTopColor: '#D9E9DC', backgroundColor: 'rgba(255,255,255,0.98)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', marginHorizontal: -15, marginBottom: -8 },
   navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 50 },
-  navLabel: { color: '#648074', fontSize: 7, marginTop: 2 },
+  navLabel: { color: '#648074', fontSize: 11, lineHeight: 15, marginTop: 3 },
   pressed: { opacity: 0.78 },
 });

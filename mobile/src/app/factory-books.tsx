@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -83,6 +84,7 @@ export default function FactoryBooksScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="Factory books menu" style={styles.menuButton}>
             <MaterialCommunityIcons name="view-dashboard" size={19} color="#FFFFFF" />
           </Pressable>
+          <BrandHeaderLogo />
         </View>
 
         <ScrollView

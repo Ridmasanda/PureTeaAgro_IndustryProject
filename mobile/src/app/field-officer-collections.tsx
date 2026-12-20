@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import {
   getCollectionFarmers,
   getFarmerTeaLands,
@@ -383,7 +384,7 @@ export default function FieldOfficerCollectionsScreen() {
                   <MaterialCommunityIcons name="arrow-left" size={21} color="#16834B" />
                 </Pressable>
                 <ThemedText type="smallBold" style={styles.headerTitle}>Record Leaf Collection</ThemedText>
-                <ThemedText style={styles.headerBrand}>PureTeaAgro</ThemedText>
+                <BrandHeaderLogo />
               </View>
 
               <ScrollView

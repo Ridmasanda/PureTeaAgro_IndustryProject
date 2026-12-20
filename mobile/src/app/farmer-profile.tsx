@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { getStoredUser, type AuthUser } from '@/services/auth-api';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { getProfilePhotoSource, getStoredUser, type AuthUser, type AuthenticatedPhotoSource } from '@/services/auth-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -20,14 +22,24 @@ const profileActions: [IconName, string][] = [
 
 export default function FarmerProfileScreen() {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [profilePhotoSource, setProfilePhotoSource] = useState<AuthenticatedPhotoSource | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
-    getStoredUser().then((storedUser) => {
+    getStoredUser().then(async (storedUser) => {
       if (isMounted) {
         setUser(storedUser);
       }
+
+      if (storedUser?._id) {
+        const source = await getProfilePhotoSource(storedUser.profilePhotoUrl, storedUser._id);
+        if (isMounted) {
+          setProfilePhotoSource(source);
+        }
+      }
+    }).catch((error: unknown) => {
+      console.error('Unable to load farmer profile.', error);
     });
 
     return () => {
@@ -54,14 +66,27 @@ export default function FarmerProfileScreen() {
               <MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" />
             </Pressable>
             <View style={styles.brandRow}>
-              <Image source={require('@/assets/images/icon.png')} style={styles.brandLogo} resizeMode="contain" />
               <ThemedText type="smallBold" style={styles.brand}>PureTeaAgro</ThemedText>
             </View>
-            <View style={styles.headerSpace} />
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.profileHero}>
-            <View style={styles.avatar}><MaterialCommunityIcons name="account" size={45} color="#168B3E" /></View>
+            <View style={styles.avatar}>
+              {profilePhotoSource ? (
+                <Image
+                  source={profilePhotoSource}
+                  style={styles.avatarImage}
+                  cachePolicy="none"
+                  onError={(event) => {
+                    console.warn('Unable to display farmer profile photo.', event.error);
+                    setProfilePhotoSource(null);
+                  }}
+                />
+              ) : (
+                <MaterialCommunityIcons name="account" size={45} color="#168B3E" />
+              )}
+            </View>
             <View style={styles.heroDetails}>
               <ThemedText type="smallBold" style={styles.name}>{user?.fullName || 'Farmer'}</ThemedText>
               <ThemedText type="small" style={styles.farmerId}>Farmer ID: FRM-00124</ThemedText>
@@ -113,7 +138,8 @@ const styles = StyleSheet.create({
   brand: { color: '#19833A', fontSize: 15 },
   headerSpace: { width: 36 },
   profileHero: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 16, backgroundColor: '#EAF8EE', borderWidth: 1, borderColor: '#C5E8CD', marginBottom: 12 },
-  avatar: { width: 78, height: 78, borderRadius: 40, backgroundColor: '#D5F0D9', borderWidth: 2, borderColor: '#6BBC7A', alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 78, height: 78, borderRadius: 40, overflow: 'hidden', backgroundColor: '#D5F0D9', borderWidth: 2, borderColor: '#6BBC7A', alignItems: 'center', justifyContent: 'center' },
+  avatarImage: { width: '100%', height: '100%' },
   heroDetails: { marginLeft: 14 },
   name: { color: '#174B32', fontSize: 20 },
   farmerId: { color: '#5A806B', marginTop: 2 },

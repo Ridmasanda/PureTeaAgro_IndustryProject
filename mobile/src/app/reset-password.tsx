@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 function formatTimer(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -50,6 +51,9 @@ export default function ResetPasswordScreen() {
       <View style={styles.overlay} />
 
       <SafeAreaView style={styles.safeArea}>
+        <View style={styles.topLogo}>
+          <BrandHeaderLogo />
+        </View>
         <ScrollView
           bounces={false}
           contentContainerStyle={styles.content}
@@ -197,6 +201,12 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     paddingHorizontal: 34,
+  },
+  topLogo: {
+    position: 'absolute',
+    top: 8,
+    right: 16,
+    zIndex: 1,
   },
   content: {
     paddingBottom: 26,

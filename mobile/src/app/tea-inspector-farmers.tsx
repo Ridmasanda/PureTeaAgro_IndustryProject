@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DashboardTab = 'Home' | 'Farmers' | 'Visits' | 'Alerts' | 'Profile';
@@ -318,10 +319,7 @@ export default function TeaInspectorFarmersScreen() {
             <ThemedText type="small" style={styles.headerSubtitle}>Farmers in your assigned area</ThemedText>
           ) : null}
         </View>
-        <View style={styles.headerLeaves} pointerEvents="none">
-          <MaterialCommunityIcons name="leaf" size={43} color="#70C99B" />
-          <MaterialCommunityIcons name="leaf" size={30} color="#9BDAB7" style={styles.headerLeafSmall} />
-        </View>
+        <BrandHeaderLogo />
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>

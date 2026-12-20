@@ -5,6 +5,7 @@ import { ImageBackground, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 export default function FieldOfficerDiarySuccessScreen() {
   return (
@@ -15,6 +16,9 @@ export default function FieldOfficerDiarySuccessScreen() {
       <StatusBar style="dark" />
       <View style={styles.overlay} />
       <SafeAreaView style={styles.safeArea}>
+        <View style={styles.brandLogo}>
+          <BrandHeaderLogo />
+        </View>
         <View style={styles.content}>
           <View style={styles.successCard}>
             <View style={styles.successDecor}>
@@ -63,6 +67,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(246,255,248,0.58)' },
   safeArea: { flex: 1, paddingHorizontal: 18 },
+  brandLogo: { position: 'absolute', top: 8, right: 16, zIndex: 1 },
   content: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   successCard: {
     width: '100%',

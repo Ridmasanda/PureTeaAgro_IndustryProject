@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getTeaLand, type TeaLand } from '@/services/tea-land-api';
 
 const landSectors = {
@@ -79,7 +80,7 @@ function BottomTab({
   );
 }
 
-export default function FieldOfficerTeaLandDetailsScreen() {
+export default function TeaLandDetailsScreen() {
   const params = useLocalSearchParams<{
     name?: string;
     id?: string;
@@ -163,11 +164,10 @@ export default function FieldOfficerTeaLandDetailsScreen() {
                 <MaterialCommunityIcons name="arrow-left" size={22} color="#233A4B" />
               </Pressable>
               <View style={styles.headerCopy}>
-                <ThemedText type="smallBold" style={styles.headerTitle}>Tea Land Details</ThemedText>
+                <ThemedText type="smallBold" numberOfLines={1} ellipsizeMode="tail" style={styles.headerTitle}>{landName}</ThemedText>
+                <ThemedText style={styles.headerSubtitle}>{areaLabel}</ThemedText>
               </View>
-              <View style={styles.headerButton}>
-                <MaterialCommunityIcons name="sprout" size={19} color="#16834B" />
-              </View>
+              <BrandHeaderLogo />
             </View>
 
             <View style={styles.landIdCard}>
@@ -255,6 +255,19 @@ export default function FieldOfficerTeaLandDetailsScreen() {
               </View>
             </View>
 
+            <View style={styles.detailsCard}>
+              <View style={styles.detailRow}>
+                <MaterialCommunityIcons name="ruler-square" size={15} color="#95A9A0" />
+                <ThemedText style={styles.detailLabel}>Total Land Size</ThemedText>
+                <ThemedText type="smallBold" numberOfLines={1} style={styles.detailValue}>{areaValue}</ThemedText>
+              </View>
+              <View style={styles.detailRow}>
+                <MaterialCommunityIcons name="card-account-details-outline" size={15} color="#95A9A0" />
+                <ThemedText style={styles.detailLabel}>Land Registration No.</ThemedText>
+                <ThemedText type="smallBold" numberOfLines={1} style={styles.detailValue}>{registrationNumber || '—'}</ThemedText>
+              </View>
+            </View>
+
             {sectors.map((sector) => {
               const isSelected = selectedSector === sector.id;
               const isRestricted = sector.status === 'PHI Restricted';
@@ -283,11 +296,11 @@ export default function FieldOfficerTeaLandDetailsScreen() {
                       <MaterialCommunityIcons name={sector.icon} size={20} color={sector.color} />
                   </View>
                   <View style={styles.sectorCopy}>
-                    <ThemedText type="smallBold" style={styles.sectorName}>{sector.name}</ThemedText>
+                    <ThemedText type="smallBold" numberOfLines={1} ellipsizeMode="tail" style={styles.sectorName}>{sector.name}</ThemedText>
                     <ThemedText style={styles.sectorSize}>{sector.size}</ThemedText>
                   </View>
                   <View style={[styles.statusBadge, isRestricted ? styles.statusRestricted : isReady ? styles.statusReady : styles.statusFollow]}>
-                    <ThemedText style={[styles.statusText, isRestricted ? styles.statusRestrictedText : isReady ? styles.statusReadyText : styles.statusFollowText]}>
+                    <ThemedText numberOfLines={1} style={[styles.statusText, isRestricted ? styles.statusRestrictedText : isReady ? styles.statusReadyText : styles.statusFollowText]}>
                       {sector.status}
                     </ThemedText>
                   </View>
@@ -318,8 +331,32 @@ export default function FieldOfficerTeaLandDetailsScreen() {
             <BottomTab icon="account-outline" label="Profile" onPress={() => router.push('/field-officer-profile')} />
           </View>
         </View>
+        {isFarmer && (
+          <View style={styles.bottomNav}>
+            <FarmerNavItem icon="home-outline" label="Home" onPress={() => router.replace('/farmer-dashboard')} />
+            <FarmerNavItem icon="map" label="My Lands" active onPress={() => router.replace('/farmer-my-tea-lands')} />
+            <FarmerNavItem icon="flask-outline" label="Agrochemicals" onPress={() => router.push('/farmer-agrochemicals')} />
+            <FarmerNavItem icon="bell-outline" label="Notifications" onPress={() => router.push('/farmer-notification')} />
+            <FarmerNavItem icon="account-outline" label="Profile" onPress={() => router.push('/farmer-profile')} />
+          </View>
+        )}
       </SafeAreaView>
     </ImageBackground>
+  );
+}
+
+function FarmerNavItem({ icon, label, active, onPress }: {
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={styles.navItem}>
+      <MaterialCommunityIcons name={icon} size={22} color={active ? '#168B3E' : '#58776A'} />
+      <ThemedText type="small" style={[styles.navLabel, active && styles.navLabelActive]}>{label}</ThemedText>
+      {active && <View style={styles.navIndicator} />}
+    </Pressable>
   );
 }
 
@@ -438,5 +475,15 @@ const styles = StyleSheet.create({
   bottomTab: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 54 },
   bottomLabel: { color: '#9CA6B3', fontSize: 8, lineHeight: 11 },
   bottomLabelActive: { color: '#16834B', fontWeight: '700' },
+  headerSubtitle: { color: '#64776F', fontSize: 11, lineHeight: 15, marginTop: 2 },
+  detailsCard: { marginHorizontal: 14, marginTop: 13, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.96)', paddingHorizontal: 12, paddingVertical: 8 },
+  detailRow: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  detailLabel: { color: '#64776F', fontSize: 12, lineHeight: 17, flex: 1 },
+  detailValue: { color: '#26384D', fontSize: 13, lineHeight: 18, maxWidth: '48%', textAlign: 'right' },
+  bottomNav: { height: 62, borderTopWidth: 1, borderTopColor: '#D9E9DC', backgroundColor: 'rgba(255,255,255,0.98)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
+  navItem: { alignItems: 'center', justifyContent: 'center', minWidth: 58, height: 60 },
+  navLabel: { color: '#648074', fontSize: 9, lineHeight: 12, marginTop: 2 },
+  navLabelActive: { color: '#168B3E', fontWeight: '700' },
+  navIndicator: { width: 20, height: 2, borderRadius: 1, backgroundColor: '#168B3E', marginTop: 3 },
   pressed: { opacity: 0.82 },
 });

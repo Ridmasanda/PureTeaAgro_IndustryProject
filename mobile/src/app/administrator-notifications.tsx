@@ -18,6 +18,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Recipient = 'All Farmers' | 'All Inspectors' | 'All Leaf Collectors' | 'Specific User' | 'Specific District';
@@ -146,7 +147,7 @@ export default function AdministratorNotificationsScreen() {
               <MaterialCommunityIcons name="arrow-left" size={22} color="#155B35" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.headerTitle}>Notifications</ThemedText>
-            <MaterialCommunityIcons name="bell" size={20} color="#176B32" />
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.screenTabs}>

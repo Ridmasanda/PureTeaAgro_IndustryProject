@@ -6,6 +6,7 @@ import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 export type CollectorTab =
   | 'Home'
@@ -46,10 +47,18 @@ export function CollectorDashboardShell({
           <ScrollView
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}>
+            <View style={styles.brandHeader}>
+              <BrandHeaderLogo />
+            </View>
             {children}
           </ScrollView>
         ) : (
-          <View style={styles.content}>{children}</View>
+          <View style={styles.content}>
+            <View style={styles.brandHeader}>
+              <BrandHeaderLogo />
+            </View>
+            {children}
+          </View>
         )}
         <View style={styles.bottomNav}>
           {tabs.map((tab) => {
@@ -87,6 +96,7 @@ const styles = StyleSheet.create({
   },
   safeArea: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 10 },
+  brandHeader: { minHeight: 50, alignItems: 'flex-end', justifyContent: 'center', marginBottom: 4 },
   bottomNav: {
     minHeight: 62,
     flexDirection: 'row',

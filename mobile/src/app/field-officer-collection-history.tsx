@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { getMyLeafCollections, type LeafCollection } from '@/services/leaf-collection-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -217,7 +218,7 @@ export default function FieldOfficerCollectionHistoryScreen() {
               <ThemedText type="smallBold" style={styles.headerTitle}>
                 {selectedCollection ? 'Collection Details' : 'Green Leaf Collections'}
               </ThemedText>
-              <ThemedText style={styles.headerBrand}>PureTeaAgro</ThemedText>
+              <BrandHeaderLogo />
             </View>
 
             {selectedCollection ? (

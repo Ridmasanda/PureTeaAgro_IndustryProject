@@ -1,3 +1,7 @@
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS profile_photo BYTEA,
+  ADD COLUMN IF NOT EXISTS profile_photo_mime_type TEXT;
+
 CREATE TABLE IF NOT EXISTS tea_lands (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   farmer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -51,37 +55,46 @@ CREATE TABLE IF NOT EXISTS approved_agrochemicals (
   active_ingredient TEXT NOT NULL,
   phi_days INTEGER CHECK (phi_days IS NULL OR phi_days >= 0),
   minimum_gap_days INTEGER CHECK (minimum_gap_days IS NULL OR minimum_gap_days >= 0),
+  minimum_gap_label TEXT,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (chemical_type, product_name)
 );
 
-INSERT INTO approved_agrochemicals (chemical_type, product_name, active_ingredient)
+ALTER TABLE approved_agrochemicals
+  ADD COLUMN IF NOT EXISTS minimum_gap_label TEXT;
+
+INSERT INTO approved_agrochemicals (
+  chemical_type, product_name, active_ingredient, phi_days, minimum_gap_days, minimum_gap_label
+)
 VALUES
-  ('Fertilizer', 'GreenGrow Fertilizer', 'GreenGrow Fertilizer'),
-  ('Fertilizer', 'RootBoost Fertilizer', 'RootBoost Fertilizer'),
-  ('Pesticide', 'Brunolium/Tar Acids', 'Brunolium/Tar Acids'),
-  ('Pesticide', 'Calcium hydroxide', 'Calcium hydroxide'),
-  ('Pesticide', 'Chlorantraniliprole', 'Chlorantraniliprole'),
-  ('Pesticide', 'Copper hydroxide', 'Copper hydroxide'),
-  ('Pesticide', 'Copper oxide', 'Copper oxide'),
-  ('Pesticide', 'Copper sulphate', 'Copper sulphate'),
-  ('Pesticide', 'Diazinon', 'Diazinon'),
-  ('Pesticide', 'Diuron', 'Diuron'),
-  ('Pesticide', 'Emamectin Benzoate', 'Emamectin Benzoate'),
-  ('Pesticide', 'Fipronil', 'Fipronil'),
-  ('Pesticide', 'Fluopyram', 'Fluopyram'),
-  ('Pesticide', 'Glufosinate ammonium', 'Glufosinate ammonium'),
-  ('Pesticide', 'Glyphosate', 'Glyphosate'),
-  ('Pesticide', 'Hexaconazole', 'Hexaconazole'),
-  ('Pesticide', 'MCPA', 'MCPA'),
-  ('Pesticide', 'Methyl Isothiocyanate/Metam', 'Methyl Isothiocyanate/Metam'),
-  ('Pesticide', 'Oxyfluorfen', 'Oxyfluorfen'),
-  ('Pesticide', 'Propiconazole', 'Propiconazole'),
-  ('Pesticide', 'Sulphur', 'Sulphur'),
-  ('Pesticide', 'Tebuconazole', 'Tebuconazole')
-ON CONFLICT (chemical_type, product_name) DO NOTHING;
+  ('Fertilizer', 'GreenGrow Fertilizer', 'GreenGrow Fertilizer', NULL, NULL, NULL),
+  ('Fertilizer', 'RootBoost Fertilizer', 'RootBoost Fertilizer', NULL, NULL, NULL),
+  ('Pesticide', 'Brunolium/Tar Acids', 'Brunolium/Tar Acids', NULL, NULL, NULL),
+  ('Pesticide', 'Calcium hydroxide', 'Calcium hydroxide', NULL, NULL, NULL),
+  ('Pesticide', 'Chlorantraniliprole', 'Chlorantraniliprole', NULL, NULL, NULL),
+  ('Pesticide', 'Copper hydroxide', 'Copper hydroxide', 7, 8, '7 to 10 days'),
+  ('Pesticide', 'Copper oxide', 'Copper oxide', 7, 8, '7 to 10 days'),
+  ('Pesticide', 'Copper sulphate', 'Copper sulphate', 7, 8, '7 to 10 days'),
+  ('Pesticide', 'Diazinon', 'Diazinon', NULL, NULL, NULL),
+  ('Pesticide', 'Diuron', 'Diuron', 7, NULL, 'No gap day, max 2 applications per year'),
+  ('Pesticide', 'Emamectin Benzoate', 'Emamectin Benzoate', NULL, NULL, NULL),
+  ('Pesticide', 'Fipronil', 'Fipronil', NULL, NULL, NULL),
+  ('Pesticide', 'Fluopyram', 'Fluopyram', NULL, NULL, NULL),
+  ('Pesticide', 'Glufosinate ammonium', 'Glufosinate ammonium', 7, NULL, 'Max 2 per year'),
+  ('Pesticide', 'Glyphosate', 'Glyphosate', 7, NULL, 'Max 2 per year'),
+  ('Pesticide', 'Hexaconazole', 'Hexaconazole', 14, 12, '10 to 14 days'),
+  ('Pesticide', 'MCPA', 'MCPA', 7, NULL, 'Max 2 per year'),
+  ('Pesticide', 'Methyl Isothiocyanate/Metam', 'Methyl Isothiocyanate/Metam', NULL, NULL, NULL),
+  ('Pesticide', 'Oxyfluorfen', 'Oxyfluorfen', 7, NULL, 'Max 2 per year'),
+  ('Pesticide', 'Propiconazole', 'Propiconazole', 14, 12, '10 to 14 days'),
+  ('Pesticide', 'Sulphur', 'Sulphur', 14, NULL, NULL),
+  ('Pesticide', 'Tebuconazole', 'Tebuconazole', 14, 12, '10 to 14 days')
+ON CONFLICT (chemical_type, product_name) DO UPDATE
+SET phi_days = COALESCE(approved_agrochemicals.phi_days, EXCLUDED.phi_days),
+    minimum_gap_days = COALESCE(approved_agrochemicals.minimum_gap_days, EXCLUDED.minimum_gap_days),
+    minimum_gap_label = COALESCE(approved_agrochemicals.minimum_gap_label, EXCLUDED.minimum_gap_label);
 
 CREATE TABLE IF NOT EXISTS agrochemical_applications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -106,6 +119,14 @@ ALTER TABLE agrochemical_applications
 ALTER TABLE agrochemical_applications
   ADD COLUMN IF NOT EXISTS minimum_gap_days INTEGER
   CHECK (minimum_gap_days IS NULL OR minimum_gap_days >= 0);
+
+UPDATE agrochemical_applications AS application
+SET phi_days = COALESCE(application.phi_days, chemical.phi_days),
+    minimum_gap_days = COALESCE(application.minimum_gap_days, chemical.minimum_gap_days)
+FROM approved_agrochemicals AS chemical
+WHERE application.chemical_type = chemical.chemical_type
+  AND application.product_name = chemical.product_name
+  AND (application.phi_days IS NULL OR application.minimum_gap_days IS NULL);
 
 CREATE INDEX IF NOT EXISTS agrochemical_applications_farmer_date_idx
   ON agrochemical_applications (farmer_id, application_date DESC, created_at DESC);

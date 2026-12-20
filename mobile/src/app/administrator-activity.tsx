@@ -17,6 +17,7 @@ import {
   type AdministratorTab,
 } from '@/app/administrator-home';
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type LogType = 'Application Logs' | 'Blockchain Records';
@@ -150,6 +151,7 @@ export default function AdministratorActivityScreen() {
               style={styles.refreshButton}>
               <MaterialCommunityIcons name="history" size={20} color="#176B32" />
             </Pressable>
+            <BrandHeaderLogo />
           </View>
 
           <View style={styles.filtersGrid}>

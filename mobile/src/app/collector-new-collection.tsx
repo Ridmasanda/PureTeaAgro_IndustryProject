@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Farmer = { name: string; id: string };
@@ -533,7 +534,7 @@ export default function CollectorNewCollectionScreen() {
               <MaterialCommunityIcons name="arrow-left" size={21} color="#194D2D" />
             </Pressable>
             <ThemedText type="smallBold" style={styles.headerTitle}>{title}</ThemedText>
-            <View style={styles.headerSpacer} />
+            <BrandHeaderLogo />
           </View>
 
           <ScrollView

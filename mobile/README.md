@@ -64,8 +64,10 @@ status. Administrators can list the catalog with
 `GET /api/approved-agrochemicals`, add approved products with
 `POST /api/approved-agrochemicals`, and configure an existing product with
 `PATCH /api/approved-agrochemicals/:chemicalId`. The patch body contains
-`activeIngredient`, `phiDays`, `minimumGapDays`, and optional `isActive`.
-Farmers only see active products with both intervals configured.
+`activeIngredient`, `phiDays`, `minimumGapDays`, an optional descriptive
+`minimumGapLabel`, and optional `isActive`. Farmers see active products even
+when their PHI or minimum gap is not configured; incomplete products are shown
+but cannot be selected until an administrator configures both numeric values.
 
 Administrators, tea inspectors, and field officers can update sector status
 with `PATCH /api/tea-land-sectors/:sectorId/status` and a JSON body containing

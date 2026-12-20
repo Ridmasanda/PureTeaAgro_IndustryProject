@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type BatchStage = 'Withering' | 'Rolling' | 'Fermentation' | 'Drying' | 'Sorting';
@@ -135,12 +136,7 @@ function AppFrame({
           <ThemedText type="smallBold" style={styles.headerTitle}>
             {title}
           </ThemedText>
-          <View style={styles.brand}>
-            <MaterialCommunityIcons name="leaf" size={14} color={green} />
-            <ThemedText type="smallBold" style={styles.brandText}>
-              PureTeaAgro
-            </ThemedText>
-          </View>
+          <BrandHeaderLogo />
         </View>
         {children}
         <BottomNavigation />

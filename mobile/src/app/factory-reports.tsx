@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type ReportScreen = 'reports' | 'traceability' | 'verification';
@@ -129,7 +130,7 @@ export default function FactoryReportsScreen() {
             <MaterialCommunityIcons name="leaf" size={15} color={green} />
             <ThemedText type="smallBold" style={styles.brandName}>PureTeaAgro</ThemedText>
           </View>
-          <View style={styles.headerSpacer} />
+          <BrandHeaderLogo />
         </View>
 
         {screen === 'reports' ? (

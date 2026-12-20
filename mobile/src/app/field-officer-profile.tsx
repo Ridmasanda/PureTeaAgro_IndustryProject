@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import {
   ActivityIndicator,
-  Image,
   ImageBackground,
   Modal,
   Pressable,
@@ -16,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import {
   getFieldOfficerProfile,
   updateFieldOfficerProfile,
@@ -171,7 +171,7 @@ export default function FieldOfficerProfileScreen() {
               <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} style={styles.backButton}>
                 <MaterialCommunityIcons name="arrow-left" size={21} color="#176A4B" />
               </Pressable>
-              <Image accessibilityLabel="PureTeaAgro" source={require('@/assets/images/logo.png')} resizeMode="contain" style={styles.logo} />
+              <BrandHeaderLogo />
             </View>
 
             <ThemedText type="smallBold" style={styles.title}>Profile & Settings</ThemedText>

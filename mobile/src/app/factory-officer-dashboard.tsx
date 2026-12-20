@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -183,6 +184,7 @@ export default function FactoryOfficerDashboardScreen() {
             style={styles.headerButton}>
             <MaterialCommunityIcons name="account-outline" size={20} color="#31463A" />
           </Pressable>
+          <BrandHeaderLogo />
         </View>
 
         <ScrollView

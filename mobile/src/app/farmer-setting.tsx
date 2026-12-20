@@ -6,6 +6,7 @@ import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Switch, View
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Screen = 'main' | 'notifications' | 'language' | 'security' | 'support';
@@ -40,7 +41,7 @@ export default function FarmerSettingScreen() {
 }
 
 function Header({ title, onBack }: { title: string; onBack: () => void }) {
-  return <View style={styles.header}><Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={onBack} style={styles.backButton}><MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" /></Pressable><ThemedText type="smallBold" style={styles.headerTitle}>{title}</ThemedText><Image source={require('@/assets/images/icon.png')} style={styles.headerLogo} resizeMode="contain" /></View>;
+  return <View style={styles.header}><Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={onBack} style={styles.backButton}><MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" /></Pressable><ThemedText type="smallBold" style={styles.headerTitle}>{title}</ThemedText><BrandHeaderLogo /></View>;
 }
 
 function MainSettings({ onNavigate }: { onNavigate: (screen: Screen) => void }) {

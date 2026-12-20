@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { BrandHeaderLogo } from '@/components/brand-header-logo';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type LeafQuality = 'Good' | 'Average' | 'Poor';
@@ -151,12 +152,7 @@ function ScreenFrame({
           <ThemedText type="smallBold" style={styles.headerTitle}>
             {headerTitle}
           </ThemedText>
-          <View style={styles.brandMark}>
-            <MaterialCommunityIcons name="leaf" size={18} color="#07824D" />
-            <ThemedText type="smallBold" style={styles.brandText}>
-              PureTeaAgro
-            </ThemedText>
-          </View>
+          <BrandHeaderLogo />
         </View>
         {children}
         <BottomNavigation />
