@@ -5,6 +5,43 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://test:test@l
 
 const pool = require('../src/config/db');
 const Collector = require('../src/models/Collector');
+const CollectorFarmerAssignment = require('../src/models/CollectorFarmerAssignment');
+
+test('returns every farmer assigned to the collector', async (t) => {
+  const originalQuery = pool.query;
+  t.after(() => {
+    pool.query = originalQuery;
+  });
+
+  let queryText;
+  let queryValues;
+  pool.query = async (text, values) => {
+    queryText = text;
+    queryValues = values;
+    return {
+      rows: [
+        {
+          id: 'farmer-1',
+          farmer_code: 'FRM-0001',
+          full_name: 'Pending Farmer',
+          district: 'Kandy',
+        },
+      ],
+    };
+  };
+
+  const farmers = await CollectorFarmerAssignment.findAssignedFarmers('collector-1');
+
+  assert.match(queryText, /assignment\.collector_id = \$1/);
+  assert.doesNotMatch(queryText, /farmer\.status = 'approved'/);
+  assert.deepEqual(queryValues, ['collector-1']);
+  assert.deepEqual(farmers, [{
+    id: 'farmer-1',
+    farmerId: 'FRM-0001',
+    name: 'Pending Farmer',
+    district: 'Kandy',
+  }]);
+});
 
 test('finds only collectors in the farmer-owned tea land district', async (t) => {
   const originalQuery = pool.query;

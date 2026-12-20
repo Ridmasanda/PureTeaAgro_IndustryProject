@@ -3,6 +3,7 @@ const express = require('express');
 const authenticate = require('../middleware/auth');
 const CollectorFarmerAssignment = require('../models/CollectorFarmerAssignment');
 const Collector = require('../models/Collector');
+const TeaLand = require('../models/TeaLand');
 const { requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -16,6 +17,27 @@ router.get('/me/assigned-farmers', authenticate, requireRole('leaf-collector'), 
       success: true,
       farmers,
     });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/me/assigned-farmers/:farmerId/tea-lands', authenticate, requireRole('leaf-collector'), async (req, res, next) => {
+  try {
+    const farmerUserId = await CollectorFarmerAssignment.findAssignedFarmer(
+      req.user._id,
+      req.params.farmerId,
+    );
+
+    if (!farmerUserId) {
+      return res.status(404).json({
+        success: false,
+        message: 'This farmer is not assigned to your account.',
+      });
+    }
+
+    const teaLands = await TeaLand.findByFarmer(farmerUserId);
+    return res.status(200).json({ success: true, teaLands });
   } catch (error) {
     return next(error);
   }

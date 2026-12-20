@@ -42,6 +42,7 @@ export type AssignedFarmer = {
   id: string;
   farmerId: string;
   name: string;
+  district?: string | null;
 };
 
 export type RegisterInput = {

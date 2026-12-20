@@ -3,6 +3,7 @@ require('dotenv').config();
 const dns = require('node:dns');
 const express = require('express');
 const cors = require('cors');
+const path = require('node:path');
 const { connectDB } = require('./config/db');
 const authRoutes = require('./routes/auth');
 const collectorRoutes = require('./routes/collectors');
@@ -12,6 +13,8 @@ const agrochemicalApplicationRoutes = require('./routes/agrochemical-application
 const harvestEligibilityRoutes = require('./routes/harvest-eligibility');
 const approvedAgrochemicalRoutes = require('./routes/approved-agrochemicals');
 const sectorStatusRoutes = require('./routes/sector-statuses');
+const greenLeafCollectionRoutes = require('./routes/green-leaf-collections');
+const { uploadDirectory } = require('./middleware/green-leaf-photo-upload');
 
 const dnsServers = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
   .split(',')
@@ -24,6 +27,7 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use('/uploads/green-leaf', express.static(path.join(uploadDirectory)));
 app.use('/api/auth', authRoutes);
 app.use('/api/collectors', collectorRoutes);
 app.use('/api/assignments', assignmentRoutes);
@@ -32,6 +36,7 @@ app.use('/api/agrochemical-applications', agrochemicalApplicationRoutes);
 app.use('/api/harvest-eligibility', harvestEligibilityRoutes);
 app.use('/api/approved-agrochemicals', approvedAgrochemicalRoutes);
 app.use('/api/tea-land-sectors', sectorStatusRoutes);
+app.use('/api/green-leaf-collections', greenLeafCollectionRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({

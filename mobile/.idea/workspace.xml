@@ -5,20 +5,23 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="59c811a3-d3e2-42d9-99cc-969d9aafaadf" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/../backend/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/../backend/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/package-lock.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/../backend/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/package.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../backend/src/middleware/auth.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/middleware/auth.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../backend/src/models/User.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/models/User.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/../backend/src/routes/auth.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/routes/auth.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/src/db/schema.sql" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/db/schema.sql" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/src/models/CollectorFarmerAssignment.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/models/CollectorFarmerAssignment.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/src/routes/collectors.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/routes/collectors.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/src/server.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/src/server.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../backend/test/collectors.test.js" beforeDir="false" afterPath="$PROJECT_DIR$/../backend/test/collectors.test.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app.json" beforeDir="false" afterPath="$PROJECT_DIR$/app.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/collector-collection-history.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-collection-history.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/collector-farmers.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-farmers.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/app/collector-home.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-home.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/app/collector-new-collection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-new-collection.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/app/collector-profile.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-profile.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/app/collector-registration.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/collector-registration.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/services/auth-api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/auth-api.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/services/collector-api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/collector-api.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
