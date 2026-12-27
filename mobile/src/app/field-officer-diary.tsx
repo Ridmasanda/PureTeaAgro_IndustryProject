@@ -374,7 +374,9 @@ export default function FieldOfficerDiaryScreen() {
                   {loadingLands && selectedFarmer ? (
                     <View style={styles.loadingSelection}>
                       <ActivityIndicator color="#087A4A" size="small" />
-                      <ThemedText style={styles.choiceSubtitle}>Loading {selectedFarmer.fullName}&apos;s tea lands...</ThemedText>
+                      <ThemedText style={styles.choiceSubtitle}>
+                        Loading {selectedFarmer.fullName}&apos;s tea lands...
+                      </ThemedText>
                     </View>
                   ) : null}
                 </>
@@ -411,9 +413,7 @@ export default function FieldOfficerDiaryScreen() {
                         </View>
                         <View style={styles.choiceDetails}>
                           <ThemedText type="smallBold" style={styles.choiceTitle}>{landRecord.landName}</ThemedText>
-                          <ThemedText style={styles.choiceSubtitle}>
-                            {landRecord.area} ha · {landRecord.district}
-                          </ThemedText>
+                          <ThemedText style={styles.choiceSubtitle}>{landRecord.area} ha · {landRecord.district}</ThemedText>
                           <ThemedText style={styles.choiceMeta} numberOfLines={1}>
                             {landRecord.address}{landRecord.teaVariety ? ` · ${landRecord.teaVariety}` : ''}
                           </ThemedText>
@@ -426,9 +426,7 @@ export default function FieldOfficerDiaryScreen() {
                       </Pressable>
                     );
                   }) : (
-                    <ThemedText style={styles.emptyMessage}>
-                      No tea lands are registered for this farmer.
-                    </ThemedText>
+                    <ThemedText style={styles.emptyMessage}>No tea lands are registered for this farmer.</ThemedText>
                   )}
                 </>
               )}
@@ -486,30 +484,19 @@ export default function FieldOfficerDiaryScreen() {
                 <>
                   <View style={styles.reviewCard}>
                     <ThemedText type="smallBold" style={styles.reviewHeading}>Diary Summary</ThemedText>
-                    <View style={styles.reviewRow}>
-                      <ThemedText style={styles.reviewLabel}>Farmer</ThemedText>
-                      <ThemedText style={styles.reviewValue}>{selectedFarmer?.fullName}</ThemedText>
-                    </View>
-                    <View style={styles.reviewRow}>
-                      <ThemedText style={styles.reviewLabel}>Tea land</ThemedText>
-                      <ThemedText style={styles.reviewValue}>{selectedLand?.landName}</ThemedText>
-                    </View>
-                    <View style={styles.reviewRow}>
-                      <ThemedText style={styles.reviewLabel}>Date</ThemedText>
-                      <ThemedText style={styles.reviewValue}>{formatDate(date)}</ThemedText>
-                    </View>
-                    <View style={styles.reviewRow}>
-                      <ThemedText style={styles.reviewLabel}>Activity</ThemedText>
-                      <ThemedText style={styles.reviewValue}>{selectedWork.replace('\n', ' ')}</ThemedText>
-                    </View>
-                    <View style={styles.reviewRow}>
-                      <ThemedText style={styles.reviewLabel}>Workers</ThemedText>
-                      <ThemedText style={styles.reviewValue}>{workers}</ThemedText>
-                    </View>
-                    <View style={styles.reviewRow}>
-                      <ThemedText style={styles.reviewLabel}>Working hours</ThemedText>
-                      <ThemedText style={styles.reviewValue}>{hours}</ThemedText>
-                    </View>
+                    {[
+                      ['Farmer', selectedFarmer?.fullName ?? ''],
+                      ['Tea land', selectedLand?.landName ?? ''],
+                      ['Date', formatDate(date)],
+                      ['Activity', selectedWork.replace('\n', ' ')],
+                      ['Workers', workers],
+                      ['Working hours', hours],
+                    ].map(([label, value]) => (
+                      <View key={label} style={styles.reviewRow}>
+                        <ThemedText style={styles.reviewLabel}>{label}</ThemedText>
+                        <ThemedText style={styles.reviewValue}>{value}</ThemedText>
+                      </View>
+                    ))}
                     {remarks.trim() ? (
                       <View style={styles.reviewRemarks}>
                         <ThemedText style={styles.reviewLabel}>Remarks</ThemedText>

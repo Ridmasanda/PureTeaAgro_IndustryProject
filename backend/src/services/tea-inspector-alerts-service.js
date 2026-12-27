@@ -110,6 +110,152 @@ async function createAdvisoryAlertForAllInspectors(title, message) {
   return rows.length;
 }
 
+function publicationRecipientQuery(recipientType, recipientValue) {
+  if (recipientType === 'all_inspectors') {
+    return {
+      sql: `SELECT id, $3::inspector_alert_type, $1, $2
+            FROM users
+            WHERE role = 'tea-inspector'
+              AND approval_status = 'approved'`,
+      values: [],
+    };
+  }
+  if (recipientType === 'all_farmers') {
+    return {
+      sql: `SELECT id, $3::inspector_alert_type, $1, $2
+            FROM users WHERE role = 'farmer'`,
+      values: [],
+    };
+  }
+  if (recipientType === 'all_collectors') {
+    return {
+      sql: `SELECT id, $3::inspector_alert_type, $1, $2
+            FROM users WHERE role = 'leaf-collector'`,
+      values: [],
+    };
+  }
+  if (recipientType === 'specific_user') {
+    return {
+      sql: `SELECT id, $3::inspector_alert_type, $1, $2
+            FROM users WHERE id = $4`,
+      values: [recipientValue],
+    };
+  }
+  return {
+    sql: `SELECT id, $3::inspector_alert_type, $1, $2
+          FROM users WHERE district ILIKE $4`,
+    values: [`%${recipientValue}%`],
+  };
+}
+
+async function publishOrScheduleAlert(createdBy, input) {
+  const recipientTypes = new Set([
+    'all_inspectors',
+    'all_farmers',
+    'all_collectors',
+    'specific_user',
+    'specific_district',
+  ]);
+  const alertTypes = new Set([
+    'agricultural_advisory',
+    'approved_chemical_guidance',
+    'system',
+  ]);
+  if (!recipientTypes.has(input.recipientType) || !alertTypes.has(input.alertType)) {
+    const error = new Error('Invalid alert publication settings.');
+    error.statusCode = 400;
+    throw error;
+  }
+  if (
+    (input.recipientType === 'specific_user' || input.recipientType === 'specific_district')
+    && !input.recipientValue
+  ) {
+    const error = new Error('Recipient value is required.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const scheduled = Boolean(input.scheduledAt);
+  const publicationResult = await pool.query(
+    `INSERT INTO inspector_alert_publications (
+       title, message, alert_type, recipient_type, recipient_value,
+       scheduled_at, status, created_by
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING *`,
+    [
+      input.title,
+      input.message,
+      input.alertType,
+      input.recipientType,
+      input.recipientValue || null,
+      input.scheduledAt || null,
+      scheduled ? 'scheduled' : 'sent',
+      createdBy,
+    ],
+  );
+  const publication = publicationResult.rows[0];
+  if (scheduled) return publication;
+
+  const recipient = publicationRecipientQuery(input.recipientType, input.recipientValue);
+  const result = await pool.query(
+    `INSERT INTO alerts (inspector_id, type, title, message)
+     ${recipient.sql}
+     ON CONFLICT DO NOTHING
+     RETURNING id`,
+    [
+      input.title,
+      input.message,
+      input.alertType,
+      ...recipient.values,
+    ],
+  );
+  await pool.query(
+    `UPDATE inspector_alert_publications
+     SET status = 'sent', sent_at = NOW()
+     WHERE id = $1`,
+    [publication.id],
+  );
+  return { ...publication, deliveredCount: result.rows.length, status: 'sent' };
+}
+
+async function sendScheduledAlerts() {
+  const { rows: publications } = await pool.query(
+    `SELECT *
+     FROM inspector_alert_publications
+     WHERE status = 'scheduled'
+       AND scheduled_at <= NOW()
+     ORDER BY scheduled_at, id
+     LIMIT 100`,
+  );
+  let sentCount = 0;
+  for (const publication of publications) {
+    const input = {
+      recipientType: publication.recipient_type,
+      recipientValue: publication.recipient_value,
+      alertType: publication.alert_type,
+      title: publication.title,
+      message: publication.message,
+      scheduledAt: null,
+    };
+    const recipient = publicationRecipientQuery(input.recipientType, input.recipientValue);
+    const insertResult = await pool.query(
+      `INSERT INTO alerts (inspector_id, type, title, message)
+       ${recipient.sql}
+       ON CONFLICT DO NOTHING
+       RETURNING id`,
+      [input.title, input.message, input.alertType, ...recipient.values],
+    );
+    await pool.query(
+      `UPDATE inspector_alert_publications
+       SET status = 'sent', sent_at = NOW()
+       WHERE id = $1`,
+      [publication.id],
+    );
+    sentCount += insertResult.rows.length;
+  }
+  return sentCount;
+}
+
 module.exports = {
   listAlerts,
   getUnreadAlertCount,
@@ -117,4 +263,6 @@ module.exports = {
   markAllAlertsRead,
   createUpcomingVisitAlerts,
   createAdvisoryAlertForAllInspectors,
+  publishOrScheduleAlert,
+  sendScheduledAlerts,
 };

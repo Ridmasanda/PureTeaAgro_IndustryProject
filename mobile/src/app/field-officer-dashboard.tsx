@@ -130,12 +130,15 @@ export default function FieldOfficerDashboardScreen() {
               </View>
             </View>
 
-            <View style={styles.dashboardPanel}>
-              <View style={styles.metricsGrid}>
-                {metrics.map((metric) => (
-                  <MetricCard key={metric.label} metric={metric} />
-                ))}
-              </View>
+            <ThemedText type="smallBold" style={styles.sectionHeading}>
+              <MaterialCommunityIcons name="lightning-bolt" size={15} color="#16804A" /> Today&apos;s Work
+            </ThemedText>
+
+            <View style={styles.metricsGrid}>
+              {metrics.map((metric) => (
+                <MetricCard key={metric.label} metric={metric} />
+              ))}
+            </View>
 
               <ThemedText type="smallBold" style={styles.sectionHeading}>
                 <MaterialCommunityIcons name="lightning-bolt" size={17} color="#16804A" /> Quick Actions
@@ -196,7 +199,6 @@ export default function FieldOfficerDashboardScreen() {
                   </View>
                 ))}
               </View>
-            </View>
           </ScrollView>
 
           <View style={styles.bottomNavigation}>

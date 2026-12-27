@@ -16,6 +16,7 @@ const configuredApiBaseUrl = configuredApiUrl
 const API_URL = configuredApiBaseUrl.replace(/\/+$/, '');
 const AUTH_TOKEN_KEY = '@pureteaagro/auth-token';
 const AUTH_USER_KEY = '@pureteaagro/auth-user';
+export const authUserQueryKey = ['auth', 'user'] as const;
 
 export type AuthRole =
   | 'administrator'
@@ -164,11 +165,12 @@ export async function login(email: string, password: string): Promise<AuthRespon
       password,
     });
 
-    queryClient.clear();
     await AsyncStorage.multiSet([
       [AUTH_TOKEN_KEY, response.data.token],
       [AUTH_USER_KEY, JSON.stringify(response.data.user)],
     ]);
+    queryClient.clear();
+    queryClient.setQueryData(authUserQueryKey, response.data.user);
 
     return response.data;
   } catch (error) {
@@ -216,6 +218,7 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
         [AUTH_TOKEN_KEY, response.data.token],
         [AUTH_USER_KEY, JSON.stringify(response.data.user)],
       ]);
+      queryClient.setQueryData(authUserQueryKey, response.data.user);
     }
 
     return response.data;

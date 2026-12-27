@@ -19,6 +19,7 @@ const sectorStatusRoutes = require('./routes/sector-statuses');
 const greenLeafCollectionRoutes = require('./routes/green-leaf-collections');
 const { uploadDirectory } = require('./middleware/green-leaf-photo-upload');
 const teaInspectorRoutes = require('./routes/tea-inspector');
+const correctiveProofRoutes = require('./routes/corrective-proofs');
 const { scheduleUpcomingVisitAlertJob } = require('./services/tea-inspector-alert-scheduler');
 
 const dnsServers = (process.env.DNS_SERVERS || '8.8.8.8,1.1.1.1')
@@ -46,6 +47,7 @@ app.use('/api/approved-agrochemicals', approvedAgrochemicalRoutes);
 app.use('/api/tea-land-sectors', sectorStatusRoutes);
 app.use('/api/green-leaf-collections', greenLeafCollectionRoutes);
 app.use('/api/tea-inspector', teaInspectorRoutes);
+app.use('/api/farmer', correctiveProofRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
