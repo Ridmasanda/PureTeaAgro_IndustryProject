@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type BatchStage = 'Withering' | 'Rolling' | 'Fermentation' | 'Drying' | 'Sorting';
@@ -76,40 +77,8 @@ const startingBatches: Batch[] = [
   },
 ];
 
-const navItems: [string, IconName][] = [
-  ['Home', 'home-outline'],
-  ['Books', 'book-open-variant'],
-  ['Alerts', 'bell-outline'],
-  ['Reports', 'chart-bar'],
-  ['Profile', 'account-outline'],
-];
-
 function BottomNavigation() {
-  return (
-    <View style={styles.bottomNav}>
-      {navItems.map(([label, icon]) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityState={{ selected: label === 'Books' }}
-          key={label}
-          onPress={() => {
-            if (label === 'Home') router.replace('/factory-officer-dashboard');
-            else if (label === 'Books') router.replace('/factory-books');
-            else if (label === 'Alerts') router.replace('/factory-officer-notifications');
-            else if (label === 'Reports') router.replace('/factory-reports');
-            else if (label === 'Profile') router.replace('/factory-officer-profile');
-            else router.replace('/factory-officer-dashboard');
-          }}
-          style={styles.navItem}>
-          <MaterialCommunityIcons name={icon} size={18} color={label === 'Books' ? green : '#7B8780'} />
-          <ThemedText type="small" style={[styles.navLabel, label === 'Books' && styles.navLabelSelected]}>
-            {label}
-          </ThemedText>
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <FactoryOfficerBottomNav activeTab="Books" />;
 }
 
 function AppFrame({
@@ -648,10 +617,6 @@ const styles = StyleSheet.create({
   progressCircleDone: { borderColor: '#118857', backgroundColor: '#118857' },
   progressLabel: { color: '#829097', fontSize: 5.5 },
   progressLabelSelected: { color: '#0B5B3C', fontWeight: '700' },
-  bottomNav: { minHeight: 45, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: '#E4EAE4', backgroundColor: 'rgba(255,255,255,0.98)' },
-  navItem: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', gap: 1 },
-  navLabel: { color: '#78837B', fontSize: 7, lineHeight: 10 },
-  navLabelSelected: { color: green, fontWeight: '700' },
   modalBackdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: 26, backgroundColor: 'rgba(23, 38, 28, 0.35)' },
   modalCard: { padding: 14, borderRadius: 14, backgroundColor: '#FFFFFF' },
   modalTitle: { color: '#294533', fontSize: 12, marginBottom: 6 },

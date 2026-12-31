@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type DispatchStatus = 'Dispatched' | 'Pending';
@@ -41,40 +42,8 @@ const startingRecords: DispatchRecord[] = [
   { id: 'DISP-00121', batch: 'BATCH-00114', grade: 'OP', quantity: '450 kg', destination: 'Galle', packed: '20 Sep 2026', status: 'Dispatched' },
 ];
 
-const navItems: [string, IconName][] = [
-  ['Home', 'home-outline'],
-  ['Books', 'book-open-variant'],
-  ['Alerts', 'bell-outline'],
-  ['Reports', 'chart-bar'],
-  ['Profile', 'account-outline'],
-];
-
 function BottomNavigation() {
-  return (
-    <View style={styles.bottomNav}>
-      {navItems.map(([label, icon]) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityState={{ selected: label === 'Books' }}
-          key={label}
-          onPress={() => {
-            if (label === 'Home') router.replace('/factory-officer-dashboard');
-            else if (label === 'Books') router.replace('/factory-books');
-            else if (label === 'Alerts') router.replace('/factory-officer-notifications');
-            else if (label === 'Reports') router.replace('/factory-reports');
-            else if (label === 'Profile') router.replace('/factory-officer-profile');
-            else router.replace('/factory-officer-dashboard');
-          }}
-          style={styles.navItem}>
-          <MaterialCommunityIcons name={icon} size={18} color={label === 'Books' ? green : '#7B8780'} />
-          <ThemedText type="small" style={[styles.navLabel, label === 'Books' && styles.navLabelSelected]}>
-            {label}
-          </ThemedText>
-        </Pressable>
-      ))}
-    </View>
-  );
+  return <FactoryOfficerBottomNav activeTab="Books" />;
 }
 
 function ScreenFrame({
@@ -414,10 +383,6 @@ const styles = StyleSheet.create({
   detailText: { color: '#88968E', fontSize: 7, lineHeight: 10 },
   detailStrong: { color: '#46574C', fontSize: 7 },
   emptyText: { color: '#738177', textAlign: 'center', fontSize: 10, padding: 24 },
-  bottomNav: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: '#E4EAE4', backgroundColor: 'rgba(255,255,255,0.98)' },
-  navItem: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', gap: 1 },
-  navLabel: { color: '#78837B', fontSize: 7, lineHeight: 10 },
-  navLabelSelected: { color: green, fontWeight: '700' },
   formScreen: { flexGrow: 1, gap: 9, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 15 },
   formGroup: { marginBottom: 2 },
   formLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },

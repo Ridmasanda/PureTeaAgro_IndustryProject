@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type LeafQuality = 'Good' | 'Average' | 'Poor';
@@ -68,54 +69,12 @@ const initialRecords: LeafRecord[] = [
   },
 ];
 
-const bottomNavigation: [string, IconName][] = [
-  ['Home', 'home-outline'],
-  ['Books', 'book-open-variant'],
-  ['Alerts', 'bell-outline'],
-  ['Reports', 'chart-bar'],
-  ['Profile', 'account-outline'],
-];
-
 const farmers = ['Nimal Perera', 'Sunil Silva', 'Wimal Jayasinghe', 'Kamal Perera'];
 const lands = ['Land 001', 'Land 002', 'Land 003', 'Land 004'];
 const collectors = ['Sunil Silva', 'Kamal Perera', 'Santhosh', 'Nimal Perera'];
 
 function BottomNavigation() {
-  return (
-    <View style={styles.bottomNav}>
-      {bottomNavigation.map(([label, icon]) => {
-        const selected = label === 'Books';
-        return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ selected }}
-            key={label}
-            onPress={() => {
-              if (label === 'Home') {
-                router.replace('/factory-officer-dashboard');
-              } else if (label === 'Books') {
-                router.replace('/factory-books');
-              } else if (label === 'Reports') {
-                router.replace('/factory-reports');
-              } else if (label === 'Alerts') {
-                router.replace('/factory-officer-notifications');
-              } else if (label === 'Profile') {
-                router.replace('/factory-officer-profile');
-              } else {
-                router.replace('/factory-officer-dashboard');
-              }
-            }}
-            style={styles.navItem}>
-            <MaterialCommunityIcons name={icon} size={19} color={selected ? '#087B4A' : '#78837B'} />
-            <ThemedText type="small" style={[styles.navLabel, selected && styles.navLabelSelected]}>
-              {label}
-            </ThemedText>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+  return <FactoryOfficerBottomNav activeTab="Books" />;
 }
 
 function ScreenFrame({
@@ -816,31 +775,6 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     opacity: 0.84,
-  },
-  bottomNav: {
-    minHeight: 47,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    borderTopWidth: 1,
-    borderTopColor: '#E7ECE6',
-    backgroundColor: 'rgba(255,255,255,0.98)',
-  },
-  navItem: {
-    flex: 1,
-    minHeight: 43,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1,
-  },
-  navLabel: {
-    color: '#78837B',
-    fontSize: 7,
-    lineHeight: 10,
-  },
-  navLabelSelected: {
-    color: '#087B4A',
-    fontWeight: '700',
   },
   modalBackdrop: {
     flex: 1,

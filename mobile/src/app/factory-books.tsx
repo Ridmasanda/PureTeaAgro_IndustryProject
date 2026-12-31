@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -51,14 +52,6 @@ const books: {
     tint: '#FFF6EB',
     iconTint: '#E87819',
   },
-];
-
-const navigation: [string, IconName][] = [
-  ['Home', 'home-outline'],
-  ['Books', 'book-open-variant'],
-  ['Alerts', 'bell-outline'],
-  ['Reports', 'chart-bar'],
-  ['Profile', 'account-outline'],
 ];
 
 export default function FactoryBooksScreen() {
@@ -129,37 +122,7 @@ export default function FactoryBooksScreen() {
           </View>
         </ScrollView>
 
-        <View style={styles.bottomNav}>
-          {navigation.map(([label, icon]) => {
-            const selected = label === 'Books';
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected }}
-                key={label}
-                onPress={() => {
-                  if (label === 'Home') {
-                    router.replace('/factory-officer-dashboard');
-                  } else if (label === 'Alerts') {
-                    router.replace('/factory-officer-notifications');
-                  } else if (label === 'Reports') {
-                    router.replace('/factory-reports');
-                  } else if (label === 'Profile') {
-                    router.replace('/factory-officer-profile');
-                  } else if (label !== 'Books') {
-                    router.replace('/factory-officer-dashboard');
-                  }
-                }}
-                style={styles.navItem}>
-                <MaterialCommunityIcons name={icon} size={19} color={selected ? '#087B4A' : '#78837B'} />
-                <ThemedText type="small" style={[styles.navLabel, selected && styles.navLabelSelected]}>
-                  {label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
+        <FactoryOfficerBottomNav activeTab="Books" />
       </SafeAreaView>
     </ImageBackground>
   );
@@ -246,30 +209,5 @@ const styles = StyleSheet.create({
     fontSize: 9,
     lineHeight: 13,
     marginTop: 2,
-  },
-  bottomNav: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    borderTopWidth: 1,
-    borderTopColor: '#E7ECE6',
-    backgroundColor: 'rgba(255,255,255,0.97)',
-  },
-  navItem: {
-    flex: 1,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1,
-  },
-  navLabel: {
-    color: '#78837B',
-    fontSize: 8,
-    lineHeight: 12,
-  },
-  navLabelSelected: {
-    color: '#087B4A',
-    fontWeight: '700',
   },
 });

@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type SelectName =
@@ -135,14 +136,6 @@ const diaryRecords = [
     remarks: 'Review required',
     submitted: '01 Oct 2026 – 12:10 PM',
   },
-];
-
-const bottomItems: [string, IconName][] = [
-  ['Home', 'home-outline'],
-  ['Books', 'book-open-variant'],
-  ['Alerts', 'bell-outline'],
-  ['Reports', 'chart-bar'],
-  ['Profile', 'account-outline'],
 ];
 
 export default function ChemicalOrderFlowScreen() {
@@ -585,7 +578,7 @@ export default function ChemicalOrderFlowScreen() {
           </View>
         ) : null}
 
-        <BottomNavigation activeTab="Books" />
+        <FactoryOfficerBottomNav activeTab="Books" />
 
         <SelectModal
           visible={picker !== null}
@@ -892,36 +885,6 @@ function DiaryFilterModal({
       onSelect={onSelect}
       onClose={onClose}
     />
-  );
-}
-
-function BottomNavigation({ activeTab }: { activeTab: string }) {
-  return (
-    <View style={styles.bottomNav}>
-      {bottomItems.map(([label, icon]) => {
-        const selected = label === activeTab;
-        return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ selected }}
-            key={label}
-            onPress={() => {
-              if (label === 'Home') router.replace('/factory-officer-dashboard');
-              else if (label === 'Books') router.replace('/factory-books');
-              else if (label === 'Alerts') router.replace('/factory-officer-notifications');
-              else if (label === 'Reports') router.replace('/factory-reports');
-              else if (label === 'Profile') router.replace('/factory-officer-profile');
-            }}
-            style={styles.navItem}>
-            <MaterialCommunityIcons name={icon} size={18} color={selected ? '#087B4A' : '#78837B'} />
-            <ThemedText type="small" style={[styles.navLabel, selected && styles.navLabelSelected]}>
-              {label}
-            </ThemedText>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -1441,31 +1404,6 @@ const styles = StyleSheet.create({
   filterSearchText: {
     color: green,
     fontSize: 8,
-  },
-  bottomNav: {
-    minHeight: 46,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    borderTopWidth: 1,
-    borderTopColor: '#E4EAE4',
-    backgroundColor: 'rgba(255,255,255,0.98)',
-  },
-  navItem: {
-    flex: 1,
-    minHeight: 43,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1,
-  },
-  navLabel: {
-    color: '#78837B',
-    fontSize: 7,
-    lineHeight: 10,
-  },
-  navLabelSelected: {
-    color: '#087B4A',
-    fontWeight: '700',
   },
   modalBackdrop: {
     flex: 1,

@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type NotificationFilter = 'All' | 'Unread' | 'Read';
@@ -99,14 +100,6 @@ const initialNotifications: NotificationItem[] = [
     state: 'Unread',
     unread: true,
   },
-];
-
-const bottomNavigation: [string, IconName][] = [
-  ['Home', 'home-outline'],
-  ['Books', 'book-open-variant'],
-  ['Alerts', 'bell-outline'],
-  ['Reports', 'chart-bar'],
-  ['Profile', 'account-outline'],
 ];
 
 export default function FactoryOfficerNotificationsScreen() {
@@ -252,36 +245,10 @@ export default function FactoryOfficerNotificationsScreen() {
           ) : null}
         </ScrollView>
 
-        <View style={styles.bottomNav}>
-          {bottomNavigation.map(([label, icon]) => {
-            const selected = label === 'Alerts';
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected }}
-                key={label}
-                onPress={() => {
-                  if (label === 'Home') router.replace('/factory-officer-dashboard');
-                  else if (label === 'Books') router.replace('/factory-books');
-                  else if (label === 'Reports') router.replace('/factory-reports');
-                  else if (label === 'Profile') router.replace('/factory-officer-profile');
-                  else if (label !== 'Alerts') router.replace('/factory-officer-dashboard');
-                }}
-                style={styles.navItem}>
-                <View style={styles.navIconWrap}>
-                  <MaterialCommunityIcons name={icon} size={18} color={selected ? '#07824D' : '#7B8780'} />
-                  {label === 'Alerts' && notifications.some((item) => item.unread) ? (
-                    <View style={styles.navDot} />
-                  ) : null}
-                </View>
-                <ThemedText type="small" style={[styles.navLabel, selected && styles.navLabelSelected]}>
-                  {label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
+        <FactoryOfficerBottomNav
+          activeTab="Alerts"
+          showAlertsDot={notifications.some((item) => item.unread)}
+        />
       </SafeAreaView>
     </ImageBackground>
   );
@@ -482,42 +449,5 @@ const styles = StyleSheet.create({
   emptyText: {
     color: '#718077',
     fontSize: 11,
-  },
-  bottomNav: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    borderTopWidth: 1,
-    borderTopColor: '#E4EAE4',
-    backgroundColor: 'rgba(255,255,255,0.98)',
-  },
-  navItem: {
-    flex: 1,
-    minHeight: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 0,
-  },
-  navIconWrap: {
-    position: 'relative',
-  },
-  navDot: {
-    position: 'absolute',
-    top: -1,
-    right: -2,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#F44356',
-  },
-  navLabel: {
-    color: '#79847D',
-    fontSize: 7,
-    lineHeight: 10,
-  },
-  navLabelSelected: {
-    color: '#07824D',
-    fontWeight: '700',
   },
 });

@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ComponentProps } from 'react';
+import { type ComponentProps } from 'react';
 import {
   ImageBackground,
   Pressable,
@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -145,8 +146,6 @@ function DashboardAction({ label, icon, color }: (typeof quickActions)[number]) 
 }
 
 export default function FactoryOfficerDashboardScreen() {
-  const [activeTab, setActiveTab] = useState('Home');
-
   return (
     <ImageBackground
       source={require('@/assets/images/background.png')}
@@ -260,51 +259,7 @@ export default function FactoryOfficerDashboardScreen() {
           <View style={styles.bottomSpace} />
         </ScrollView>
 
-        <View style={styles.bottomNav}>
-          {(
-            [
-              ['Home', 'home'],
-              ['Books', 'book-open-variant'],
-              ['Alerts', 'bell-outline'],
-              ['Reports', 'chart-bar'],
-              ['Profile', 'account-outline'],
-            ] as [string, IconName][]
-          ).map(([label, icon]) => {
-            const selected = activeTab === label;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected }}
-                key={label}
-                onPress={() => {
-                  if (label === 'Books') {
-                    router.push('/factory-books');
-                    return;
-                  }
-                  if (label === 'Alerts') {
-                    router.push('/factory-officer-notifications');
-                    return;
-                  }
-                  if (label === 'Reports') {
-                    router.push('/factory-reports');
-                    return;
-                  }
-                  if (label === 'Profile') {
-                    router.push('/factory-officer-profile');
-                    return;
-                  }
-                  setActiveTab(label);
-                }}
-                style={styles.navItem}>
-                <MaterialCommunityIcons name={icon} size={19} color={selected ? green : '#78837B'} />
-                <ThemedText type="small" style={[styles.navLabel, selected && styles.navLabelSelected]}>
-                  {label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
+        <FactoryOfficerBottomNav activeTab="Home" fullWidth />
       </SafeAreaView>
     </ImageBackground>
   );
@@ -522,31 +477,5 @@ const styles = StyleSheet.create({
   },
   bottomSpace: {
     height: 10,
-  },
-  bottomNav: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    marginHorizontal: -15,
-    borderTopWidth: 1,
-    borderTopColor: '#E7ECE6',
-    backgroundColor: 'rgba(255,255,255,0.97)',
-  },
-  navItem: {
-    flex: 1,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1,
-  },
-  navLabel: {
-    color: '#78837B',
-    fontSize: 8,
-    lineHeight: 12,
-  },
-  navLabelSelected: {
-    color: green,
-    fontWeight: '700',
   },
 });

@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type ReportScreen = 'reports' | 'traceability' | 'verification';
@@ -92,14 +93,6 @@ const filterOptions: Record<FilterName, string[]> = {
   Grade: ['All', 'OP', 'OP1', 'BOPF', 'FBOP'],
 };
 
-const bottomItems: [string, IconName][] = [
-  ['Home', 'home-outline'],
-  ['Books', 'book-open-variant'],
-  ['Alerts', 'bell-outline'],
-  ['Reports', 'chart-bar'],
-  ['Profile', 'account-outline'],
-];
-
 export default function FactoryReportsScreen() {
   const [screen, setScreen] = useState<ReportScreen>('reports');
   const [selectedFilter, setSelectedFilter] = useState<FilterName | null>(null);
@@ -137,7 +130,7 @@ export default function FactoryReportsScreen() {
           <ReportsList
             filterValues={filterValues}
             onFilter={(filter) => setSelectedFilter(filter)}
-            onOpenReport={(kind) => setScreen(kind === 'phi' ? 'traceability' : 'traceability')}
+            onOpenReport={() => setScreen('traceability')}
           />
         ) : null}
 
@@ -147,30 +140,8 @@ export default function FactoryReportsScreen() {
 
         {screen === 'verification' ? <VerificationDetailsScreen /> : null}
 
-        <View style={styles.bottomNav}>
-          {bottomItems.map(([label, icon]) => {
-            const selected = label === 'Reports';
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected }}
-                key={label}
-                onPress={() => {
-                  if (label === 'Home') router.replace('/factory-officer-dashboard');
-                  else if (label === 'Books') router.replace('/factory-books');
-                  else if (label === 'Alerts') router.replace('/factory-officer-notifications');
-                  else if (label === 'Reports') setScreen('reports');
-                  else router.replace('/factory-officer-profile');
-                }}
-                style={styles.navItem}>
-                <MaterialCommunityIcons name={icon} size={18} color={selected ? green : '#7B8780'} />
-                <ThemedText type="small" style={[styles.navLabel, selected && styles.navLabelSelected]}>
-                  {label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
+        <View style={styles.bottomNavContainer}>
+          <FactoryOfficerBottomNav activeTab="Reports" onActiveTabPress={() => setScreen('reports')} />
         </View>
 
         <FilterModal
@@ -410,6 +381,7 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   brandName: { color: '#087344', fontSize: 9 },
   reportsScreen: { flex: 1, paddingHorizontal: 11, paddingTop: 1 },
+  bottomNavContainer: { flexShrink: 0 },
   screenTitle: { color: '#21372A', fontSize: 15, lineHeight: 20 },
   screenSubtitle: { color: '#7A887F', fontSize: 7, lineHeight: 11 },
   filtersGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5, marginTop: 7 },
@@ -461,10 +433,6 @@ const styles = StyleSheet.create({
   validBannerCaption: { color: 'rgba(255,255,255,0.82)', fontSize: 6, lineHeight: 8 },
   sourceButton: { minHeight: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 7, backgroundColor: '#075D38' },
   sourceButtonText: { color: '#FFFFFF', fontSize: 7 },
-  bottomNav: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: '#E4EAE4', backgroundColor: 'rgba(255,255,255,0.98)' },
-  navItem: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', gap: 1 },
-  navLabel: { color: '#78837B', fontSize: 7, lineHeight: 10 },
-  navLabelSelected: { color: green, fontWeight: '700' },
   modalBackdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: 26, backgroundColor: 'rgba(23, 38, 28, 0.36)' },
   modalCard: { padding: 14, borderRadius: 14, backgroundColor: '#FFFFFF' },
   modalTitle: { color: '#294533', fontSize: 12, marginBottom: 6 },

@@ -14,19 +14,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type ProfileSetting = 'Edit Profile' | 'Change Password' | 'Notification Settings' | 'Language' | 'Theme' | 'Logout';
 
 const green = '#07824D';
-
-const navItems: [string, IconName][] = [
-  ['Home', 'home-outline'],
-  ['Books', 'book-open-variant'],
-  ['Alerts', 'bell-outline'],
-  ['Reports', 'chart-bar'],
-  ['Profile', 'account-outline'],
-];
 
 const settings: { title: ProfileSetting; icon: IconName; value?: string }[] = [
   { title: 'Edit Profile', icon: 'account-edit-outline' },
@@ -132,30 +125,7 @@ export default function FactoryOfficerProfileScreen() {
           </Pressable>
         </ScrollView>
 
-        <View style={styles.bottomNav}>
-          {navItems.map(([label, icon]) => {
-            const selected = label === 'Profile';
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected }}
-                key={label}
-                onPress={() => {
-                  if (label === 'Home') router.replace('/factory-officer-dashboard');
-                  else if (label === 'Books') router.replace('/factory-books');
-                  else if (label === 'Alerts') router.replace('/factory-officer-notifications');
-                  else if (label === 'Reports') router.replace('/factory-reports');
-                }}
-                style={styles.navItem}>
-                <MaterialCommunityIcons name={icon} size={17} color={selected ? green : '#7B8780'} />
-                <ThemedText type="small" style={[styles.navLabel, selected && styles.navLabelSelected]}>
-                  {label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
+        <FactoryOfficerBottomNav activeTab="Profile" />
 
         <ProfileModal
           setting={activeModal}
@@ -264,10 +234,6 @@ const styles = StyleSheet.create({
   logoutButton: { minHeight: 31, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 7, borderRadius: 9, borderWidth: 1, borderColor: '#F0DEDC', backgroundColor: 'rgba(255,245,243,0.94)' },
   logoutText: { color: '#E14B4B', fontSize: 8 },
   pressed: { opacity: 0.82 },
-  bottomNav: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: '#E4EAE4', backgroundColor: 'rgba(255,255,255,0.98)' },
-  navItem: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', gap: 1 },
-  navLabel: { color: '#78837B', fontSize: 7, lineHeight: 10 },
-  navLabelSelected: { color: green, fontWeight: '700' },
   modalBackdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: 27, backgroundColor: 'rgba(22, 37, 27, 0.35)' },
   modalCard: { padding: 14, borderRadius: 14, backgroundColor: '#FFFFFF' },
   modalTitle: { color: '#294533', fontSize: 12, marginBottom: 6 },
