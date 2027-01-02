@@ -48,6 +48,8 @@ function mapDistribution(row) {
     unit: row.unit,
     fieldOfficerId: row.issued_to_user_id,
     fieldOfficerName: row.field_officer_name,
+    farmerId: row.farmer_id ?? null,
+    farmerName: row.farmer_name ?? null,
     teaLandId: row.tea_land_id,
     landName: row.land_name,
     remarks: row.remarks ?? '',
@@ -314,6 +316,9 @@ async function findDistributions(factory) {
        ON chemical.id = stock.approved_agrochemical_id
      JOIN public.users AS officer ON officer.id = distribution.issued_to_user_id
      JOIN public.tea_lands AS land ON land.id = distribution.tea_land_id
+     LEFT JOIN public.users AS farmer
+       ON farmer.id = land.farmer_id
+      AND farmer.role = 'farmer'
      WHERE distribution.factory_id = $1
      ORDER BY distribution.distribution_date DESC, distribution.created_at DESC`,
     [factory.id],

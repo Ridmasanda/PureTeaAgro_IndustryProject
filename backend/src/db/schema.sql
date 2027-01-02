@@ -492,6 +492,34 @@ CREATE TABLE IF NOT EXISTS public.factory_dispatches (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.factory_report_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  factory_id UUID NOT NULL REFERENCES public.factories(id) ON DELETE RESTRICT,
+  created_by UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  report_type TEXT NOT NULL CHECK (report_type IN (
+    'green_leaf',
+    'chemical_usage',
+    'production',
+    'tea_dispatch',
+    'phi_traceability',
+    'field_diary'
+  )),
+  status TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN (
+    'Draft', 'Submitted', 'Verified', 'Approved', 'Returned'
+  )),
+  filters JSONB NOT NULL DEFAULT '{}'::JSONB CHECK (jsonb_typeof(filters) = 'object'),
+  snapshot JSONB NOT NULL CHECK (jsonb_typeof(snapshot) = 'object'),
+  submitted_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS factory_report_submissions_factory_created_idx
+  ON public.factory_report_submissions (factory_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS factory_report_submissions_factory_status_idx
+  ON public.factory_report_submissions (factory_id, status, created_at DESC);
+
 CREATE INDEX IF NOT EXISTS factory_dispatches_factory_packed_date_idx
   ON public.factory_dispatches (factory_id, packed_date DESC, created_at DESC);
 
@@ -645,3 +673,4 @@ ALTER TABLE public.processing_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.batch_collections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.batch_stage_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.factory_dispatches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.factory_report_submissions ENABLE ROW LEVEL SECURITY;

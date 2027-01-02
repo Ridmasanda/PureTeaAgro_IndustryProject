@@ -22,6 +22,11 @@ import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
 import {
+  createFactoryReportDraft,
+  submitFactoryReportDraft,
+  type FactoryReportSubmission,
+} from '@/services/factory-report-api';
+import {
   getFactoryFieldDiaries,
   getFactoryFieldDiaryFarmers,
   getFactoryFieldDiaryOfficers,
@@ -118,10 +123,20 @@ export default function FactoryFieldDiaryReportScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [submittingDraft, setSubmittingDraft] = useState(false);
+  const [savedDraft, setSavedDraft] = useState<FactoryReportSubmission | null>(null);
+  const [actionMessage, setActionMessage] = useState('');
   const [optionsError, setOptionsError] = useState('');
   const [error, setError] = useState('');
   const [exportError, setExportError] = useState('');
   const requestVersion = useRef(0);
+
+  const updateDiaryFilter = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    setSavedDraft(null);
+    setActionMessage('');
+  };
 
   useEffect(() => {
     let active = true;
@@ -181,10 +196,49 @@ export default function FactoryFieldDiaryReportScreen() {
 
   const selectedOfficer = officers.find((officer) => officer.id === officerId);
   const selectedFarmer = farmers.find((farmer) => farmer.id === farmerId);
+  const hasValidDraftDates = (!dateFrom || isIsoDate(dateFrom))
+    && (!dateTo || isIsoDate(dateTo))
+    && !(isIsoDate(dateFrom) && isIsoDate(dateTo) && dateFrom > dateTo);
   const pickerOptions: PickerOption[] = picker === 'officer'
     ? officers.map((officer) => ({ id: officer.id, label: officerLabel(officer) }))
     : farmers.map((farmer) => ({ id: farmer.id, label: farmerLabel(farmer) }));
   const pickerTitle = picker === 'officer' ? 'Field Officer' : 'Farmer';
+
+  const reportFilters = {
+    ...(isIsoDate(dateFrom) ? { dateFrom } : {}),
+    ...(isIsoDate(dateTo) ? { dateTo } : {}),
+    ...(officerId ? { fieldOfficerId: officerId } : {}),
+    ...(farmerId ? { farmerId } : {}),
+  };
+
+  const saveDraft = async () => {
+    setSavingDraft(true);
+    setActionMessage('');
+    try {
+      const draft = await createFactoryReportDraft('field_diary', reportFilters);
+      setSavedDraft(draft);
+      setActionMessage('Filtered Field Diary data saved as a Draft snapshot.');
+    } catch (saveError) {
+      setActionMessage(saveError instanceof Error ? saveError.message : 'Could not save the Field Diary draft.');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const submitDraft = async () => {
+    if (!savedDraft?.canSubmit) return;
+    setSubmittingDraft(true);
+    setActionMessage('');
+    try {
+      const submitted = await submitFactoryReportDraft(savedDraft.id);
+      setSavedDraft(submitted);
+      setActionMessage('Field Diary report submitted. The snapshot is now locked.');
+    } catch (submitError) {
+      setActionMessage(submitError instanceof Error ? submitError.message : 'Could not submit the Field Diary report.');
+    } finally {
+      setSubmittingDraft(false);
+    }
+  };
 
   const exportPdf = async () => {
     setExporting(true);
@@ -270,7 +324,7 @@ export default function FactoryFieldDiaryReportScreen() {
           <View style={styles.dateFilters}>
             <TextInput
               accessibilityLabel="Diary report start date"
-              onChangeText={setDateFrom}
+              onChangeText={updateDiaryFilter(setDateFrom)}
               placeholder="From YYYY-MM-DD"
               placeholderTextColor="#819187"
               style={styles.dateInput}
@@ -278,7 +332,7 @@ export default function FactoryFieldDiaryReportScreen() {
             />
             <TextInput
               accessibilityLabel="Diary report end date"
-              onChangeText={setDateTo}
+              onChangeText={updateDiaryFilter(setDateTo)}
               placeholder="To YYYY-MM-DD"
               placeholderTextColor="#819187"
               style={styles.dateInput}
@@ -318,6 +372,36 @@ export default function FactoryFieldDiaryReportScreen() {
               </ThemedText>
             </Pressable>
           </View>
+          {savedDraft ? (
+            <ThemedText type="small" style={styles.draftInfo}>
+              Saved snapshot: {savedDraft.status} · {formatDate(savedDraft.createdAt)}
+            </ThemedText>
+          ) : null}
+          {actionMessage ? (
+            <ThemedText accessibilityRole="alert" type="small" style={styles.actionMessage}>{actionMessage}</ThemedText>
+          ) : null}
+          <View style={styles.draftActions}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={savingDraft || submittingDraft || loading || !!error || !hasValidDraftDates}
+              onPress={() => void saveDraft()}
+              style={({ pressed }) => [styles.saveDraftButton, (pressed || savingDraft || loading || !!error || !hasValidDraftDates) && styles.buttonMuted]}>
+              <ThemedText type="smallBold" style={styles.saveDraftText}>{savingDraft ? 'Saving…' : 'Save Draft'}</ThemedText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!savedDraft?.canSubmit || submittingDraft || savingDraft}
+              onPress={() => void submitDraft()}
+              style={({ pressed }) => [styles.submitDraftButton, (pressed || !savedDraft?.canSubmit || submittingDraft) && styles.buttonMuted]}>
+              <ThemedText type="smallBold" style={styles.submitDraftText}>{submittingDraft ? 'Submitting…' : 'Submit Draft'}</ThemedText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('./factory-report-submissions')}
+              style={styles.submissionsButton}>
+              <MaterialCommunityIcons name="file-document-check-outline" size={17} color="#167A4D" />
+            </Pressable>
+          </View>
           {optionsError ? (
             <ThemedText accessibilityRole="alert" type="small" style={styles.errorText}>{optionsError}</ThemedText>
           ) : null}
@@ -354,8 +438,8 @@ export default function FactoryFieldDiaryReportScreen() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
-                    if (picker === 'officer') setOfficerId('');
-                    if (picker === 'farmer') setFarmerId('');
+                    if (picker === 'officer') updateDiaryFilter(setOfficerId)('');
+                    if (picker === 'farmer') updateDiaryFilter(setFarmerId)('');
                     setPicker(null);
                   }}
                   style={styles.modalOption}>
@@ -368,8 +452,8 @@ export default function FactoryFieldDiaryReportScreen() {
                     accessibilityRole="button"
                     key={option.id}
                     onPress={() => {
-                      if (picker === 'officer') setOfficerId(option.id);
-                      if (picker === 'farmer') setFarmerId(option.id);
+                      if (picker === 'officer') updateDiaryFilter(setOfficerId)(option.id);
+                      if (picker === 'farmer') updateDiaryFilter(setFarmerId)(option.id);
                       setPicker(null);
                     }}
                     style={styles.modalOption}>
@@ -445,6 +529,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   visitCount: { color: '#526258', fontSize: 10 },
+  draftInfo: { color: '#4C745A', fontSize: 8, marginBottom: 3 },
+  actionMessage: { color: '#256344', fontSize: 9, paddingVertical: 4 },
+  draftActions: { flexDirection: 'row', gap: 6, paddingBottom: 5 },
+  saveDraftButton: { flex: 1, minHeight: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: '#167A4D', backgroundColor: '#FFFFFF' },
+  saveDraftText: { color: '#167A4D', fontSize: 8 },
+  submitDraftButton: { flex: 1, minHeight: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#167A4D' },
+  submitDraftText: { color: '#FFFFFF', fontSize: 8 },
+  submissionsButton: { width: 34, minHeight: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 8, borderWidth: 1, borderColor: '#DCE9DE', backgroundColor: '#FFFFFF' },
   exportButton: {
     minHeight: 31,
     flexDirection: 'row',
