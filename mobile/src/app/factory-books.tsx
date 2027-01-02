@@ -39,6 +39,13 @@ const books: {
     iconTint: '#188653',
   },
   {
+    title: 'Field Officer Diaries',
+    description: 'Review submitted field activities for this factory’s farmers.',
+    icon: 'clipboard-text-outline',
+    tint: '#F0F7F5',
+    iconTint: '#247A63',
+  },
+  {
     title: 'Tea Production / Shifting Book',
     description: 'Track processing, production and shift records.',
     icon: 'timer-outline',
@@ -94,6 +101,8 @@ export default function FactoryBooksScreen() {
                     router.push('/green-leaf-book');
                   } else if (book.title === 'Chemical Order Book') {
                     router.push('/chemical-order');
+                  } else if (book.title === 'Field Officer Diaries') {
+                    router.push('/factory-field-diaries');
                   } else if (book.title === 'Tea Production / Shifting Book') {
                     router.push('/tea-production');
                   } else if (book.title === 'Tea Dispatch Book') {

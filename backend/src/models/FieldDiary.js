@@ -18,6 +18,99 @@ function mapDiary(row) {
   };
 }
 
+function mapFactoryDiary(row) {
+  return {
+    ...mapDiary(row),
+    fieldOfficerId: row.field_officer_id,
+    fieldOfficerName: row.field_officer_name,
+    fieldOfficerEmployeeId: row.field_officer_employee_id ?? null,
+  };
+}
+
+function factoryDiaryJoinsAndScope() {
+  return `FROM public.field_diaries AS diary
+          JOIN public.users AS officer
+            ON officer.id = diary.field_officer_id
+           AND officer.role = 'field-officer'
+          JOIN public.users AS farmer
+            ON farmer.id = diary.farmer_id
+           AND farmer.role = 'farmer'
+          JOIN public.tea_lands AS land
+            ON land.id = diary.tea_land_id
+           AND land.farmer_id = farmer.id
+          WHERE (
+            officer.factory_id = $1
+            OR (
+              officer.factory_id IS NULL
+              AND officer.factory IS NOT NULL
+              AND lower(regexp_replace(btrim(officer.factory), '\\s+', ' ', 'g'))
+                = lower(regexp_replace(btrim($2), '\\s+', ' ', 'g'))
+            )
+          )`;
+}
+
+async function findForFactory(factory, filters) {
+  const search = filters.search ? `%${filters.search.trim()}%` : null;
+  const { rows } = await pool.query(
+    `SELECT diary.*, farmer.full_name AS farmer_name,
+            farmer.district AS farmer_district, farmer.farmer_code,
+            land.land_name, officer.full_name AS field_officer_name,
+            officer.employee_id AS field_officer_employee_id
+     ${factoryDiaryJoinsAndScope()}
+       AND diary.status = 'Completed'
+       AND ($3::DATE IS NULL OR diary.diary_date >= $3::DATE)
+       AND ($4::DATE IS NULL OR diary.diary_date <= $4::DATE)
+       AND ($5::UUID IS NULL OR diary.field_officer_id = $5::UUID)
+       AND (
+         $6::TEXT IS NULL
+         OR farmer.full_name ILIKE $6
+         OR COALESCE(farmer.farmer_code, '') ILIKE $6
+         OR land.land_name ILIKE $6
+         OR diary.activity ILIKE $6
+       )
+     ORDER BY diary.diary_date DESC, diary.created_at DESC, diary.id DESC`,
+    [
+      factory.id,
+      factory.name,
+      filters.dateFrom ?? null,
+      filters.dateTo ?? null,
+      filters.officerId ?? null,
+      search,
+    ],
+  );
+  return rows.map(mapFactoryDiary);
+}
+
+async function findOfficersForFactory(factory) {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT officer.id, officer.full_name, officer.employee_id
+     ${factoryDiaryJoinsAndScope()}
+      AND diary.status = 'Completed'
+     ORDER BY officer.full_name, officer.id`,
+    [factory.id, factory.name],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    fullName: row.full_name,
+    employeeId: row.employee_id ?? null,
+  }));
+}
+
+async function findOneForFactory(factory, diaryId) {
+  const { rows } = await pool.query(
+    `SELECT diary.*, farmer.full_name AS farmer_name,
+            farmer.district AS farmer_district, farmer.farmer_code,
+            land.land_name, officer.full_name AS field_officer_name,
+            officer.employee_id AS field_officer_employee_id
+     ${factoryDiaryJoinsAndScope()}
+       AND diary.status = 'Completed'
+       AND diary.id = $3
+     LIMIT 1`,
+    [factory.id, factory.name, diaryId],
+  );
+  return rows[0] ? mapFactoryDiary(rows[0]) : null;
+}
+
 async function create(fieldOfficerId, diary) {
   const { rows } = await pool.query(
     `INSERT INTO field_diaries (
@@ -75,4 +168,11 @@ async function findByFieldOfficer(fieldOfficerId, fromDate = null, toDate = null
   return rows.map(mapDiary);
 }
 
-module.exports = { create, findById, findByFieldOfficer };
+module.exports = {
+  create,
+  findById,
+  findByFieldOfficer,
+  findForFactory,
+  findOfficersForFactory,
+  findOneForFactory,
+};
