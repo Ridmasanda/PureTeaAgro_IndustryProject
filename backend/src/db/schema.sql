@@ -267,6 +267,7 @@ $$;
 
 CREATE SEQUENCE IF NOT EXISTS public.green_leaf_collection_code_seq;
 CREATE SEQUENCE IF NOT EXISTS public.visit_code_seq;
+CREATE SEQUENCE IF NOT EXISTS public.processing_batch_code_seq;
 
 CREATE OR REPLACE FUNCTION public.generate_visit_code()
 RETURNS TEXT
@@ -401,6 +402,62 @@ CREATE TABLE IF NOT EXISTS public.factory_chemical_distributions (
 
 CREATE INDEX IF NOT EXISTS factory_chemical_distributions_factory_date_idx
   ON public.factory_chemical_distributions (factory_id, distribution_date DESC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.processing_batches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  batch_code TEXT NOT NULL UNIQUE DEFAULT (
+    'BATCH-' || lpad(nextval('public.processing_batch_code_seq')::TEXT, 5, '0')
+  ),
+  factory_id UUID NOT NULL REFERENCES public.factories(id) ON DELETE RESTRICT,
+  manufactured_date DATE NOT NULL,
+  responsible_officer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  current_stage TEXT NOT NULL DEFAULT 'Withering' CHECK (current_stage IN (
+    'Withering', 'Rolling', 'Fermentation', 'Drying', 'Sorting', 'Completed'
+  )),
+  status TEXT NOT NULL DEFAULT 'Processing' CHECK (status IN ('Processing', 'Completed')),
+  input_weight_kg NUMERIC(12, 3) NOT NULL CHECK (input_weight_kg > 0),
+  output_weight_kg NUMERIC(12, 3) CHECK (output_weight_kg IS NULL OR output_weight_kg > 0),
+  created_by UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (
+    (current_stage = 'Completed' AND status = 'Completed' AND output_weight_kg IS NOT NULL)
+    OR (
+      current_stage <> 'Completed'
+      AND status = 'Processing'
+      AND output_weight_kg IS NULL
+    )
+  )
+);
+
+CREATE INDEX IF NOT EXISTS processing_batches_factory_created_idx
+  ON public.processing_batches (factory_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.batch_collections (
+  batch_id UUID NOT NULL REFERENCES public.processing_batches(id) ON DELETE CASCADE,
+  green_leaf_collection_id UUID NOT NULL
+    REFERENCES public.green_leaf_collections(id) ON DELETE RESTRICT,
+  quantity_kg NUMERIC(12, 3) NOT NULL CHECK (quantity_kg > 0),
+  PRIMARY KEY (batch_id, green_leaf_collection_id)
+);
+
+CREATE INDEX IF NOT EXISTS batch_collections_green_leaf_collection_idx
+  ON public.batch_collections (green_leaf_collection_id);
+
+CREATE TABLE IF NOT EXISTS public.batch_stage_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  batch_id UUID NOT NULL REFERENCES public.processing_batches(id) ON DELETE CASCADE,
+  stage TEXT NOT NULL CHECK (stage IN (
+    'Withering', 'Rolling', 'Fermentation', 'Drying', 'Sorting', 'Completed'
+  )),
+  recorded_at TIMESTAMPTZ NOT NULL,
+  quantity_kg NUMERIC(12, 3) NOT NULL CHECK (quantity_kg > 0),
+  remarks TEXT,
+  recorded_by UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS batch_stage_history_batch_stage_idx
+  ON public.batch_stage_history (batch_id, stage);
 
 CREATE TABLE IF NOT EXISTS field_diary_entries (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -545,3 +602,6 @@ ALTER TABLE public.factory_chemical_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.factory_chemical_order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.factory_chemical_stock ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.factory_chemical_distributions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.processing_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.batch_collections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.batch_stage_history ENABLE ROW LEVEL SECURITY;
