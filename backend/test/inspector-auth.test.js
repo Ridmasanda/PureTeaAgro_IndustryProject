@@ -12,7 +12,9 @@ const pool = require('../src/config/db');
 const User = require('../src/models/User');
 const {
   authenticate,
+  requireApprovedFactoryOfficer,
   requireApprovedInspector,
+  requireFactoryOfficer,
   requireTeaInspector,
 } = require('../src/middleware/auth');
 const {
@@ -61,6 +63,64 @@ test('tea-inspector role middleware rejects other roles', () => {
   let nextCalled = false;
 
   requireTeaInspector(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 403);
+});
+
+test('factory-officer middleware requires the role and both approved statuses', async () => {
+  const req = {
+    user: {
+      id: 'officer-1',
+      role: 'factory-officer',
+      status: 'approved',
+      approvalStatus: 'approved',
+    },
+    auth: { role: 'factory-officer' },
+  };
+  const res = {
+    statusCode: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  let nextCalled = false;
+
+  requireFactoryOfficer(req, res, () => { nextCalled = true; });
+  await requireApprovedFactoryOfficer(req, res, () => { nextCalled = true; });
+
+  assert.equal(nextCalled, true);
+
+  for (const changedUser of [
+    { ...req.user, role: 'farmer' },
+    { ...req.user, status: 'pending' },
+    { ...req.user, approvalStatus: 'pending' },
+  ]) {
+    const deniedResponse = {
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; },
+    };
+    let deniedNext = false;
+
+    await requireApprovedFactoryOfficer(
+      { user: changedUser },
+      deniedResponse,
+      () => { deniedNext = true; },
+    );
+
+    assert.equal(deniedNext, false);
+    assert.equal(deniedResponse.statusCode, 403);
+  }
+});
+
+test('factory-officer role middleware rejects other roles', () => {
+  const req = { auth: { userId: 'farmer-1', role: 'farmer' } };
+  const res = {
+    statusCode: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  let nextCalled = false;
+
+  requireFactoryOfficer(req, res, () => { nextCalled = true; });
   assert.equal(nextCalled, false);
   assert.equal(res.statusCode, 403);
 });

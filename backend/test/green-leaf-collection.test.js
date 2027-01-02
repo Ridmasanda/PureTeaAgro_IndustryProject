@@ -168,3 +168,59 @@ test('returns dashboard totals and assigned farmer count for the collector', asy
     assignedFarmers: 18,
   });
 });
+
+test('saves a collection using the database collection_code default', async (t) => {
+  const originalConnect = pool.connect;
+  t.after(() => {
+    pool.connect = originalConnect;
+  });
+
+  const queries = [];
+  const db = {
+    async query(text, values) {
+      queries.push({ text, values });
+      if (/SELECT farmer\.id AS farmer_id/.test(text)) {
+        return { rows: [{ farmer_id: 'farmer-1' }] };
+      }
+      if (/FROM tea_lands/.test(text)) {
+        return { rows: [{ id: 'land-1' }] };
+      }
+      if (/INSERT INTO green_leaf_collections/.test(text)) {
+        return {
+          rows: [{
+            id: 'collection-1',
+            collector_id: 'collector-1',
+            farmer_id: 'farmer-1',
+            tea_land_id: 'land-1',
+            collection_date: validCollection.collectionDate,
+            collection_time: validCollection.collectionTime,
+            weight_kg: validCollection.weight,
+            vehicle_number: validCollection.vehicleNumber,
+            factory_destination: validCollection.factoryDestination,
+            leaf_quality: validCollection.qualityDetails.leafQuality,
+            moisture_percentage: validCollection.qualityDetails.moisture,
+            status: 'recorded',
+            collection_code: 'COL-000123',
+          }],
+        };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  };
+  pool.connect = async () => db;
+
+  const result = await GreenLeafCollection.create('collector-1', {
+    ...validCollection,
+    weight: Number(validCollection.weight),
+    qualityDetails: {
+      ...validCollection.qualityDetails,
+      moisture: Number(validCollection.qualityDetails.moisture),
+    },
+  });
+  const insert = queries.find(({ text }) => /INSERT INTO green_leaf_collections/.test(text));
+
+  assert.ok(result.collection);
+  assert.match(insert.text, /RETURNING \*/);
+  assert.doesNotMatch(insert.text, /collection_code/);
+});

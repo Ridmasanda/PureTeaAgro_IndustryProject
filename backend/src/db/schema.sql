@@ -91,10 +91,7 @@ VALUES
   ('Pesticide', 'Propiconazole', 'Propiconazole', 14, 12, '10 to 14 days'),
   ('Pesticide', 'Sulphur', 'Sulphur', 14, NULL, NULL),
   ('Pesticide', 'Tebuconazole', 'Tebuconazole', 14, 12, '10 to 14 days')
-ON CONFLICT (chemical_type, product_name) DO UPDATE
-SET phi_days = COALESCE(approved_agrochemicals.phi_days, EXCLUDED.phi_days),
-    minimum_gap_days = COALESCE(approved_agrochemicals.minimum_gap_days, EXCLUDED.minimum_gap_days),
-    minimum_gap_label = COALESCE(approved_agrochemicals.minimum_gap_label, EXCLUDED.minimum_gap_label);
+ON CONFLICT (chemical_type, product_name) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS agrochemical_applications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -119,14 +116,6 @@ ALTER TABLE agrochemical_applications
 ALTER TABLE agrochemical_applications
   ADD COLUMN IF NOT EXISTS minimum_gap_days INTEGER
   CHECK (minimum_gap_days IS NULL OR minimum_gap_days >= 0);
-
-UPDATE agrochemical_applications AS application
-SET phi_days = COALESCE(application.phi_days, chemical.phi_days),
-    minimum_gap_days = COALESCE(application.minimum_gap_days, chemical.minimum_gap_days)
-FROM approved_agrochemicals AS chemical
-WHERE application.chemical_type = chemical.chemical_type
-  AND application.product_name = chemical.product_name
-  AND (application.phi_days IS NULL OR application.minimum_gap_days IS NULL);
 
 CREATE INDEX IF NOT EXISTS agrochemical_applications_farmer_date_idx
   ON agrochemical_applications (farmer_id, application_date DESC, created_at DESC);
@@ -171,9 +160,6 @@ ALTER TABLE leaf_collections
   ADD COLUMN IF NOT EXISTS collected_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS weight_kg NUMERIC,
   ADD COLUMN IF NOT EXISTS quality TEXT;
-
-ALTER TABLE leaf_collections
-  ALTER COLUMN vehicle_number DROP NOT NULL;
 
 CREATE INDEX IF NOT EXISTS leaf_collections_officer_date_idx
   ON leaf_collections (field_officer_id, collection_date DESC, collection_time DESC);
@@ -229,3 +215,242 @@ CREATE INDEX IF NOT EXISTS green_leaf_collections_collector_created_at_idx
 
 CREATE INDEX IF NOT EXISTS green_leaf_collections_farmer_created_at_idx
   ON green_leaf_collections (farmer_id, created_at DESC);
+
+-- Live database reconciliation. These statements are additive and safe at startup.
+DO $$
+BEGIN
+  CREATE TYPE public.user_approval_status AS ENUM ('pending', 'approved', 'rejected');
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.inspector_alert_type AS ENUM (
+    'upcoming_visit',
+    'follow_up_due',
+    'agricultural_advisory',
+    'approved_chemical_guidance',
+    'system'
+  );
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.visit_advice_category AS ENUM (
+    'approved_chemicals',
+    'safe_chemical_application',
+    'phi_waiting_period',
+    'fertilizer_use',
+    'other',
+    'pest_management'
+  );
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+DO $$
+BEGIN
+  CREATE TYPE public.inspector_visit_status AS ENUM (
+    'completed',
+    'follow_up_required'
+  );
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
+
+CREATE SEQUENCE IF NOT EXISTS public.green_leaf_collection_code_seq;
+CREATE SEQUENCE IF NOT EXISTS public.visit_code_seq;
+
+CREATE OR REPLACE FUNCTION public.generate_visit_code()
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  visit_number BIGINT;
+BEGIN
+  visit_number := nextval('public.visit_code_seq');
+  RETURN 'VST-' || lpad(
+    visit_number::TEXT,
+    GREATEST(5, length(visit_number::TEXT)),
+    '0'
+  );
+END;
+$function$;
+
+CREATE TABLE IF NOT EXISTS factories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS approval_status public.user_approval_status,
+  ADD COLUMN IF NOT EXISTS factory_id UUID REFERENCES public.factories(id);
+
+ALTER TABLE green_leaf_collections
+  ADD COLUMN IF NOT EXISTS collection_code TEXT,
+  ADD COLUMN IF NOT EXISTS factory_id UUID REFERENCES public.factories(id),
+  ADD COLUMN IF NOT EXISTS plucked_date DATE,
+  ADD COLUMN IF NOT EXISTS sector_id UUID REFERENCES public.tea_land_sectors(id),
+  ADD COLUMN IF NOT EXISTS phi_status TEXT,
+  ADD COLUMN IF NOT EXISTS phi_safe_date DATE,
+  ADD COLUMN IF NOT EXISTS phi_limiting_application_id UUID,
+  ADD COLUMN IF NOT EXISTS phi_calculated_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES public.users(id),
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE green_leaf_collections
+  ALTER COLUMN collection_code SET DEFAULT (
+    'COL-'::TEXT ||
+    lpad((nextval('public.green_leaf_collection_code_seq'))::TEXT, 6, '0'::TEXT)
+  );
+
+CREATE TABLE IF NOT EXISTS field_diary_entries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  field_officer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  farmer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  tea_land_id UUID NOT NULL REFERENCES public.tea_lands(id) ON DELETE RESTRICT,
+  work_date DATE NOT NULL,
+  activity TEXT NOT NULL CHECK (activity IN (
+    'Plucking',
+    'Pruning',
+    'Fertilizer Application',
+    'Chemical Application',
+    'Weed Control',
+    'Soil / Water Management',
+    'Other'
+  )),
+  workers INTEGER NOT NULL CHECK (workers > 0),
+  working_hours NUMERIC NOT NULL CHECK (working_hours > 0 AND working_hours <= 24),
+  remarks TEXT,
+  status TEXT NOT NULL DEFAULT 'Completed' CHECK (status IN ('Completed', 'Pending')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS collector_farmer_assignments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  collector_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  farmer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  assigned_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (collector_id, farmer_id)
+);
+
+CREATE TABLE IF NOT EXISTS inspector_farmer_assignments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  inspector_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  farmer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  UNIQUE (inspector_id, farmer_id)
+);
+
+CREATE TABLE IF NOT EXISTS inspector_notification_settings (
+  inspector_id UUID PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
+  push_enabled BOOLEAN NOT NULL,
+  email_enabled BOOLEAN NOT NULL,
+  visit_reminders BOOLEAN NOT NULL,
+  advisory_alerts BOOLEAN NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS visits (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  visit_code TEXT NOT NULL UNIQUE DEFAULT public.generate_visit_code(),
+  inspector_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  farmer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  tea_land_id UUID NOT NULL REFERENCES public.tea_lands(id) ON DELETE CASCADE,
+  visit_date DATE NOT NULL,
+  advice_category public.visit_advice_category NOT NULL,
+  advice_text TEXT NOT NULL,
+  follow_up_required BOOLEAN NOT NULL DEFAULT FALSE,
+  next_visit_date DATE,
+  status public.inspector_visit_status NOT NULL,
+  record_status TEXT NOT NULL DEFAULT 'submitted',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  visit_time TIME,
+  CHECK (
+    NOT follow_up_required
+    OR (next_visit_date IS NOT NULL AND next_visit_date > visit_date)
+  )
+);
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  inspector_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  type public.inspector_alert_type NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  related_visit_id UUID REFERENCES public.visits(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS inspector_alert_publications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  alert_type public.inspector_alert_type NOT NULL DEFAULT 'agricultural_advisory',
+  recipient_type TEXT NOT NULL CHECK (recipient_type IN (
+    'all_inspectors',
+    'all_farmers',
+    'all_collectors',
+    'specific_user',
+    'specific_district'
+  )),
+  recipient_value TEXT,
+  scheduled_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN (
+    'draft',
+    'scheduled',
+    'sent',
+    'cancelled'
+  )),
+  created_by UUID REFERENCES public.users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sent_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS corrective_proofs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  visit_id UUID NOT NULL REFERENCES public.visits(id) ON DELETE CASCADE,
+  farmer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  inspector_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  proof_url TEXT,
+  file_name TEXT,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+  reviewer_note TEXT,
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reviewed_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.factories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.field_diary_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.collector_farmer_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.inspector_farmer_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.inspector_notification_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.visits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.alerts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.inspector_alert_publications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.corrective_proofs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;

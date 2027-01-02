@@ -100,8 +100,29 @@ async function requireApprovedInspector(req, res, next) {
   }
 }
 
+async function requireApprovedFactoryOfficer(req, res, next) {
+  if (!req.user || typeof req.user.id !== 'string') {
+    return res.status(401).json({ success: false, message: 'Authentication is required.' });
+  }
+
+  if (
+    req.user.role !== 'factory-officer' ||
+    req.user.status !== 'approved' ||
+    req.user.approvalStatus !== 'approved'
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: 'Only approved Factory Officers can access this resource.',
+    });
+  }
+
+  return next();
+}
+
 module.exports = authenticate;
 module.exports.authenticate = authenticate;
 module.exports.requireRole = requireRole;
 module.exports.requireTeaInspector = requireTeaInspector;
 module.exports.requireApprovedInspector = requireApprovedInspector;
+module.exports.requireFactoryOfficer = requireRole('factory-officer');
+module.exports.requireApprovedFactoryOfficer = requireApprovedFactoryOfficer;
