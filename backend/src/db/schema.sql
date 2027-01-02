@@ -307,7 +307,20 @@ ALTER TABLE green_leaf_collections
   ADD COLUMN IF NOT EXISTS phi_limiting_application_id UUID,
   ADD COLUMN IF NOT EXISTS phi_calculated_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES public.users(id),
+  ADD COLUMN IF NOT EXISTS factory_review_status TEXT,
+  ADD COLUMN IF NOT EXISTS factory_review_reason TEXT,
+  ADD COLUMN IF NOT EXISTS factory_reviewed_by UUID REFERENCES public.users(id),
+  ADD COLUMN IF NOT EXISTS factory_reviewed_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS leaf_collection_id UUID REFERENCES public.leaf_collections(id),
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+ALTER TABLE public.green_leaf_collections
+  ALTER COLUMN collector_id DROP NOT NULL,
+  ALTER COLUMN vehicle_number DROP NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS green_leaf_collections_leaf_collection_id_uidx
+  ON public.green_leaf_collections (leaf_collection_id)
+  WHERE leaf_collection_id IS NOT NULL;
 
 ALTER TABLE green_leaf_collections
   ALTER COLUMN collection_code SET DEFAULT (

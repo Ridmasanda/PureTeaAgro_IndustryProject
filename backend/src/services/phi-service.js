@@ -1,4 +1,8 @@
 const { toSriLankaDate } = require('../utils/date');
+const {
+  notifyAssignedInspectors,
+  notifyUsers,
+} = require('./green-leaf-notifications');
 
 function addDays(dateValue, days) {
   const dateOnly = toSriLankaDate(dateValue);
@@ -96,6 +100,9 @@ function calculateWaitingDaysRemaining(applicationDate, phiDays, today) {
 async function recalculateForLand(db, farmerId, landId) {
   const { rows } = await db.query(
     `SELECT collection.id AS collection_id,
+            collection.collection_code,
+            collection.farmer_id,
+            collection.collector_id,
             collection.sector_id,
             collection.plucked_date,
             application.id AS application_id,
@@ -135,6 +142,9 @@ async function recalculateForLand(db, farmerId, landId) {
     if (!collection) {
       collection = {
         id: row.collection_id,
+        collectionCode: row.collection_code,
+        farmerId: row.farmer_id,
+        collectorId: row.collector_id,
         pluckedDate: row.plucked_date,
         applications: [],
       };
@@ -151,13 +161,33 @@ async function recalculateForLand(db, farmerId, landId) {
     }
   }
 
+  const assessments = [];
   for (const collection of collections.values()) {
     const assessment = assessPlucking(collection.applications, collection.pluckedDate);
+    const reviewReason = assessment.status === 'FLAGGED'
+      ? `Automatically held: plucked date ${collection.pluckedDate} is before PHI safe date ${assessment.safeDate}.`
+      : 'Automatically held: PHI status is UNVERIFIED because plucked date or application PHI data is missing.';
     await db.query(
       `UPDATE public.green_leaf_collections
        SET phi_status = $2,
            phi_safe_date = $3,
            phi_limiting_application_id = $4,
+           factory_review_status = CASE
+             WHEN $2 = 'VALID' THEN factory_review_status
+             ELSE 'held'
+           END,
+           factory_review_reason = CASE
+             WHEN $2 = 'VALID' THEN factory_review_reason
+             ELSE $5
+           END,
+           factory_reviewed_by = CASE
+             WHEN $2 = 'VALID' THEN factory_reviewed_by
+             ELSE NULL
+           END,
+           factory_reviewed_at = CASE
+             WHEN $2 = 'VALID' THEN factory_reviewed_at
+             ELSE NULL
+           END,
            phi_calculated_at = NOW()
        WHERE id = $1`,
       [
@@ -165,9 +195,35 @@ async function recalculateForLand(db, farmerId, landId) {
         assessment.status,
         assessment.safeDate,
         assessment.limitingApplicationId,
+        reviewReason,
       ],
     );
+    if (assessment.status !== 'VALID') {
+      const collectionCode = collection.collectionCode ?? collection.id;
+      const title = `Delivery held: ${collectionCode}`;
+      const message = `${reviewReason} PHI status: ${assessment.status}.`;
+      await notifyUsers(
+        db,
+        [collection.farmerId, collection.collectorId],
+        title,
+        message,
+      );
+      await notifyAssignedInspectors(
+        db,
+        collection.farmerId,
+        `PHI review required: ${collectionCode}`,
+        `${message} Review the delivery before it is accepted.`,
+      );
+    }
+    assessments.push({
+      collectionId: collection.id,
+      ...assessment,
+      factoryReviewStatus: assessment.status === 'VALID' ? null : 'held',
+      factoryReviewReason: assessment.status === 'VALID' ? null : reviewReason,
+    });
   }
+
+  return assessments;
 }
 
 async function recalculateForChemical(db, chemicalType, productName) {

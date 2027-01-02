@@ -32,6 +32,7 @@ function parseGreenLeafCollection(body) {
   const {
     farmerId,
     teaLandId,
+    pluckedDate,
     collectionDate,
     collectionTime,
     weight,
@@ -43,7 +44,9 @@ function parseGreenLeafCollection(body) {
   if (
     typeof farmerId !== 'string' || farmerId.trim().length === 0
     || typeof teaLandId !== 'string' || !uuidPattern.test(teaLandId)
+    || !isValidDateOnly(pluckedDate)
     || !isValidDateOnly(collectionDate)
+    || pluckedDate > collectionDate
     || !isValidTime(collectionTime)
     || typeof vehicleNumber !== 'string' || vehicleNumber.trim().length === 0 || vehicleNumber.trim().length > 50
     || typeof factoryDestination !== 'string'
@@ -78,6 +81,7 @@ function parseGreenLeafCollection(body) {
   return {
     farmerId: farmerId.trim(),
     teaLandId,
+    pluckedDate,
     collectionDate,
     collectionTime,
     weight: weightValue,

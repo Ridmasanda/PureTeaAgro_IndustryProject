@@ -1,11 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   ImageBackground,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -16,62 +19,65 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
 import { FactoryOfficerBottomNav } from '@/components/factory-officer-bottom-nav';
+import {
+  createFactorySelfDelivery,
+  getFactoryFarmers,
+  getFactoryFarmerLands,
+  getFactoryGreenLeafCollections,
+  type FactoryFarmer,
+  type FactoryFarmerLand,
+  type FactoryGreenLeafCollection,
+  type FactoryReviewStatus,
+  type LeafQuality,
+  type PhiStatus,
+} from '@/services/factory-green-leaf-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
-type LeafQuality = 'Good' | 'Average' | 'Poor';
-
-type LeafRecord = {
-  id: string;
-  farmer: string;
-  land: string;
-  date: string;
-  time: string;
-  weight: string;
-  quality: LeafQuality;
-  vehicle: string;
-  collector: string;
-};
 
 const green = '#075D38';
-const initialRecords: LeafRecord[] = [
-  {
-    id: 'COL-000125',
-    farmer: 'Nimal Perera',
-    land: 'Land 001',
-    date: '02 Oct 2026',
-    time: '10:30 AM',
-    weight: '245 kg',
-    quality: 'Good',
-    vehicle: 'KA-1234',
-    collector: 'Sunil Silva',
-  },
-  {
-    id: 'COL-000124',
-    farmer: 'Sunil Silva',
-    land: 'Land 002',
-    date: '01 Oct 2026',
-    time: '09:45 AM',
-    weight: '180 kg',
-    quality: 'Average',
-    vehicle: 'WP-5678',
-    collector: 'Kamal Perera',
-  },
-  {
-    id: 'COL-000123',
-    farmer: 'Wimal Jayasinghe',
-    land: 'Land 003',
-    date: '30 Sep 2026',
-    time: '11:20 AM',
-    weight: '220 kg',
-    quality: 'Good',
-    vehicle: 'AB-9012',
-    collector: 'Santhosh',
-  },
-];
 
-const farmers = ['Nimal Perera', 'Sunil Silva', 'Wimal Jayasinghe', 'Kamal Perera'];
-const lands = ['Land 001', 'Land 002', 'Land 003', 'Land 004'];
-const collectors = ['Sunil Silva', 'Kamal Perera', 'Santhosh', 'Nimal Perera'];
+function formatFarmerLabel(farmer: FactoryFarmer) {
+  return `${farmer.fullName}${farmer.farmerCode ? ` (${farmer.farmerCode})` : ''}`;
+}
+
+function getColomboDateTime() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const part = (type: 'year' | 'month' | 'day' | 'hour' | 'minute') =>
+    parts.find((entry) => entry.type === type)?.value || '';
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${part('hour')}:${part('minute')}`,
+  };
+}
+
+function isIsoDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
+function isTime(value: string) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+function isFactoryReviewStatus(value: string): value is FactoryReviewStatus {
+  return value === 'pending' || value === 'confirmed' || value === 'held' || value === 'rejected';
+}
+
+function isPhiStatus(value: string): value is PhiStatus {
+  return value === 'VALID' || value === 'FLAGGED' || value === 'UNVERIFIED';
+}
 
 function BottomNavigation() {
   return <FactoryOfficerBottomNav activeTab="Books" />;
@@ -120,49 +126,65 @@ function ScreenFrame({
   );
 }
 
-function RecordCard({ record }: { record: LeafRecord }) {
-  const quality = record.quality;
-  const badgeColor =
-    quality === 'Good' ? '#21854A' : quality === 'Average' ? '#C28111' : '#D74251';
-
+function RecordCard({
+  record,
+  onPress,
+}: {
+  record: FactoryGreenLeafCollection;
+  onPress: () => void;
+}) {
+  const quality = record.qualityDetails.leafQuality;
+  const badgeColor = quality === 'Good' ? '#21854A' : quality === 'Average' ? '#C28111' : '#D74251';
+  const reviewColor = record.factoryReviewStatus === 'confirmed' ? '#21854A'
+    : record.factoryReviewStatus === 'rejected' ? '#D74251' : '#C28111';
+  const reviewLabel = record.factoryReviewStatus.replace(/^./, (letter) => letter.toUpperCase());
   return (
-    <View style={styles.recordCard}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.recordCard, pressed && styles.buttonPressed]}>
       <View style={styles.recordHeader}>
         <ThemedText type="smallBold" style={styles.recordId}>
-          {record.id}
+          {record.collectionCode || record.id}
         </ThemedText>
-        <View style={[styles.statusBadge, { backgroundColor: quality === 'Average' ? '#FFF3D8' : '#E0F3E5' }]}>
-          <ThemedText type="smallBold" style={[styles.statusBadgeText, { color: badgeColor }]}>
-            {record.id === 'COL-000123' ? 'Pending' : 'Received'}
+        <View style={[styles.statusBadge, { backgroundColor: `${reviewColor}1A` }]}>
+          <ThemedText type="smallBold" style={[styles.statusBadgeText, { color: reviewColor }]}>
+            {reviewLabel}
           </ThemedText>
         </View>
       </View>
       <View style={styles.recordInfoRow}>
         <View style={styles.recordDetails}>
-          <RecordMeta icon="account-outline" label={record.farmer} />
-          <RecordMeta icon="map-marker-outline" label={record.land} />
-          <RecordMeta icon="calendar-outline" label={`${record.date} (Plucked)`} />
+          <RecordMeta icon="account-outline" label={record.farmerName || 'Farmer'} />
+          <RecordMeta icon="map-marker-outline" label={record.landName || '—'} />
+          <RecordMeta
+            icon="calendar-outline"
+            label={`${record.pluckedDate || 'Unverified'} (Plucked)`}
+          />
           <ThemedText type="small" style={styles.recordTime}>
-            {record.time} (Received)
+            {record.collectionDate} {record.collectionTime} (Received)
           </ThemedText>
         </View>
         <View style={styles.weightColumn}>
           <ThemedText type="smallBold" style={styles.weightText}>
-            <MaterialCommunityIcons name="leaf" size={11} color="#19874C" /> {record.weight}
+            <MaterialCommunityIcons name="leaf" size={11} color="#19874C" /> {record.weightKg} kg
           </ThemedText>
           <View style={[styles.qualityBadge, { backgroundColor: `${badgeColor}1A` }]}>
             <ThemedText type="smallBold" style={[styles.qualityText, { color: badgeColor }]}>
               {quality} Quality
             </ThemedText>
           </View>
+          <ThemedText type="small" style={styles.recordTime}>
+            PHI: {record.phiStatus || 'UNVERIFIED'}
+          </ThemedText>
         </View>
       </View>
       <View style={styles.recordFooter}>
-        <RecordMeta icon="truck-outline" label={record.vehicle} compact />
-        <RecordMeta icon="account-outline" label={record.collector} compact />
-        <RecordMeta icon="factory" label="Main Factory" compact />
+        <RecordMeta icon="truck-outline" label={record.vehicleNumber || 'Self-delivery'} compact />
+        <RecordMeta icon="account-outline" label={record.collectorName || 'Farmer'} compact />
+        <RecordMeta icon="factory" label={record.factoryDestination} compact />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -186,21 +208,72 @@ function RecordMeta({
 }
 
 export default function GreenLeafBookScreen() {
-  const records = initialRecords;
   const [search, setSearch] = useState('');
-  const [dateFilter, setDateFilter] = useState('All Dates');
-  const [farmerFilter, setFarmerFilter] = useState('All Farmers');
-  const [picker, setPicker] = useState<'date' | 'farmer' | null>(null);
-  const visibleRecords = useMemo(
-    () =>
-      records.filter((record) => {
-        const matchesSearch = `${record.id} ${record.farmer}`.toLowerCase().includes(search.toLowerCase());
-        const matchesFarmer = farmerFilter === 'All Farmers' || record.farmer === farmerFilter;
-        const matchesDate = dateFilter === 'All Dates' || record.date === dateFilter;
-        return matchesSearch && matchesFarmer && matchesDate;
-      }),
-    [dateFilter, farmerFilter, records, search],
-  );
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [farmerId, setFarmerId] = useState('');
+  const [status, setStatus] = useState<FactoryReviewStatus | ''>('');
+  const [phiStatus, setPhiStatus] = useState<PhiStatus | ''>('');
+  const [picker, setPicker] = useState<'farmer' | 'status' | 'phi' | null>(null);
+  const [records, setRecords] = useState<FactoryGreenLeafCollection[]>([]);
+  const [farmers, setFarmers] = useState<FactoryFarmer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const requestVersion = useRef(0);
+
+  const loadRecords = useCallback(async () => {
+    const requestId = ++requestVersion.current;
+    try {
+      setError('');
+      if ((dateFrom.length >= 10 && !isIsoDate(dateFrom))
+        || (dateTo.length >= 10 && !isIsoDate(dateTo))) {
+        setRecords([]);
+        setError('Enter filter dates in YYYY-MM-DD format.');
+        return;
+      }
+      if (isIsoDate(dateFrom) && isIsoDate(dateTo) && dateFrom > dateTo) {
+        setRecords([]);
+        setError('The start date cannot be after the end date.');
+        return;
+      }
+      const [nextRecords, nextFarmers] = await Promise.all([
+        getFactoryGreenLeafCollections({
+          search,
+          dateFrom: isIsoDate(dateFrom) ? dateFrom : undefined,
+          dateTo: isIsoDate(dateTo) ? dateTo : undefined,
+          farmerId: farmerId || undefined,
+          status: status || undefined,
+          phiStatus: phiStatus || undefined,
+        }),
+        getFactoryFarmers(),
+      ]);
+      if (requestId !== requestVersion.current) return;
+      setRecords(nextRecords);
+      setFarmers(nextFarmers);
+    } catch (loadError) {
+      if (requestId === requestVersion.current) {
+        setError(loadError instanceof Error ? loadError.message : 'Could not load the Green Leaf Book.');
+      }
+    } finally {
+      if (requestId === requestVersion.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, [dateFrom, dateTo, farmerId, phiStatus, search, status]);
+
+  useFocusEffect(useCallback(() => {
+    void loadRecords();
+  }, [loadRecords]));
+
+  const selectedFarmer = farmers.find((farmer) => farmer.id === farmerId);
+  const statusOptions: (FactoryReviewStatus | 'All statuses')[] = [
+    'All statuses', 'pending', 'confirmed', 'held', 'rejected',
+  ];
+  const phiOptions: (PhiStatus | 'All PHI statuses')[] = [
+    'All PHI statuses', 'VALID', 'FLAGGED', 'UNVERIFIED',
+  ];
 
   return (
     <ScreenFrame headerTitle="Green Leaf Book" onBack={() => router.back()}>
@@ -223,26 +296,69 @@ export default function GreenLeafBookScreen() {
         </View>
         <View style={styles.filterRow}>
           <FilterButton
-            icon="calendar-outline"
-            label="Date"
-            value={dateFilter}
-            onPress={() => setPicker('date')}
-          />
-          <FilterButton
             icon="account-outline"
             label="Farmer"
-            value={farmerFilter}
+            value={selectedFarmer ? formatFarmerLabel(selectedFarmer) : 'All Farmers'}
             onPress={() => setPicker('farmer')}
+          />
+          <FilterButton
+            icon="check-circle-outline"
+            label="Review status"
+            value={status || 'All statuses'}
+            onPress={() => setPicker('status')}
+          />
+          <FilterButton
+            icon="leaf-circle-outline"
+            label="PHI status"
+            value={phiStatus || 'All PHI statuses'}
+            onPress={() => setPicker('phi')}
+          />
+        </View>
+        <View style={styles.dateFilterRow}>
+          <TextInput
+            accessibilityLabel="From date"
+            onChangeText={setDateFrom}
+            placeholder="From YYYY-MM-DD"
+            placeholderTextColor="#819187"
+            style={styles.dateFilterInput}
+            value={dateFrom}
+          />
+          <TextInput
+            accessibilityLabel="To date"
+            onChangeText={setDateTo}
+            placeholder="To YYYY-MM-DD"
+            placeholderTextColor="#819187"
+            style={styles.dateFilterInput}
+            value={dateTo}
           />
         </View>
         <ThemedText type="small" style={styles.collectionCount}>
-          {visibleRecords.length} collections
+          {records.length} collections
         </ThemedText>
-        <ScrollView contentContainerStyle={styles.recordsList} showsVerticalScrollIndicator={false}>
-          {visibleRecords.map((record) => (
-            <RecordCard key={record.id} record={record} />
+        <ScrollView
+          contentContainerStyle={styles.recordsList}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
+            setRefreshing(true);
+            void loadRecords();
+          }} />}
+          showsVerticalScrollIndicator={false}>
+          {records.map((record) => (
+            <RecordCard
+              key={record.id}
+              record={record}
+              onPress={() => router.push({
+                pathname: '/green-leaf-collection-detail',
+                params: { collectionId: record.id },
+              })}
+            />
           ))}
-          {visibleRecords.length === 0 ? (
+          {loading ? <ActivityIndicator color={green} /> : null}
+          {!loading && error ? (
+            <ThemedText accessibilityRole="alert" type="small" style={styles.emptyText}>
+              {error}
+            </ThemedText>
+          ) : null}
+          {!loading && !error && records.length === 0 ? (
             <ThemedText type="small" style={styles.emptyText}>
               No green leaf records match your search.
             </ThemedText>
@@ -250,12 +366,7 @@ export default function GreenLeafBookScreen() {
         </ScrollView>
         <Pressable
           accessibilityRole="button"
-          onPress={() =>
-            router.push({
-              pathname: '/add-green-leaf-record',
-              params: { nextId: `COL-${String(126 + records.length - initialRecords.length).padStart(6, '0')}` },
-            })
-          }
+          onPress={() => router.push('/add-green-leaf-record')}
           style={({ pressed }) => [styles.addButton, pressed && styles.buttonPressed]}>
           <MaterialCommunityIcons name="plus-circle" size={17} color="#FFFFFF" />
           <ThemedText type="smallBold" style={styles.addButtonText}>
@@ -265,15 +376,19 @@ export default function GreenLeafBookScreen() {
       </View>
       <FilterModal
         visible={picker !== null}
-        title={picker === 'date' ? 'Filter by date' : 'Filter by farmer'}
-        options={
-          picker === 'date'
-            ? ['All Dates', ...Array.from(new Set(records.map((record) => record.date)))]
-            : ['All Farmers', ...Array.from(new Set(records.map((record) => record.farmer)))]
-        }
+        title={picker === 'farmer' ? 'Filter by farmer'
+          : picker === 'status' ? 'Filter by review status' : 'Filter by PHI status'}
+        options={picker === 'farmer'
+          ? ['All Farmers', ...farmers.map(formatFarmerLabel)]
+          : picker === 'status' ? statusOptions : phiOptions}
         onSelect={(value) => {
-          if (picker === 'date') setDateFilter(value);
-          else setFarmerFilter(value);
+          if (picker === 'farmer') {
+            setFarmerId(farmers.find((farmer) => formatFarmerLabel(farmer) === value)?.id || '');
+          } else if (picker === 'status') {
+            setStatus(isFactoryReviewStatus(value) ? value : '');
+          } else {
+            setPhiStatus(isPhiStatus(value) ? value : '');
+          }
           setPicker(null);
         }}
         onClose={() => setPicker(null)}
@@ -349,23 +464,113 @@ function FilterModal({
 }
 
 export function AddGreenLeafRecordScreen() {
-  const { nextId } = useLocalSearchParams<{ nextId?: string }>();
-  const [farmer, setFarmer] = useState('');
-  const [land, setLand] = useState('');
-  const [collector, setCollector] = useState('');
+  const colomboDateTime = getColomboDateTime();
+  const [farmers, setFarmers] = useState<FactoryFarmer[]>([]);
+  const [lands, setLands] = useState<FactoryFarmerLand[]>([]);
+  const [farmerId, setFarmerId] = useState('');
+  const [landId, setLandId] = useState('');
   const [weight, setWeight] = useState('');
-  const [vehicle, setVehicle] = useState('');
+  const [moisture, setMoisture] = useState('');
+  const [pluckedDate, setPluckedDate] = useState('');
+  const [collectionDate, setCollectionDate] = useState(colomboDateTime.date);
+  const [collectionTime, setCollectionTime] = useState(colomboDateTime.time);
   const [remarks, setRemarks] = useState('');
   const [quality, setQuality] = useState<LeafQuality>('Good');
-  const [picker, setPicker] = useState<'farmer' | 'land' | 'collector' | null>(null);
-  const [collectionId, setCollectionId] = useState(nextId ?? 'COL-000126');
+  const [picker, setPicker] = useState<'farmer' | 'land' | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getFactoryFarmers().then((result) => {
+      if (active) setFarmers(result);
+    }).catch((loadError: unknown) => {
+      if (active) {
+        Alert.alert(
+          'Unable to load farmers',
+          loadError instanceof Error ? loadError.message : 'Please try again.',
+        );
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!farmerId) {
+      return;
+    }
+    let active = true;
+    getFactoryFarmerLands(farmerId).then((result) => {
+      if (active) setLands(result);
+    }).catch((loadError: unknown) => {
+      if (active) {
+        Alert.alert(
+          'Unable to load tea lands',
+          loadError instanceof Error ? loadError.message : 'Please try again.',
+        );
+      }
+    });
+    return () => { active = false; };
+  }, [farmerId]);
 
   const selectOption = (value: string) => {
-    if (picker === 'farmer') setFarmer(value);
-    if (picker === 'land') setLand(value);
-    if (picker === 'collector') setCollector(value);
+    if (picker === 'farmer') {
+      const nextFarmerId = farmers.find((farmer) => formatFarmerLabel(farmer) === value)?.id || '';
+      if (nextFarmerId !== farmerId) {
+        setFarmerId(nextFarmerId);
+        setLands([]);
+        setLandId('');
+      }
+    }
+    if (picker === 'land') {
+      setLandId(lands.find((land) => land.landName === value)?.id || '');
+    }
     setPicker(null);
   };
+
+  async function saveSelfDelivery() {
+    const numericWeight = Number(weight);
+    const numericMoisture = Number(moisture);
+    if (!farmerId || !landId || !pluckedDate || !collectionDate || !collectionTime
+      || !weight.trim() || !moisture.trim()) {
+      Alert.alert('Missing information', 'Complete the farmer, tea land, dates, weight and measured moisture.');
+      return;
+    }
+    if (!Number.isFinite(numericWeight) || numericWeight <= 0
+      || !Number.isFinite(numericMoisture) || numericMoisture < 0 || numericMoisture > 100) {
+      Alert.alert('Invalid measurement', 'Enter a positive weight and moisture from 0 to 100%.');
+      return;
+    }
+    if (!isIsoDate(pluckedDate) || !isIsoDate(collectionDate)
+      || pluckedDate > collectionDate || !isTime(collectionTime)) {
+      Alert.alert('Invalid date or time', 'Use YYYY-MM-DD dates and 24-hour HH:mm time; plucked date cannot be after collection date.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await createFactorySelfDelivery({
+        farmerId,
+        teaLandId: landId,
+        pluckedDate,
+        collectionDate,
+        collectionTime,
+        weight: numericWeight,
+        leafQuality: quality,
+        moisture: numericMoisture,
+        remarks: remarks.trim() || null,
+      });
+      router.back();
+    } catch (saveError) {
+      Alert.alert(
+        'Unable to save green leaf record',
+        saveError instanceof Error ? saveError.message : 'Please try again.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const selectedFarmer = farmers.find((farmer) => farmer.id === farmerId);
+  const selectedLand = lands.find((land) => land.id === landId);
 
   return (
     <ScreenFrame
@@ -375,31 +580,44 @@ export function AddGreenLeafRecordScreen() {
         contentContainerStyle={styles.formContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
-        <FormField
-          label="Collection ID"
-          icon="identifier"
-          value={collectionId}
-          onChangeText={setCollectionId}
-          placeholder="Collection ID"
-        />
         <FormPicker
           label="Farmer"
           icon="account-outline"
-          value={farmer}
+          value={selectedFarmer ? formatFarmerLabel(selectedFarmer) : ''}
           placeholder="Select Farmer"
           onPress={() => setPicker('farmer')}
         />
         <FormPicker
           label="Tea Land"
           icon="map-marker-outline"
-          value={land}
+          value={selectedLand?.landName || ''}
           placeholder="Select Land"
           onPress={() => setPicker('land')}
         />
         <View style={styles.dateTimeRow}>
-          <FormField label="Plucked Date" icon="calendar-outline" value="02 Oct 2026" placeholder="" />
-          <FormField label="Received Date & Time" icon="clock-time-four-outline" value="02 Oct 2026 10:30 AM" placeholder="" />
+          <FormField
+            label="Plucked Date"
+            icon="calendar-outline"
+            value={pluckedDate}
+            onChangeText={setPluckedDate}
+            placeholder="YYYY-MM-DD"
+          />
+          <FormField
+            label="Collection Date"
+            icon="calendar-outline"
+            value={collectionDate}
+            onChangeText={setCollectionDate}
+            placeholder="YYYY-MM-DD"
+          />
         </View>
+        <FormField
+          label="Collection Time"
+          icon="clock-time-four-outline"
+          value={collectionTime}
+          onChangeText={setCollectionTime}
+          placeholder="HH:mm"
+          autoCapitalize="none"
+        />
         <FormField
           label="Green Leaf Weight"
           icon="weight-kilogram"
@@ -407,6 +625,15 @@ export function AddGreenLeafRecordScreen() {
           onChangeText={setWeight}
           placeholder="Enter weight"
           trailing="kg"
+          keyboardType="decimal-pad"
+        />
+        <FormField
+          label="Measured Moisture"
+          icon="water-percent"
+          value={moisture}
+          onChangeText={setMoisture}
+          placeholder="Enter measured moisture"
+          trailing="%"
           keyboardType="decimal-pad"
         />
         <View style={styles.formGroup}>
@@ -436,21 +663,6 @@ export function AddGreenLeafRecordScreen() {
           </View>
         </View>
         <FormField
-          label="Vehicle Number"
-          icon="truck-outline"
-          value={vehicle}
-          onChangeText={setVehicle}
-          placeholder="Enter vehicle number (e.g. KA-1234)"
-          autoCapitalize="characters"
-        />
-        <FormPicker
-          label="Collector"
-          icon="account-outline"
-          value={collector}
-          placeholder="Select Collector"
-          onPress={() => setPicker('collector')}
-        />
-        <FormField
           label="Remarks"
           icon="text-box-outline"
           value={remarks}
@@ -459,11 +671,14 @@ export function AddGreenLeafRecordScreen() {
         />
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.saveButton, pressed && styles.buttonPressed]}>
-          <MaterialCommunityIcons name="content-save-outline" size={16} color="#FFFFFF" />
+          disabled={saving}
+          onPress={() => void saveSelfDelivery()}
+          style={({ pressed }) => [styles.saveButton, (pressed || saving) && styles.buttonPressed]}>
+          {saving ? <ActivityIndicator color="#FFFFFF" size="small" /> : (
+            <MaterialCommunityIcons name="content-save-outline" size={16} color="#FFFFFF" />
+          )}
           <ThemedText type="smallBold" style={styles.saveButtonText}>
-            Save Green Leaf Record
+            {saving ? 'Saving...' : 'Save Green Leaf Record'}
           </ThemedText>
         </Pressable>
       </ScrollView>
@@ -472,11 +687,9 @@ export function AddGreenLeafRecordScreen() {
         title={
           picker === 'farmer'
             ? 'Select Farmer'
-            : picker === 'land'
-              ? 'Select Tea Land'
-              : 'Select Collector'
+            : 'Select Tea Land'
         }
-        options={picker === 'farmer' ? farmers : picker === 'land' ? lands : collectors}
+        options={picker === 'farmer' ? farmers.map(formatFarmerLabel) : lands.map((land) => land.landName)}
         onSelect={selectOption}
         onClose={() => setPicker(null)}
       />
@@ -632,6 +845,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 7,
     marginTop: 6,
+  },
+  dateFilterRow: {
+    flexDirection: 'row',
+    gap: 7,
+    marginTop: 5,
+  },
+  dateFilterInput: {
+    flex: 1,
+    minHeight: 32,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#DFE8DF',
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    color: '#35473A',
+    fontSize: 9,
   },
   filterButton: {
     flex: 1,

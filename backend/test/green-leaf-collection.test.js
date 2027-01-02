@@ -10,6 +10,7 @@ const { parseGreenLeafCollection } = require('../src/validation/green-leaf-colle
 const validCollection = {
   farmerId: 'F-001',
   teaLandId: '123e4567-e89b-42d3-a456-426614174000',
+  pluckedDate: '2026-12-16',
   collectionDate: '2026-12-17',
   collectionTime: '21:10',
   weight: '25.5',
@@ -179,6 +180,9 @@ test('saves a collection using the database collection_code default', async (t) 
   const db = {
     async query(text, values) {
       queries.push({ text, values });
+      if (/SELECT factory\.id AS factory_id/.test(text)) {
+        return { rows: [{ factory_id: 'factory-1' }] };
+      }
       if (/SELECT farmer\.id AS farmer_id/.test(text)) {
         return { rows: [{ farmer_id: 'farmer-1' }] };
       }
@@ -192,6 +196,8 @@ test('saves a collection using the database collection_code default', async (t) 
             collector_id: 'collector-1',
             farmer_id: 'farmer-1',
             tea_land_id: 'land-1',
+            factory_id: 'factory-1',
+            plucked_date: validCollection.pluckedDate,
             collection_date: validCollection.collectionDate,
             collection_time: validCollection.collectionTime,
             weight_kg: validCollection.weight,
@@ -201,6 +207,18 @@ test('saves a collection using the database collection_code default', async (t) 
             moisture_percentage: validCollection.qualityDetails.moisture,
             status: 'recorded',
             collection_code: 'COL-000123',
+          }],
+        };
+      }
+      if (text.includes('SELECT collection.id AS collection_id')) {
+        return {
+          rows: [{
+            collection_id: 'collection-1',
+            collection_code: 'COL-000123',
+            farmer_id: 'farmer-1',
+            collector_id: 'collector-1',
+            plucked_date: validCollection.pluckedDate,
+            application_id: null,
           }],
         };
       }
@@ -223,4 +241,7 @@ test('saves a collection using the database collection_code default', async (t) 
   assert.ok(result.collection);
   assert.match(insert.text, /RETURNING \*/);
   assert.doesNotMatch(insert.text, /collection_code/);
+  assert.match(insert.text, /factory_id, plucked_date/);
+  assert.equal(insert.values[3], 'factory-1');
+  assert.equal(insert.values[4], validCollection.pluckedDate);
 });

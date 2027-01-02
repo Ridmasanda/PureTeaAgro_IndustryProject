@@ -5,6 +5,7 @@ import { authClient } from '@/services/auth-api';
 export type GreenLeafCollectionInput = {
   farmerId: string;
   teaLandId: string;
+  pluckedDate: string;
   collectionDate: string;
   collectionTime: string;
   weight: number;
@@ -20,16 +21,19 @@ export type GreenLeafCollectionInput = {
 
 export type GreenLeafCollection = {
   id: string;
-  collectorId: string;
+  collectionCode: string | null;
+  collectorId: string | null;
   farmerId: string;
   farmerCode: string | null;
   farmerName: string | null;
   teaLandId: string;
   landName: string | null;
+  factoryId: string | null;
+  pluckedDate: string | null;
   collectionDate: string;
   collectionTime: string;
   weightKg: number;
-  vehicleNumber: string;
+  vehicleNumber: string | null;
   factoryDestination: string;
   qualityDetails: {
     leafQuality: 'Good' | 'Average' | 'Poor';
@@ -38,6 +42,11 @@ export type GreenLeafCollection = {
     photoUrl: string | null;
   };
   status: 'recorded';
+  factoryReviewStatus: 'pending' | 'confirmed' | 'held' | 'rejected';
+  factoryReviewReason: string | null;
+  phiStatus: 'VALID' | 'FLAGGED' | 'UNVERIFIED';
+  phiSafeDate: string | null;
+  leafCollectionId: string | null;
   createdAt: string;
 };
 

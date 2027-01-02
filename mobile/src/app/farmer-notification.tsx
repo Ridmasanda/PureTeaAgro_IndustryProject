@@ -1,30 +1,77 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ImageBackground, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  ImageBackground,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import {
+  getMyNotifications,
+  markMyNotificationRead,
+  type UserNotification,
+} from '@/services/user-notifications-api';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type NotificationTone = 'orange' | 'green' | 'blue' | 'purple' | 'slate';
 
-const notifications: { icon: IconName; title: string; message: string; count: string; tone: NotificationTone }[] = [
-  { icon: 'alert-outline', title: 'Compliance', message: 'Chemical record needs attention', count: '2', tone: 'orange' },
-  { icon: 'sprout-outline', title: 'Harvest', message: 'Your land is eligible for harvesting', count: '1', tone: 'green' },
-  { icon: 'clipboard-check-outline', title: 'Inspection', message: 'Inspector visit scheduled', count: '1', tone: 'blue' },
-  { icon: 'file-document-outline', title: 'Record', message: 'Agrochemical record approved', count: '1', tone: 'purple' },
-  { icon: 'cog-outline', title: 'System', message: 'New approved chemical information', count: '1', tone: 'slate' },
-];
-
 export default function FarmerNotificationScreen() {
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      setError('');
+      setNotifications(await getMyNotifications());
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Could not load notifications.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void loadNotifications();
+  }, [loadNotifications]));
+
+  async function markRead(notification: UserNotification) {
+    if (notification.isRead) return;
+    try {
+      const saved = await markMyNotificationRead(notification.id);
+      setNotifications((current) => current.map((item) => item.id === saved.id ? saved : item));
+    } catch (readError) {
+      Alert.alert(
+        'Unable to update notification',
+        readError instanceof Error ? readError.message : 'Please try again.',
+      );
+    }
+  }
+
   return (
     <ImageBackground source={require('@/assets/images/background.png')} resizeMode="cover" style={styles.container}>
       <StatusBar style="dark" />
       <View pointerEvents="none" style={styles.overlay} />
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
+            setRefreshing(true);
+            void loadNotifications();
+          }} />}
+          showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <Pressable accessibilityLabel="Go back" accessibilityRole="button" onPress={() => router.back()} style={styles.backButton}>
               <MaterialCommunityIcons name="arrow-left" size={23} color="#173F25" />
@@ -33,7 +80,22 @@ export default function FarmerNotificationScreen() {
             <BrandHeaderLogo />
           </View>
           <View style={styles.notificationList}>
-            {notifications.map((notification) => <NotificationRow key={notification.title} {...notification} />)}
+            {notifications.map((notification) => (
+              <NotificationRow
+                key={notification.id}
+                notification={notification}
+                onPress={() => void markRead(notification)}
+              />
+            ))}
+            {loading ? <ActivityIndicator color="#168B3E" /> : null}
+            {!loading && error ? (
+              <ThemedText accessibilityRole="alert" type="small" style={styles.message}>
+                {error}
+              </ThemedText>
+            ) : null}
+            {!loading && !error && notifications.length === 0 ? (
+              <ThemedText type="small" style={styles.message}>No notifications yet.</ThemedText>
+            ) : null}
           </View>
         </ScrollView>
         <View style={styles.bottomNav}>
@@ -48,8 +110,49 @@ export default function FarmerNotificationScreen() {
   );
 }
 
-function NotificationRow({ icon, title, message, count, tone }: { icon: IconName; title: string; message: string; count: string; tone: NotificationTone }) {
-  return <Pressable accessibilityRole="button" style={({ pressed }) => [styles.notificationRow, pressed && styles.pressed]}><View style={[styles.notificationIcon, styles[`${tone}Icon`]]}><MaterialCommunityIcons name={icon} size={22} color="#FFF" /></View><View style={styles.copy}><ThemedText type="smallBold" style={styles.notificationTitle}>{title}</ThemedText><ThemedText type="small" style={styles.message}>{message}</ThemedText></View><View style={[styles.count, styles[`${tone}Count`]]}><ThemedText type="smallBold" style={styles.countText}>{count}</ThemedText></View></Pressable>;
+function NotificationRow({
+  notification,
+  onPress,
+}: {
+  notification: UserNotification;
+  onPress: () => void;
+}) {
+  const warning = notification.title.toLowerCase().includes('held')
+    || notification.title.toLowerCase().includes('reject');
+  const tone: NotificationTone = warning ? 'orange' : 'green';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: notification.isRead }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.notificationRow,
+        notification.isRead && styles.notificationRead,
+        pressed && styles.pressed,
+      ]}>
+      <View style={[styles.notificationIcon, styles[`${tone}Icon`]]}>
+        <MaterialCommunityIcons
+          name={warning ? 'alert-outline' : 'bell-outline'}
+          size={22}
+          color="#FFF"
+        />
+      </View>
+      <View style={styles.copy}>
+        <ThemedText type="smallBold" style={styles.notificationTitle}>{notification.title}</ThemedText>
+        <ThemedText type="small" style={styles.message}>{notification.message}</ThemedText>
+        <ThemedText type="small" style={styles.message}>
+          {new Date(notification.createdAt).toLocaleString(undefined, {
+            timeZone: 'Asia/Colombo',
+          })}
+        </ThemedText>
+      </View>
+      {!notification.isRead ? (
+        <View style={[styles.count, styles[`${tone}Count`]]}>
+          <ThemedText type="smallBold" style={styles.countText}>NEW</ThemedText>
+        </View>
+      ) : null}
+    </Pressable>
+  );
 }
 
 function NavItem({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress?: () => void }) {
@@ -66,6 +169,7 @@ const styles = StyleSheet.create({
   title: { color: '#173F25', fontSize: 18 }, headerLogo: { width: 34, height: 34 },
   notificationList: { gap: 10 },
   notificationRow: { minHeight: 82, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: '#D4E9D9', backgroundColor: 'rgba(255,255,255,0.9)', flexDirection: 'row', alignItems: 'center', gap: 11 },
+  notificationRead: { opacity: 0.72 },
   notificationIcon: { width: 42, height: 42, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   orangeIcon: { backgroundColor: '#F36B2B' },
   greenIcon: { backgroundColor: '#159447' },

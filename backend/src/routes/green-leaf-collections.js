@@ -117,6 +117,13 @@ router.post('/', (req, res, next) => {
         message: 'Tea land not found for this assigned farmer.',
       });
     }
+    if (result.error === 'FACTORY_NOT_FOUND') {
+      removeUploadedPhoto(req.file);
+      return res.status(409).json({
+        success: false,
+        message: 'Your account is not assigned to a configured factory.',
+      });
+    }
 
     return res.status(201).json({
       success: true,

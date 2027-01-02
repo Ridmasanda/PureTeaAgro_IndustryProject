@@ -23,6 +23,7 @@ import type { TeaLand } from '@/services/tea-land-api';
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 type Farmer = AssignedFarmer;
 type CollectionDetails = {
+  pluckedDate: string;
   date: string;
   time: string;
   weight: string;
@@ -36,15 +37,33 @@ type CollectionDetails = {
 type WorkflowPage = 'steps' | 'success' | 'summary';
 
 function currentDate() {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const value = (type: 'year' | 'month' | 'day') =>
+    parts.find((part) => part.type === type)?.value || '';
+  return `${value('year')}-${value('month')}-${value('day')}`;
+}
+
+function isValidDateOnly(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year
+    && parsed.getUTCMonth() === month - 1
+    && parsed.getUTCDate() === day;
 }
 
 function currentTime() {
-  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Colombo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date());
 }
 
 function StepProgress({ step }: { step: number }) {
@@ -134,6 +153,7 @@ export default function CollectorNewCollectionScreen() {
   const quality = 'Good';
   const [error, setError] = useState('');
   const [details, setDetails] = useState<CollectionDetails>({
+    pluckedDate: currentDate(),
     date: currentDate(),
     time: currentTime(),
     weight: '',
@@ -271,6 +291,14 @@ export default function CollectorNewCollectionScreen() {
       setError('Enter a valid green leaf weight.');
       return;
     }
+    if (step === 3 && (
+      !isValidDateOnly(details.pluckedDate)
+      || !isValidDateOnly(details.date)
+      || details.pluckedDate > details.date
+    )) {
+      setError('Enter a valid plucked date that is on or before the collection date.');
+      return;
+    }
     if (step === 3 && (!details.vehicle.trim() || !details.factory.trim())) {
       setError('Enter a vehicle number and factory destination.');
       return;
@@ -298,6 +326,7 @@ export default function CollectorNewCollectionScreen() {
       const saved = await createGreenLeafCollection({
         farmerId: farmer.farmerId,
         teaLandId: land.id,
+        pluckedDate: details.pluckedDate,
         collectionDate: details.date,
         collectionTime: details.time,
         weight: Number(details.weight),
@@ -309,7 +338,7 @@ export default function CollectorNewCollectionScreen() {
           remarks: details.remarks.trim() || null,
         },
       });
-      setCollectionId(`COL-${saved.id.slice(0, 8).toUpperCase()}`);
+      setCollectionId(saved.collectionCode ?? saved.id);
       setPage('success');
     } catch (submitError) {
       setError(
@@ -539,6 +568,10 @@ export default function CollectorNewCollectionScreen() {
             </View>
           </View>
           <SectionCard style={styles.detailsCard}>
+            {updateField('Plucked Date (YYYY-MM-DD)', 'pluckedDate', {
+              icon: 'calendar-outline',
+              placeholder: 'YYYY-MM-DD',
+            })}
             {updateField('Collection Date', 'date', { icon: 'calendar-month-outline', readOnly: true })}
             {updateField('Collection Time', 'time', { icon: 'clock-outline', readOnly: true })}
             {updateField('Green Leaf Weight (kg)', 'weight', {
@@ -597,6 +630,7 @@ export default function CollectorNewCollectionScreen() {
           <InfoRow variant="review" icon="leaf" label="Land" value={`${land?.id ?? ''} · ${land?.landName ?? ''}`} />
           <View style={styles.reviewDivider} />
           <InfoRow variant="review" icon="calendar-clock-outline" label="Collection Details" value={`${details.date}  ·  ${details.time}`} />
+          <InfoRow variant="review" icon="calendar-outline" label="Plucked Date" value={details.pluckedDate} />
           <InfoRow variant="review" icon="weight-kilogram" label="Green Leaf Weight" value={`${details.weight} kg`} />
           <InfoRow variant="review" icon="truck-outline" label="Vehicle" value={details.vehicle} />
           <InfoRow variant="review" icon="badge-account-outline" label="Collector ID" value={details.collectorId} />
@@ -622,9 +656,6 @@ export default function CollectorNewCollectionScreen() {
           <InfoRow icon="card-text-outline" label="Collection ID" value={collectionId} />
           <InfoRow icon="clock-time-four-outline" label="Date & Time" value={`${details.date}  ·  ${details.time}`} />
         </SectionCard>
-        <ThemedText type="small" style={styles.demoNote}>
-          Demo only: this collection has not been saved to a server.
-        </ThemedText>
       </View>
     );
   }
@@ -645,9 +676,6 @@ export default function CollectorNewCollectionScreen() {
           <InfoRow icon="calendar-clock-outline" label="Date & Time" value={`${details.date}  ·  ${details.time}`} />
           <InfoRow icon="leaf-circle-outline" label="Quality" value={`${quality}  ·  ${details.moisture}% moisture`} />
           <View style={styles.reviewDivider} />
-          <ThemedText type="small" style={styles.demoNote}>
-            Demo receipt · Not synced to a server
-          </ThemedText>
         </SectionCard>
       </View>
     );

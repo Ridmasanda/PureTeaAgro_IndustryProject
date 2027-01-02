@@ -126,15 +126,41 @@ test('recalculates each collection using sector and land-wide application scope'
   await recalculateForLand(db, 'farmer-1', 'land-1');
 
   const select = queries[0];
-  const updates = queries.slice(1);
+  const updates = queries.filter(({ text }) => text.includes('UPDATE public.green_leaf_collections'));
   assert.deepEqual(select.values, ['farmer-1', 'land-1']);
   assert.match(select.text, /collection\.sector_id IS NULL/);
   assert.match(select.text, /NOT EXISTS/);
   assert.match(select.text, /matching_sector\.sector_id = collection\.sector_id/);
   assert.deepEqual(updates.map(({ values }) => values), [
-    ['sector-collection', 'VALID', '2026-12-08', 'sector-app'],
-    ['land-collection', 'FLAGGED', '2026-12-09', 'land-app'],
-    ['unverified-collection', 'UNVERIFIED', null, null],
+    [
+      'sector-collection',
+      'VALID',
+      '2026-12-08',
+      'sector-app',
+      'Automatically held: PHI status is UNVERIFIED because plucked date or application PHI data is missing.',
+    ],
+    [
+      'land-collection',
+      'FLAGGED',
+      '2026-12-09',
+      'land-app',
+      'Automatically held: plucked date 2026-12-08 is before PHI safe date 2026-12-09.',
+    ],
+    [
+      'unverified-collection',
+      'UNVERIFIED',
+      null,
+      null,
+      'Automatically held: PHI status is UNVERIFIED because plucked date or application PHI data is missing.',
+    ],
+  ]);
+  const notifications = queries.filter(({ text }) => text.includes('INSERT INTO public.alerts'));
+  assert.equal(notifications.length, 4);
+  assert.deepEqual(notifications.map(({ values }) => values[1]), [
+    'Delivery held: land-collection',
+    'PHI review required: land-collection',
+    'Delivery held: unverified-collection',
+    'PHI review required: unverified-collection',
   ]);
 });
 

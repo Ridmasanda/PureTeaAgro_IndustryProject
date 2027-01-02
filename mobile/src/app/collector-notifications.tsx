@@ -1,10 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ComponentProps } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   ImageBackground,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -13,60 +16,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { BrandHeaderLogo } from '@/components/brand-header-logo';
+import {
+  getMyNotifications,
+  markMyNotificationRead,
+  type UserNotification,
+} from '@/services/user-notifications-api';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
-type NotificationItem = {
-  icon: IconName;
-  title: string;
-  message: string;
-  date: string;
-  tone: 'green' | 'yellow';
-};
-
-const notifications: NotificationItem[] = [
-  {
-    icon: 'account',
-    title: 'New Assigned Collection',
-    message: 'You have been assigned a new collection from Nimal Perera.',
-    date: 'Today\n08:24 AM',
-    tone: 'green',
-  },
-  {
-    icon: 'check',
-    title: 'Collection Confirmed',
-    message: 'Collection COL-000123 has been confirmed.',
-    date: 'Yesterday\n05:12 PM',
-    tone: 'green',
-  },
-  {
-    icon: 'factory',
-    title: 'Factory Update',
-    message: 'Main Factory is operating normally.',
-    date: 'Yesterday\n10:30 AM',
-    tone: 'green',
-  },
-  {
-    icon: 'alert',
-    title: 'System Alert',
-    message: 'Maintenance scheduled for this weekend (Sept 13-14).',
-    date: 'Sep 06\n04:15 PM',
-    tone: 'yellow',
-  },
-  {
-    icon: 'account',
-    title: 'New Assigned Collection',
-    message: 'You have been assigned a new collection from Kamala Silva.',
-    date: 'Sep 06\n09:05 AM',
-    tone: 'green',
-  },
-  {
-    icon: 'check',
-    title: 'Collection Confirmed',
-    message: 'Collection COL-000121 has been confirmed.',
-    date: 'Sep 05\n03:20 PM',
-    tone: 'green',
-  },
-];
 
 const tabs: { label: 'Home' | 'Collections' | 'Notifications' | 'Profile'; icon: IconName }[] = [
   { label: 'Home', icon: 'home-outline' },
@@ -76,7 +32,39 @@ const tabs: { label: 'Home' | 'Collections' | 'Notifications' | 'Profile'; icon:
 ];
 
 export default function CollectorNotificationsScreen() {
-  const [readItems, setReadItems] = useState<number[]>([]);
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      setError('');
+      setNotifications(await getMyNotifications());
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Could not load notifications.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void loadNotifications();
+  }, [loadNotifications]));
+
+  async function markRead(notification: UserNotification) {
+    if (notification.isRead) return;
+    try {
+      const saved = await markMyNotificationRead(notification.id);
+      setNotifications((current) => current.map((item) => item.id === saved.id ? saved : item));
+    } catch (readError) {
+      Alert.alert(
+        'Unable to update notification',
+        readError instanceof Error ? readError.message : 'Please try again.',
+      );
+    }
+  }
 
   function navigateToTab(tab: (typeof tabs)[number]['label']) {
     if (tab === 'Notifications') {
@@ -107,6 +95,10 @@ export default function CollectorNotificationsScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
           contentContainerStyle={styles.content}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
+            setRefreshing(true);
+            void loadNotifications();
+          }} />}
           showsVerticalScrollIndicator={false}>
           <View style={styles.brand}>
             <BrandHeaderLogo />
@@ -125,21 +117,18 @@ export default function CollectorNotificationsScreen() {
           </View>
 
           <View style={styles.notificationList}>
-            {notifications.map((notification, index) => {
-              const read = readItems.includes(index);
-              const warning = notification.tone === 'yellow';
-
+            {notifications.map((notification) => {
+              const warning = notification.title.toLowerCase().includes('held')
+                || notification.title.toLowerCase().includes('reject');
               return (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ selected: read }}
-                  key={`${notification.title}-${notification.date}`}
-                  onPress={() => setReadItems((current) => (
-                    current.includes(index) ? current : [...current, index]
-                  ))}
+                  accessibilityState={{ selected: notification.isRead }}
+                  key={notification.id}
+                  onPress={() => void markRead(notification)}
                   style={({ pressed }) => [
                     styles.notificationCard,
-                    read && styles.notificationCardRead,
+                    notification.isRead && styles.notificationCardRead,
                     pressed && styles.pressed,
                   ]}>
                   <View style={[
@@ -147,7 +136,7 @@ export default function CollectorNotificationsScreen() {
                     warning ? styles.warningIcon : styles.greenIcon,
                   ]}>
                     <MaterialCommunityIcons
-                      name={notification.icon}
+                      name={warning ? 'alert-circle-outline' : 'bell-outline'}
                       size={22}
                       color={warning ? '#E9A314' : '#20803D'}
                     />
@@ -164,13 +153,26 @@ export default function CollectorNotificationsScreen() {
 
                   <View style={styles.notificationAside}>
                     <ThemedText type="small" style={styles.notificationDate}>
-                      {notification.date}
+                      {new Date(notification.createdAt).toLocaleString(undefined, {
+                        timeZone: 'Asia/Colombo',
+                      })}
                     </ThemedText>
                     <MaterialCommunityIcons name="chevron-right" size={19} color="#47775A" />
                   </View>
                 </Pressable>
               );
             })}
+            {loading ? <ActivityIndicator color="#14783D" /> : null}
+            {!loading && error ? (
+              <ThemedText accessibilityRole="alert" type="small" style={styles.notificationMessage}>
+                {error}
+              </ThemedText>
+            ) : null}
+            {!loading && !error && notifications.length === 0 ? (
+              <ThemedText type="small" style={styles.notificationMessage}>
+                No notifications yet.
+              </ThemedText>
+            ) : null}
           </View>
         </ScrollView>
 
