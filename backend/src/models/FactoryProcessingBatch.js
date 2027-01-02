@@ -95,6 +95,20 @@ async function findBatchSources(db, batchIds) {
   return rows;
 }
 
+async function isDispatchBlocked(db, batchId, { lockCollections = false } = {}) {
+  const { rows } = await db.query(
+    `SELECT collection.id, collection.phi_status
+     FROM public.batch_collections AS link
+     JOIN public.green_leaf_collections AS collection
+       ON collection.id = link.green_leaf_collection_id
+     WHERE link.batch_id = $1
+     ORDER BY collection.id
+     ${lockCollections ? 'FOR SHARE OF collection' : ''}`,
+    [batchId],
+  );
+  return rows.some((row) => row.phi_status !== 'VALID');
+}
+
 async function findBatches(factory) {
   const { rows } = await pool.query(
     `${batchSelect}
@@ -369,4 +383,5 @@ module.exports = {
   findEligibleCollections,
   createBatch,
   updateStage,
+  isDispatchBlocked,
 };

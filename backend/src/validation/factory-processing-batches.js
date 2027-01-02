@@ -86,6 +86,7 @@ module.exports = {
   stages,
   colomboDate,
   isDateOnly,
+  parseWeight,
   parseCreateBatch,
   parseStageUpdate,
 };

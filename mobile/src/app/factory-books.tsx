@@ -59,6 +59,13 @@ const books: {
     tint: '#FFF6EB',
     iconTint: '#E87819',
   },
+  {
+    title: 'Traceability',
+    description: 'Follow collections, PHI, inspections, batches and dispatches.',
+    icon: 'timeline-text-outline',
+    tint: '#F3F4FF',
+    iconTint: '#5A62A8',
+  },
 ];
 
 export default function FactoryBooksScreen() {
@@ -107,6 +114,8 @@ export default function FactoryBooksScreen() {
                     router.push('/tea-production');
                   } else if (book.title === 'Tea Dispatch Book') {
                     router.push('/tea-dispatch');
+                  } else if (book.title === 'Traceability') {
+                    router.push('/factory-traceability');
                   }
                 }}
                 style={({ pressed }) => [

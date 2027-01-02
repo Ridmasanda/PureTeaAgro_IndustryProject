@@ -21,6 +21,8 @@ const factoryGreenLeafCollectionRoutes = require('./routes/factory-green-leaf-co
 const factoryFieldDiaryRoutes = require('./routes/factory-field-diaries');
 const factoryChemicalOrderRoutes = require('./routes/factory-chemical-orders');
 const factoryProcessingBatchRoutes = require('./routes/factory-processing-batches');
+const factoryDispatchRoutes = require('./routes/factory-dispatches');
+const factoryTraceabilityRoutes = require('./routes/factory-traceability');
 const notificationRoutes = require('./routes/notifications');
 const { uploadDirectory } = require('./middleware/green-leaf-photo-upload');
 const teaInspectorRoutes = require('./routes/tea-inspector');
@@ -55,6 +57,8 @@ app.use('/api/factory-officer/green-leaf-collections', factoryGreenLeafCollectio
 app.use('/api/factory-officer/field-diaries', factoryFieldDiaryRoutes);
 app.use('/api/factory-officer/chemical-orders', factoryChemicalOrderRoutes);
 app.use('/api/factory-officer/processing-batches', factoryProcessingBatchRoutes);
+app.use('/api/factory-officer/dispatches', factoryDispatchRoutes);
+app.use('/api/factory-officer/traceability', factoryTraceabilityRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/tea-inspector', teaInspectorRoutes);
 app.use('/api/farmer', correctiveProofRoutes);

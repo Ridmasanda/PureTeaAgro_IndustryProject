@@ -268,6 +268,7 @@ $$;
 CREATE SEQUENCE IF NOT EXISTS public.green_leaf_collection_code_seq;
 CREATE SEQUENCE IF NOT EXISTS public.visit_code_seq;
 CREATE SEQUENCE IF NOT EXISTS public.processing_batch_code_seq;
+CREATE SEQUENCE IF NOT EXISTS public.factory_dispatch_code_seq;
 
 CREATE OR REPLACE FUNCTION public.generate_visit_code()
 RETURNS TEXT
@@ -459,6 +460,32 @@ CREATE TABLE IF NOT EXISTS public.batch_stage_history (
 CREATE INDEX IF NOT EXISTS batch_stage_history_batch_stage_idx
   ON public.batch_stage_history (batch_id, stage);
 
+CREATE TABLE IF NOT EXISTS public.factory_dispatches (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  dispatch_code TEXT NOT NULL UNIQUE DEFAULT (
+    'DISP-' || lpad(nextval('public.factory_dispatch_code_seq')::TEXT, 5, '0')
+  ),
+  factory_id UUID NOT NULL REFERENCES public.factories(id) ON DELETE RESTRICT,
+  batch_id UUID NOT NULL REFERENCES public.processing_batches(id) ON DELETE RESTRICT,
+  grade TEXT NOT NULL CHECK (char_length(BTRIM(grade)) BETWEEN 1 AND 50),
+  quantity NUMERIC(12, 3) NOT NULL CHECK (quantity > 0),
+  unit TEXT NOT NULL DEFAULT 'kg' CHECK (unit = 'kg'),
+  destination TEXT NOT NULL CHECK (char_length(BTRIM(destination)) BETWEEN 1 AND 150),
+  vehicle_number TEXT NOT NULL CHECK (char_length(BTRIM(vehicle_number)) BETWEEN 1 AND 50),
+  packed_date DATE NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Dispatched')),
+  remarks TEXT CHECK (remarks IS NULL OR char_length(remarks) <= 1000),
+  created_by UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS factory_dispatches_factory_packed_date_idx
+  ON public.factory_dispatches (factory_id, packed_date DESC, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS factory_dispatches_batch_idx
+  ON public.factory_dispatches (batch_id);
+
 CREATE TABLE IF NOT EXISTS field_diary_entries (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   field_officer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
@@ -605,3 +632,4 @@ ALTER TABLE public.factory_chemical_distributions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.processing_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.batch_collections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.batch_stage_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.factory_dispatches ENABLE ROW LEVEL SECURITY;
