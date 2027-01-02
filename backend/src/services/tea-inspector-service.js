@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { assertFarmerAssigned } = require('../domain/inspector-authorization');
+const { calculateWaitingDaysRemaining } = require('./phi-service');
 
 function createNotFoundError(message) {
   const error = new Error(message);
@@ -251,19 +252,6 @@ async function listFarmerLands(inspectorId, farmerId) {
   return [...landsById.values()];
 }
 
-function dateOnly(value) {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
-}
-
-function calculateWaitingDaysRemaining(applicationDate, phiDays, today) {
-  if (phiDays === null || phiDays === undefined) return null;
-  const applicationDay = Date.parse(`${dateOnly(applicationDate)}T00:00:00Z`);
-  const currentDay = Date.parse(`${dateOnly(today)}T00:00:00Z`);
-  if (!Number.isFinite(applicationDay) || !Number.isFinite(currentDay)) return null;
-  const phiExpiryDay = applicationDay + Number(phiDays) * 86400000;
-  return Math.max(0, Math.ceil((phiExpiryDay - currentDay) / 86400000));
-}
-
 async function listFarmerAgrochemicalRecords(inspectorId, farmerId, limit) {
   await assertAssignedFarmer(inspectorId, farmerId);
 
@@ -274,8 +262,8 @@ async function listFarmerAgrochemicalRecords(inspectorId, farmerId, limit) {
             application.quantity,
             application.unit,
             application.application_date::TEXT AS application_date,
-            approved.phi_days,
-            CURRENT_DATE::TEXT AS today
+            COALESCE(application.phi_days, approved.phi_days) AS phi_days,
+            ((NOW() AT TIME ZONE 'Asia/Colombo')::DATE)::TEXT AS today
      FROM agrochemical_applications AS application
      JOIN tea_lands AS land
        ON land.id = application.tea_land_id

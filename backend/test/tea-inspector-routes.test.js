@@ -93,11 +93,12 @@ test('farmer list pagination returns the selected page and bounded SQL offset', 
   assert.match(queries[1].text, /LIMIT \$2\s+OFFSET \$3/);
 });
 
-test('agrochemical records calculate PHI waiting days from approved-chemical PHI', async (t) => {
+test('agrochemical records prefer saved PHI and fall back to approved-chemical PHI', async (t) => {
   mockQueries(t, async (text) => {
     if (text.trimStart().startsWith('SELECT 1')) return { rows: [{ '?column?': 1 }] };
     assert.match(text, /approved\.phi_days/);
-    assert.match(text, /CURRENT_DATE::TEXT AS today/);
+    assert.match(text, /COALESCE\(application\.phi_days, approved\.phi_days\) AS phi_days/);
+    assert.match(text, /Asia\/Colombo/);
     return {
       rows: [
         {

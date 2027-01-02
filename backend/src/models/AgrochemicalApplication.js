@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { toSriLankaDate } = require('../utils/date');
+const PhiService = require('../services/phi-service');
 
 function mapApplication(row) {
   return {
@@ -131,6 +132,7 @@ async function create(farmerId, application) {
        FROM UNNEST($2::UUID[]) AS selected(sector_id)`,
       [saved.id, application.sectorIds],
     );
+    await PhiService.recalculateForLand(db, farmerId, application.landId);
     await db.query('COMMIT');
     transactionStarted = false;
 

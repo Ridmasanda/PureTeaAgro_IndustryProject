@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const PhiService = require('../services/phi-service');
 
 function mapChemical(row) {
   return {
@@ -80,6 +81,11 @@ async function update(id, chemical) {
            minimum_gap_days = COALESCE(minimum_gap_days, $4)
        WHERE chemical_type = $1 AND product_name = $2`,
       [rows[0].chemical_type, rows[0].product_name, rows[0].phi_days, rows[0].minimum_gap_days],
+    );
+    await PhiService.recalculateForChemical(
+      db,
+      rows[0].chemical_type,
+      rows[0].product_name,
     );
     await db.query('COMMIT');
     return mapChemical(rows[0]);

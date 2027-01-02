@@ -1,29 +1,10 @@
 const { toSriLankaDate } = require('../utils/date');
-
-function formatSriLankaDate(date) {
-  const parts = new Intl.DateTimeFormat('en', {
-    timeZone: 'Asia/Colombo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-function addDays(dateValue, days) {
-  const dateOnly = toSriLankaDate(dateValue);
-  if (!dateOnly) return null;
-  const [year, month, day] = dateOnly.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
+const { addDays, calculatePhiWindow } = require('../services/phi-service');
 
 function calculateHarvestEligibility(
   applications,
   sectorStatus,
-  today = formatSriLankaDate(new Date()),
+  today = toSriLankaDate(new Date()),
 ) {
   if (applications.length === 0) {
     return {
@@ -45,42 +26,27 @@ function calculateHarvestEligibility(
     };
   }
 
-  const pluckDates = [];
+  const phiWindow = calculatePhiWindow(applications);
+  if (phiWindow.hasInvalidApplicationDate) {
+    return {
+      status: 'Unknown',
+      pluckDate: null,
+      sprayAgainDate: null,
+      waitingPeriodDays: null,
+      daysRemaining: null,
+      limitingApplication: null,
+      reason: 'APPLICATION_DATE_INVALID',
+    };
+  }
+
+  const latestPluck = phiWindow.limitingApplication
+    ? { date: phiWindow.safeDate, application: phiWindow.limitingApplication }
+    : null;
   const sprayAgainDates = [];
-  let hasUnconfiguredPhi = false;
+  const hasUnconfiguredPhi = phiWindow.hasUnconfiguredPhi;
   let hasUnconfiguredGap = false;
   for (const application of applications) {
     const applicationDate = toSriLankaDate(application.applicationDate);
-    if (!applicationDate) {
-      return {
-        status: 'Unknown',
-        pluckDate: null,
-        sprayAgainDate: null,
-        waitingPeriodDays: null,
-        daysRemaining: null,
-        limitingApplication: null,
-        reason: 'APPLICATION_DATE_INVALID',
-      };
-    }
-
-    if (Number.isInteger(application.phiDays) && application.phiDays >= 0) {
-      const pluckDate = addDays(applicationDate, application.phiDays);
-      if (!pluckDate) {
-        return {
-          status: 'Unknown',
-          pluckDate: null,
-          sprayAgainDate: null,
-          waitingPeriodDays: null,
-          daysRemaining: null,
-          limitingApplication: null,
-          reason: 'APPLICATION_DATE_INVALID',
-        };
-      }
-      pluckDates.push({ date: pluckDate, application });
-    } else {
-      hasUnconfiguredPhi = true;
-    }
-
     if (Number.isInteger(application.minimumGapDays) && application.minimumGapDays >= 0) {
       const sprayAgainDate = addDays(applicationDate, application.minimumGapDays);
       if (!sprayAgainDate) {
@@ -100,8 +66,6 @@ function calculateHarvestEligibility(
     }
   }
 
-  const latestPluck = pluckDates.reduce((latest, item) =>
-    !latest || item.date > latest.date ? item : latest, null);
   const pluckDate = hasUnconfiguredPhi ? null : latestPluck?.date ?? null;
   const sprayAgainDate = hasUnconfiguredGap
     ? null
@@ -123,7 +87,7 @@ function calculateHarvestEligibility(
     status: harvestStatus,
     pluckDate,
     sprayAgainDate,
-    waitingPeriodDays: limitingApplication?.phiDays ?? null,
+    waitingPeriodDays: phiWindow.waitingPeriodDays,
     daysRemaining,
     limitingApplication: limitingApplication ? {
       productName: limitingApplication.productName,
