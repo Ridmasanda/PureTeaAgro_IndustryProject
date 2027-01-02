@@ -328,6 +328,80 @@ ALTER TABLE green_leaf_collections
     lpad((nextval('public.green_leaf_collection_code_seq'))::TEXT, 6, '0'::TEXT)
   );
 
+CREATE TABLE IF NOT EXISTS public.factory_chemical_orders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  factory_id UUID NOT NULL REFERENCES public.factories(id) ON DELETE RESTRICT,
+  created_by UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  status TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft', 'Submitted')),
+  remarks TEXT,
+  submitted_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS factory_chemical_orders_factory_created_idx
+  ON public.factory_chemical_orders (factory_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.factory_chemical_order_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id UUID NOT NULL REFERENCES public.factory_chemical_orders(id) ON DELETE CASCADE,
+  approved_agrochemical_id UUID NOT NULL REFERENCES public.approved_agrochemicals(id) ON DELETE RESTRICT,
+  quantity NUMERIC(12, 3) NOT NULL CHECK (quantity > 0),
+  unit TEXT NOT NULL CHECK (unit IN ('kg', 'L', 'g', 'ml', 'packs')),
+  expected_usage_period TEXT NOT NULL CHECK (char_length(expected_usage_period) BETWEEN 1 AND 100),
+  remarks TEXT CHECK (remarks IS NULL OR char_length(remarks) <= 1000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS factory_chemical_order_items_order_idx
+  ON public.factory_chemical_order_items (order_id, created_at, id);
+
+CREATE TABLE IF NOT EXISTS public.factory_chemical_stock (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  factory_id UUID NOT NULL REFERENCES public.factories(id) ON DELETE RESTRICT,
+  approved_agrochemical_id UUID NOT NULL REFERENCES public.approved_agrochemicals(id) ON DELETE RESTRICT,
+  quantity NUMERIC(12, 3) NOT NULL CHECK (quantity >= 0),
+  unit TEXT NOT NULL CHECK (unit IN ('kg', 'L', 'g', 'ml', 'packs')),
+  approval_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (approval_status IN ('pending', 'approved', 'rejected')),
+  approved_by UUID REFERENCES public.users(id) ON DELETE RESTRICT,
+  approved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (id, factory_id)
+);
+
+CREATE INDEX IF NOT EXISTS factory_chemical_stock_available_idx
+  ON public.factory_chemical_stock (factory_id, approval_status, approved_agrochemical_id);
+
+CREATE TABLE IF NOT EXISTS public.factory_chemical_distributions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  factory_id UUID NOT NULL REFERENCES public.factories(id) ON DELETE RESTRICT,
+  stock_id UUID NOT NULL,
+  issued_to_user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  tea_land_id UUID NOT NULL REFERENCES public.tea_lands(id) ON DELETE RESTRICT,
+  created_by UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  activity TEXT NOT NULL CHECK (activity IN (
+    'Plucking',
+    'Pruning',
+    'Fertilizer Application',
+    'Chemical Application',
+    'Weed Control',
+    'Soil / Water Management',
+    'Other'
+  )),
+  quantity NUMERIC(12, 3) NOT NULL CHECK (quantity > 0),
+  unit TEXT NOT NULL CHECK (unit IN ('kg', 'L', 'g', 'ml', 'packs')),
+  distribution_date DATE NOT NULL DEFAULT (timezone('Asia/Colombo', NOW())::DATE),
+  remarks TEXT CHECK (remarks IS NULL OR char_length(remarks) <= 1000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  FOREIGN KEY (stock_id, factory_id)
+    REFERENCES public.factory_chemical_stock (id, factory_id)
+    ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS factory_chemical_distributions_factory_date_idx
+  ON public.factory_chemical_distributions (factory_id, distribution_date DESC, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS field_diary_entries (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   field_officer_id UUID NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
@@ -467,3 +541,7 @@ ALTER TABLE public.alerts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inspector_alert_publications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.corrective_proofs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.factory_chemical_orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.factory_chemical_order_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.factory_chemical_stock ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.factory_chemical_distributions ENABLE ROW LEVEL SECURITY;
