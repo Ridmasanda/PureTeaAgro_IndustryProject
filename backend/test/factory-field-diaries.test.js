@@ -39,6 +39,7 @@ const originalUserFindById = User.findById;
 const originalPoolQuery = pool.query;
 const originalFindForFactory = FieldDiary.findForFactory;
 const originalFindOfficersForFactory = FieldDiary.findOfficersForFactory;
+const originalFindFarmersForFactory = FieldDiary.findFarmersForFactory;
 const originalFindOneForFactory = FieldDiary.findOneForFactory;
 
 let receivedListRequest;
@@ -62,6 +63,10 @@ FieldDiary.findOfficersForFactory = async (factory) => {
   assert.deepEqual(factory, { id: ids.factory, name: 'Hatton Factory' });
   return [{ id: ids.fieldOfficer, fullName: 'Field Officer', employeeId: 'EMP-1' }];
 };
+FieldDiary.findFarmersForFactory = async (factory) => {
+  assert.deepEqual(factory, { id: ids.factory, name: 'Hatton Factory' });
+  return [{ id: record.farmerId, fullName: record.farmerName, farmerCode: 'FRM-1' }];
+};
 FieldDiary.findOneForFactory = async (factory, diaryId) => (
   factory.id === ids.factory && diaryId === ids.diary ? record : null
 );
@@ -84,6 +89,7 @@ test.after(async () => {
   pool.query = originalPoolQuery;
   FieldDiary.findForFactory = originalFindForFactory;
   FieldDiary.findOfficersForFactory = originalFindOfficersForFactory;
+  FieldDiary.findFarmersForFactory = originalFindFarmersForFactory;
   FieldDiary.findOneForFactory = originalFindOneForFactory;
   if (server) {
     await new Promise((resolve, reject) => {
@@ -99,7 +105,7 @@ function headers(role = 'factory-officer') {
 
 test('read-only factory diary endpoints filter and return records and details', async () => {
   const listResponse = await fetch(
-    `${baseUrl}?dateFrom=2026-10-01&dateTo=2026-10-31&officerId=${ids.fieldOfficer}&search=Plucking`,
+    `${baseUrl}?dateFrom=2026-10-01&dateTo=2026-10-31&officerId=${ids.fieldOfficer}&farmerId=${record.farmerId}&search=Plucking`,
     { headers: headers() },
   );
   const listBody = await listResponse.json();
@@ -111,6 +117,7 @@ test('read-only factory diary endpoints filter and return records and details', 
       dateFrom: '2026-10-01',
       dateTo: '2026-10-31',
       officerId: ids.fieldOfficer,
+      farmerId: record.farmerId,
       search: 'Plucking',
     },
   });
@@ -121,6 +128,11 @@ test('read-only factory diary endpoints filter and return records and details', 
   assert.equal(officersResponse.status, 200);
   assert.equal(officersBody.officers[0].id, ids.fieldOfficer);
 
+  const farmersResponse = await fetch(`${baseUrl}/farmers`, { headers: headers() });
+  const farmersBody = await farmersResponse.json();
+  assert.equal(farmersResponse.status, 200);
+  assert.equal(farmersBody.farmers[0].id, record.farmerId);
+
   const detailResponse = await fetch(`${baseUrl}/${ids.diary}`, { headers: headers() });
   const detailBody = await detailResponse.json();
   assert.equal(detailResponse.status, 200);
@@ -129,8 +141,10 @@ test('read-only factory diary endpoints filter and return records and details', 
 
 test('rejects invalid filters and non-Factory-Officer access', async () => {
   const invalidDate = await fetch(`${baseUrl}?dateFrom=2026-02-30`, { headers: headers() });
+  const invalidFarmer = await fetch(`${baseUrl}?farmerId=not-a-uuid`, { headers: headers() });
   const forbidden = await fetch(`${baseUrl}`, { headers: headers('field-officer') });
 
   assert.equal(invalidDate.status, 400);
+  assert.equal(invalidFarmer.status, 400);
   assert.equal(forbidden.status, 403);
 });

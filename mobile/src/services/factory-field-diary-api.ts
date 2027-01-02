@@ -12,6 +12,9 @@ export type FactoryFieldDiary = {
   landName: string;
   date: string;
   activity: string;
+  visitType: string | null;
+  advice: string | null;
+  followUpDate: string | null;
   workers: number;
   workingHours: number;
   remarks: string;
@@ -25,10 +28,17 @@ export type FactoryFieldDiaryOfficer = {
   employeeId: string | null;
 };
 
+export type FactoryFieldDiaryFarmer = {
+  id: string;
+  fullName: string;
+  farmerCode: string | null;
+};
+
 export type FactoryFieldDiaryFilters = {
   dateFrom?: string;
   dateTo?: string;
   officerId?: string;
+  farmerId?: string;
   search?: string;
 };
 
@@ -57,6 +67,18 @@ export async function getFactoryFieldDiaryOfficers(): Promise<FactoryFieldDiaryO
     return response.data.officers;
   } catch (error) {
     throw getApiErrorMessage(error, 'Could not load Field Officers for this factory.');
+  }
+}
+
+export async function getFactoryFieldDiaryFarmers(): Promise<FactoryFieldDiaryFarmer[]> {
+  try {
+    const response = await authClient.get<{
+      success: boolean;
+      farmers: FactoryFieldDiaryFarmer[];
+    }>(`${apiPrefix}/farmers`);
+    return response.data.farmers;
+  } catch (error) {
+    throw getApiErrorMessage(error, 'Could not load farmers for this factory.');
   }
 }
 

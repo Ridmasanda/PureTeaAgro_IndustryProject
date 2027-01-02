@@ -11,6 +11,9 @@ export type FieldDiaryRecord = {
   landName: string;
   date: string;
   activity: string;
+  visitType: string | null;
+  advice: string | null;
+  followUpDate: string | null;
   workers: number;
   workingHours: number;
   remarks: string;
@@ -23,9 +26,12 @@ export type CreateFieldDiaryInput = {
   landId: string;
   date: string;
   activity: string;
+  visitType: string;
   workers: number;
   workingHours: number;
   remarks?: string;
+  advice?: string;
+  followUpDate?: string;
 };
 
 type ApiResponse<T> = {

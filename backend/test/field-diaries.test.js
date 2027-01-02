@@ -107,9 +107,12 @@ test('POST / saves a valid diary linked to its farmer and land', async () => {
       landId: ids.land,
       date: '2026-10-02',
       activity: 'Plucking',
+      visitType: 'Plucking',
       workers: '12',
       workingHours: '6',
       remarks: ' Good plant condition. ',
+      advice: 'Check new growth.',
+      followUpDate: '2026-10-16',
     }),
   });
   const body = await response.json();
@@ -121,11 +124,17 @@ test('POST / saves a valid diary linked to its farmer and land', async () => {
     landId: ids.land,
     date: '2026-10-02',
     activity: 'Plucking',
+    visitType: 'Plucking',
     workers: 12,
     workingHours: 6,
     remarks: 'Good plant condition.',
+    advice: 'Check new growth.',
+    followUpDate: '2026-10-16',
   });
   assert.equal(body.record.status, 'Completed');
+  assert.equal(body.record.visitType, 'Plucking');
+  assert.equal(body.record.advice, 'Check new growth.');
+  assert.equal(body.record.followUpDate, '2026-10-16');
 });
 
 test('GET /mine rejects invalid or reversed date ranges', async () => {
@@ -145,12 +154,28 @@ test('diary API rejects invalid entries and non-field-officer requests', async (
       landId: ids.land,
       date: '2026-10-02',
       activity: 'Unknown activity',
+      visitType: 'Unknown visit',
       workers: 12,
       workingHours: 6,
+    }),
+  });
+  const invalidFollowUpDate = await fetch(baseUrl, {
+    method: 'POST',
+    headers: { ...headers(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      farmerId: ids.farmer,
+      landId: ids.land,
+      date: '2026-10-02',
+      activity: 'Plucking',
+      visitType: 'Plucking',
+      workers: 12,
+      workingHours: 6,
+      followUpDate: '2026-02-30',
     }),
   });
   const forbidden = await fetch(`${baseUrl}/mine`, { headers: headers('farmer') });
 
   assert.equal(invalidEntry.status, 400);
+  assert.equal(invalidFollowUpDate.status, 400);
   assert.equal(forbidden.status, 403);
 });

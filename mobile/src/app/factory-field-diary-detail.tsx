@@ -110,6 +110,12 @@ export default function FactoryFieldDiaryDetailScreen() {
                 <ThemedText type="smallBold" style={styles.sectionTitle}>Diary entry</ThemedText>
                 <DetailRow label="Date" value={formatDiaryDate(record.date)} />
                 <DetailRow label="Activity" value={record.activity} />
+                <DetailRow label="Visit type" value={record.visitType || '-'} />
+                <DetailRow label="Advice" value={record.advice || '-'} />
+                <DetailRow
+                  label="Follow-up date"
+                  value={record.followUpDate ? formatDiaryDate(record.followUpDate) : 'not available'}
+                />
                 <DetailRow label="Workers" value={String(record.workers)} />
                 <DetailRow label="Working hours" value={String(record.workingHours)} />
                 <DetailRow label="Remarks" value={record.remarks || '—'} />

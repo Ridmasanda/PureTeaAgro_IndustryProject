@@ -130,7 +130,13 @@ export default function FactoryReportsScreen() {
           <ReportsList
             filterValues={filterValues}
             onFilter={(filter) => setSelectedFilter(filter)}
-            onOpenReport={() => setScreen('traceability')}
+            onOpenReport={(kind) => {
+              if (kind === 'diary') {
+                router.push('./factory-field-diary-report');
+              } else {
+                setScreen('traceability');
+              }
+            }}
           />
         ) : null}
 

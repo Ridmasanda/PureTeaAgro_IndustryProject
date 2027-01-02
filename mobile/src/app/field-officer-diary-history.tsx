@@ -257,6 +257,13 @@ export default function FieldOfficerDiaryHistoryScreen() {
                   value={selectedRecord.activity}
                   icon={activityIcon(selectedRecord.activity)}
                 />
+                <DetailValue label="Visit Type" value={selectedRecord.visitType || '—'} icon="clipboard-check-outline" />
+                <DetailValue label="Advice" value={selectedRecord.advice || '—'} icon="lightbulb-on-outline" />
+                <DetailValue
+                  label="Follow-up Date"
+                  value={selectedRecord.followUpDate ? formatDiaryDate(selectedRecord.followUpDate) : '—'}
+                  icon="calendar-arrow-right"
+                />
                 <DetailValue label="Working Hours" value={String(selectedRecord.workingHours)} icon="clock-outline" />
                 <DetailValue label="Workers" value={String(selectedRecord.workers)} icon="account-group-outline" />
                 <DetailValue label="Remarks" value={selectedRecord.remarks || '—'} icon="comment-text-outline" />

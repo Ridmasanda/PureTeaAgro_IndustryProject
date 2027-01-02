@@ -13,6 +13,14 @@ const allowedActivities = new Set([
   'Soil / Water Management',
   'Other',
 ]);
+const allowedVisitTypes = new Set([
+  'Routine',
+  'Plucking',
+  'Crop Quality',
+  'Agrochemical',
+  'Land Maintenance',
+  'Other',
+]);
 
 function isValidDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -30,9 +38,12 @@ function parseDiary(body) {
     || typeof body.landId !== 'string' || !uuidPattern.test(body.landId)
     || !isValidDate(body.date)
     || typeof body.activity !== 'string' || !allowedActivities.has(body.activity)
+    || typeof body.visitType !== 'string' || !allowedVisitTypes.has(body.visitType)
     || !Number.isInteger(workers) || workers <= 0
     || !Number.isFinite(workingHours) || workingHours <= 0 || workingHours > 24
     || (body.remarks !== undefined && typeof body.remarks !== 'string')
+    || (body.advice !== undefined && typeof body.advice !== 'string')
+    || (body.followUpDate !== undefined && !isValidDate(body.followUpDate))
   ) {
     return null;
   }
@@ -42,9 +53,12 @@ function parseDiary(body) {
     landId: body.landId,
     date: body.date,
     activity: body.activity,
+    visitType: body.visitType,
     workers,
     workingHours,
     remarks: typeof body.remarks === 'string' ? body.remarks.trim() : '',
+    advice: typeof body.advice === 'string' ? body.advice.trim() : '',
+    followUpDate: body.followUpDate ?? null,
   };
 }
 
@@ -77,7 +91,7 @@ router.post('/', async (req, res, next) => {
   if (!diary) {
     return res.status(400).json({
       success: false,
-      message: 'Provide a valid farmer, tea land, date, activity, worker count, and working hours.',
+      message: 'Provide a valid farmer, tea land, date, activity, visit type, worker count, and working hours.',
     });
   }
 

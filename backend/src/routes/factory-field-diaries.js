@@ -19,13 +19,16 @@ function isValidDate(value) {
 }
 
 function parseFilters(query) {
-  const { dateFrom, dateTo, officerId, search } = query;
+  const { dateFrom, dateTo, officerId, farmerId, search } = query;
   if (
     (dateFrom !== undefined && !isValidDate(dateFrom))
     || (dateTo !== undefined && !isValidDate(dateTo))
     || (dateFrom && dateTo && dateFrom > dateTo)
     || (officerId !== undefined && (
       typeof officerId !== 'string' || !uuidPattern.test(officerId)
+    ))
+    || (farmerId !== undefined && (
+      typeof farmerId !== 'string' || !uuidPattern.test(farmerId)
     ))
     || (search !== undefined && (
       typeof search !== 'string' || search.trim().length > 100
@@ -38,6 +41,7 @@ function parseFilters(query) {
     dateFrom: dateFrom ?? null,
     dateTo: dateTo ?? null,
     officerId: officerId ?? null,
+    farmerId: farmerId ?? null,
     search: search?.trim() || null,
   };
 }
@@ -49,6 +53,16 @@ router.get('/officers', async (req, res, next) => {
     const factory = await findOfficerFactory(req.user.id);
     const officers = factory ? await FieldDiary.findOfficersForFactory(factory) : [];
     return res.status(200).json({ success: true, officers });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/farmers', async (req, res, next) => {
+  try {
+    const factory = await findOfficerFactory(req.user.id);
+    const farmers = factory ? await FieldDiary.findFarmersForFactory(factory) : [];
+    return res.status(200).json({ success: true, farmers });
   } catch (error) {
     return next(error);
   }

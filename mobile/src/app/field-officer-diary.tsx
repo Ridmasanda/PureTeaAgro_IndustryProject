@@ -37,6 +37,15 @@ const workTypes: { label: string; icon: IconName }[] = [
   { label: 'Other', icon: 'dots-horizontal' },
 ];
 
+const visitTypes: { label: string; icon: IconName }[] = [
+  { label: 'Routine', icon: 'clipboard-check-outline' },
+  { label: 'Plucking', icon: 'leaf' },
+  { label: 'Crop Quality', icon: 'quality-high' },
+  { label: 'Agrochemical', icon: 'flask-outline' },
+  { label: 'Land Maintenance', icon: 'sprout-outline' },
+  { label: 'Other', icon: 'dots-horizontal' },
+];
+
 function DiaryField({
   label,
   placeholder,
@@ -44,6 +53,7 @@ function DiaryField({
   icon,
   onChangeText,
   trailing,
+  multiline = false,
 }: {
   label: string;
   placeholder: string;
@@ -51,19 +61,21 @@ function DiaryField({
   icon: IconName;
   onChangeText?: (value: string) => void;
   trailing?: IconName;
+  multiline?: boolean;
 }) {
   return (
     <View style={styles.fieldGroup}>
       <ThemedText type="smallBold" style={styles.fieldLabel}>
         <MaterialCommunityIcons name={icon} size={12} color="#14774D" /> {label}
       </ThemedText>
-      <View style={styles.field}>
+      <View style={[styles.field, multiline && styles.multilineField]}>
         <TextInput
           accessibilityLabel={label}
+          multiline={multiline}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor="#98AAB2"
-          style={styles.fieldInput}
+          style={[styles.fieldInput, multiline && styles.multilineInput]}
           value={value}
         />
         {trailing && <MaterialCommunityIcons name={trailing} size={16} color="#23845C" />}
@@ -115,10 +127,24 @@ function QuantityStepper({
   );
 }
 
-function localDate() {
-  const today = new Date();
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+function colomboToday() {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Colombo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${value('year')}-${value('month')}-${value('day')}`;
+}
+
+function isValidIsoDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year
+    && parsed.getUTCMonth() === month - 1
+    && parsed.getUTCDate() === day;
 }
 
 function formatDate(value: string) {
@@ -149,7 +175,7 @@ function BottomTab({
 
 export default function FieldOfficerDiaryScreen() {
   const [step, setStep] = useState(0);
-  const [date, setDate] = useState(localDate());
+  const [date, setDate] = useState(colomboToday());
   const [farmers, setFarmers] = useState<CollectionFarmer[]>([]);
   const [lands, setLands] = useState<FarmerTeaLand[]>([]);
   const [selectedFarmer, setSelectedFarmer] = useState<CollectionFarmer | null>(null);
@@ -157,6 +183,9 @@ export default function FieldOfficerDiaryScreen() {
   const [hours, setHours] = useState('');
   const [workers, setWorkers] = useState('');
   const [remarks, setRemarks] = useState('');
+  const [advice, setAdvice] = useState('');
+  const [followUpDate, setFollowUpDate] = useState('');
+  const [selectedVisitType, setSelectedVisitType] = useState('');
   const [selectedWork, setSelectedWork] = useState('Plucking');
   const [farmerSearch, setFarmerSearch] = useState('');
   const [loadingFarmers, setLoadingFarmers] = useState(true);
@@ -238,7 +267,15 @@ export default function FieldOfficerDiaryScreen() {
     } else if (step === 2) {
       const workerCount = Number(workers);
       const workingHours = Number(hours);
-      if (!date.trim() || !Number.isInteger(workerCount) || workerCount <= 0
+      if (!selectedVisitType) {
+        setSaveError('Select a visit type to continue.');
+        return;
+      }
+      if (followUpDate.trim() && !isValidIsoDate(followUpDate.trim())) {
+        setSaveError('Enter the follow-up date in YYYY-MM-DD format.');
+        return;
+      }
+      if (!isValidIsoDate(date.trim()) || !Number.isInteger(workerCount) || workerCount <= 0
         || !Number.isFinite(workingHours) || workingHours <= 0 || workingHours > 24) {
         setSaveError('Enter a valid date, worker count, and working hours (up to 24).');
         return;
@@ -255,7 +292,15 @@ export default function FieldOfficerDiaryScreen() {
       setSaveError('Select a farmer and one of that farmer’s tea lands.');
       return;
     }
-    if (!date.trim() || !Number.isInteger(workerCount) || workerCount <= 0
+    if (!selectedVisitType) {
+      setSaveError('Select a visit type.');
+      return;
+    }
+    if (followUpDate.trim() && !isValidIsoDate(followUpDate.trim())) {
+      setSaveError('Enter the follow-up date in YYYY-MM-DD format.');
+      return;
+    }
+    if (!isValidIsoDate(date.trim()) || !Number.isInteger(workerCount) || workerCount <= 0
       || !Number.isFinite(workingHours) || workingHours <= 0 || workingHours > 24) {
       setSaveError('Enter a valid date, worker count, and working hours (up to 24).');
       return;
@@ -268,9 +313,12 @@ export default function FieldOfficerDiaryScreen() {
         landId: selectedLand.id,
         date: date.trim(),
         activity: selectedWork.replace(/\n/g, ' '),
+        visitType: selectedVisitType,
         workers: workerCount,
         workingHours,
         remarks: remarks.trim(),
+        advice: advice.trim(),
+        followUpDate: followUpDate.trim() || undefined,
       });
       router.push({
         pathname: '/field-officer-diary-success',
@@ -466,10 +514,43 @@ export default function FieldOfficerDiaryScreen() {
                       </Pressable>
                     ))}
                   </View>
+                  <ThemedText type="smallBold" style={styles.sectionTitle}>Visit Type</ThemedText>
+                  <View style={styles.workGrid}>
+                    {visitTypes.map((visitType) => (
+                    <Pressable
+                      accessibilityRole="radio"
+                      accessibilityLabel={visitType.label}
+                      accessibilityState={{ checked: selectedVisitType === visitType.label }}
+                      key={visitType.label}
+                      onPress={() => setSelectedVisitType(visitType.label)}
+                      style={[styles.workCard, selectedVisitType === visitType.label && styles.workCardSelected]}>
+                      <MaterialCommunityIcons name={visitType.icon} size={19} color="#087A4A" />
+                      <ThemedText style={styles.workText}>{visitType.label}</ThemedText>
+                      <View style={[styles.workCheckbox, selectedVisitType === visitType.label && styles.workCheckboxSelected]}>
+                        {selectedVisitType === visitType.label && <MaterialCommunityIcons name="check" size={12} color="#FFFFFF" />}
+                      </View>
+                    </Pressable>
+                    ))}
+                  </View>
                   <View style={styles.stepperRow}>
                     <QuantityStepper label="Workers" keyboardType="number-pad" onChange={setWorkers} step={1} value={workers} />
                     <QuantityStepper label="Working Hours" keyboardType="decimal-pad" onChange={setHours} step={0.5} value={hours} />
                   </View>
+                  <DiaryField
+                    icon="lightbulb-on-outline"
+                    label="Advice (optional)"
+                    placeholder="Add advice for the farmer..."
+                    value={advice}
+                    onChangeText={setAdvice}
+                    multiline
+                  />
+                  <DiaryField
+                    icon="calendar-arrow-right"
+                    label="Follow-up Date (optional, YYYY-MM-DD)"
+                    placeholder="YYYY-MM-DD"
+                    value={followUpDate}
+                    onChangeText={setFollowUpDate}
+                  />
                   <DiaryField
                     icon="comment-outline"
                     label="Remarks (optional)"
@@ -489,8 +570,11 @@ export default function FieldOfficerDiaryScreen() {
                       ['Tea land', selectedLand?.landName ?? ''],
                       ['Date', formatDate(date)],
                       ['Activity', selectedWork.replace('\n', ' ')],
+                      ['Visit type', selectedVisitType],
                       ['Workers', workers],
                       ['Working hours', hours],
+                      ...(advice.trim() ? [['Advice', advice.trim()]] : []),
+                      ...(followUpDate.trim() ? [['Follow-up date', formatDate(followUpDate.trim())]] : []),
                     ].map(([label, value]) => (
                       <View key={label} style={styles.reviewRow}>
                         <ThemedText style={styles.reviewLabel}>{label}</ThemedText>
@@ -623,7 +707,9 @@ const styles = StyleSheet.create({
   fieldGroup: { marginHorizontal: 14, marginTop: 9 },
   fieldLabel: { color: '#234A3B', fontSize: 13, lineHeight: 18, marginBottom: 6 },
   field: { minHeight: 44, borderRadius: 9, borderWidth: 1, borderColor: '#B8EED0', backgroundColor: 'rgba(255,255,255,0.94)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 11 },
+  multilineField: { minHeight: 82, alignItems: 'flex-start' },
   fieldInput: { flex: 1, color: '#263F36', fontSize: 14, lineHeight: 20, paddingVertical: 8 },
+  multilineInput: { minHeight: 72, textAlignVertical: 'top' },
   workGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9, marginHorizontal: 14 },
   workCard: { width: '48.5%', minHeight: 55, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.92)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: 'rgba(231,242,235,0.9)' },
   workCardSelected: { borderColor: '#00A66F', backgroundColor: 'rgba(238,255,246,0.94)' },

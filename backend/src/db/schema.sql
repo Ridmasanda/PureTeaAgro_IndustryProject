@@ -189,6 +189,18 @@ CREATE TABLE IF NOT EXISTS field_diaries (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.field_diaries
+  ADD COLUMN IF NOT EXISTS visit_type TEXT CHECK (visit_type IN (
+    'Routine',
+    'Plucking',
+    'Crop Quality',
+    'Agrochemical',
+    'Land Maintenance',
+    'Other'
+  )),
+  ADD COLUMN IF NOT EXISTS advice TEXT,
+  ADD COLUMN IF NOT EXISTS follow_up_date DATE;
+
 CREATE INDEX IF NOT EXISTS field_diaries_officer_date_idx
   ON field_diaries (field_officer_id, diary_date DESC, created_at DESC);
 

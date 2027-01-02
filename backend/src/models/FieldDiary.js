@@ -10,6 +10,9 @@ function mapDiary(row) {
     landName: row.land_name,
     date: row.diary_date,
     activity: row.activity,
+    visitType: row.visit_type ?? null,
+    advice: row.advice ?? null,
+    followUpDate: row.follow_up_date ?? null,
     workers: Number(row.workers),
     workingHours: Number(row.working_hours),
     remarks: row.remarks || '',
@@ -24,6 +27,9 @@ function mapFactoryDiary(row) {
     fieldOfficerId: row.field_officer_id,
     fieldOfficerName: row.field_officer_name,
     fieldOfficerEmployeeId: row.field_officer_employee_id ?? null,
+    visitType: row.visit_type ?? null,
+    advice: row.advice ?? null,
+    followUpDate: row.follow_up_date ?? null,
   };
 }
 
@@ -68,6 +74,7 @@ async function findForFactory(factory, filters) {
          OR land.land_name ILIKE $6
          OR diary.activity ILIKE $6
        )
+       AND ($7::UUID IS NULL OR diary.farmer_id = $7::UUID)
      ORDER BY diary.diary_date DESC, diary.created_at DESC, diary.id DESC`,
     [
       factory.id,
@@ -76,6 +83,7 @@ async function findForFactory(factory, filters) {
       filters.dateTo ?? null,
       filters.officerId ?? null,
       search,
+      filters.farmerId ?? null,
     ],
   );
   return rows.map(mapFactoryDiary);
@@ -93,6 +101,21 @@ async function findOfficersForFactory(factory) {
     id: row.id,
     fullName: row.full_name,
     employeeId: row.employee_id ?? null,
+  }));
+}
+
+async function findFarmersForFactory(factory) {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT farmer.id, farmer.full_name, farmer.farmer_code
+     ${factoryDiaryJoinsAndScope()}
+      AND diary.status = 'Completed'
+     ORDER BY farmer.full_name, farmer.id`,
+    [factory.id, factory.name],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    fullName: row.full_name,
+    farmerCode: row.farmer_code ?? null,
   }));
 }
 
@@ -114,10 +137,11 @@ async function findOneForFactory(factory, diaryId) {
 async function create(fieldOfficerId, diary) {
   const { rows } = await pool.query(
     `INSERT INTO field_diaries (
-       field_officer_id, farmer_id, tea_land_id, diary_date, activity,
-       workers, working_hours, remarks, status
+       field_officer_id, farmer_id, tea_land_id, diary_date, activity, visit_type,
+       workers, working_hours, remarks, advice, follow_up_date, status
      )
-     SELECT officer.id, farmer.id, land.id, $4::DATE, $5, $6, $7::NUMERIC, $8, 'Completed'
+     SELECT officer.id, farmer.id, land.id, $4::DATE, $5, $6, $7, $8::NUMERIC,
+            $9, $10, $11::DATE, 'Completed'
      FROM users officer
      JOIN users farmer ON farmer.id = $2 AND farmer.role = 'farmer'
      JOIN tea_lands land ON land.farmer_id = farmer.id AND land.id = $3
@@ -129,9 +153,12 @@ async function create(fieldOfficerId, diary) {
       diary.landId,
       diary.date,
       diary.activity,
+      diary.visitType,
       diary.workers,
       diary.workingHours,
       diary.remarks || null,
+      diary.advice || null,
+      diary.followUpDate || null,
     ],
   );
   if (!rows[0]) return null;
@@ -174,5 +201,6 @@ module.exports = {
   findByFieldOfficer,
   findForFactory,
   findOfficersForFactory,
+  findFarmersForFactory,
   findOneForFactory,
 };
